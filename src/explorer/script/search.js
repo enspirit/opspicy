@@ -22,7 +22,7 @@ function hitHtml({ entry, code }, words) {
   const name = `<span class="n${isPage(entry) || SENTENCES.includes(entry.k) ? '' : ' mono'}">${marked(entry.n, words)}</span>`;
   const where = entry.ctx ? `<span class="k">in ${esc(entry.ctx)}</span>` : '';
   const said = code ? marked(around(entry.c, words.find((word) => entry.lc.includes(word))), words) : marked(entry.x, words);
-  return `<a class="hit" href="#${esc(entry.h)}">${name}${where}<span class="x${code ? ' mono' : ''}">${said}</span></a>`;
+  return `<a class="hit" id="found-${esc(entry.h)}" href="#${esc(entry.h)}">${name}${where}<span class="x${code ? ' mono' : ''}">${said}</span></a>`;
 }
 
 function groupHtml({ kind, hits }, words, alone) {
@@ -50,6 +50,7 @@ function search() {
   const title = `${hits.length ? `${hits.length} result${hits.length > 1 ? 's' : ''}` : 'Nothing'} for “${esc(q.value.trim())}”`;
   const nothing = hits.length ? '' : '<p class="empty">No page, row or formaldef has these words. Try fewer words, or a part of a name.</p>';
   results.innerHTML = `<h1>${title}</h1>${scopesHtml(hits)}${groups.map((group) => groupHtml(group, words, groups.length === 1)).join('')}${nothing}`;
+  pointAt(null);
   scrollTo(0, 0);
 }
 
@@ -59,18 +60,33 @@ function leaveSearch() {
   scope = 'All';
   opened.clear();
   document.body.classList.remove('searching');
+  pointAt(null);
+}
+
+/**
+ * The result the arrows are on, or none. The cursor stays in the field, so the field says which
+ * one it is on (`aria-activedescendant`) and that one says it is the current one: who does not
+ * see the tint hears the result named.
+ */
+function pointAt(hit) {
+  const current = $('a.hit.cur', results);
+  if (current) current.classList.remove('cur');
+  if (current) current.removeAttribute('aria-current');
+  if (!hit) return q.removeAttribute('aria-activedescendant');
+  hit.classList.add('cur');
+  hit.setAttribute('aria-current', 'true');
+  q.setAttribute('aria-activedescendant', hit.id);
 }
 
 /** Moves through the results from the field. */
 function step(by) {
   const hits = $$('a.hit', results);
-  const current = $('a.hit.cur', results);
-  const next = hits[Math.max(0, Math.min(hits.length - 1, hits.indexOf(current) + by))];
-  if (current) current.classList.remove('cur');
-  if (!next) return;
-  next.classList.add('cur');
-  next.scrollIntoView({ block: 'nearest' });
+  const next = hits[Math.max(0, Math.min(hits.length - 1, hits.indexOf($('a.hit.cur', results)) + by))];
+  pointAt(next || null);
+  if (next) next.scrollIntoView({ block: 'nearest' });
 }
+
+q.setAttribute('aria-controls', 'results');
 
 q.addEventListener('input', () => {
   opened.clear();

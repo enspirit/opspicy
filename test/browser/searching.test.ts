@@ -86,6 +86,31 @@ test('the arrows move through the results, Enter opens the one the cursor is on:
   assert.equal(await use().page.evaluate(() => `#${document.querySelector(':target')?.id}`), all[0]);
 });
 
+test('the field says which result the arrows are on, to who does not see its tint: the cursor never leaves it', async () => {
+  await typeIn('ownsboard');
+  const all = await hits();
+  /** Where the cursor is, what the field controls, and the result it names as the one it is on: its address, whether it says it is the current one, and how many say so. */
+  const told = (): Promise<(string | null | undefined)[]> =>
+    use().page.evaluate(() => {
+      const field = document.querySelector('#q')!;
+      const on = document.getElementById(field.getAttribute('aria-activedescendant') ?? '');
+      return [document.activeElement?.id, field.getAttribute('aria-controls'), on?.getAttribute('href'), on?.getAttribute('aria-current'), String(document.querySelectorAll('#results [aria-current]').length)];
+    });
+  assert.deepEqual(await told(), ['q', 'results', undefined, undefined, '0']);
+  await use().press('ArrowDown');
+  assert.deepEqual(await told(), ['q', 'results', all[0], 'true', '1']);
+  await use().press('ArrowDown');
+  assert.deepEqual(await told(), ['q', 'results', all[1], 'true', '1']);
+  // What is typed writes the results again: the field is on none of them, until an arrow.
+  await use().page.keyboard.type('x');
+  assert.deepEqual(await told(), ['q', 'results', undefined, undefined, '0']);
+  await use().press('Backspace');
+  await use().press('ArrowDown');
+  assert.deepEqual(await told(), ['q', 'results', all[0], 'true', '1']);
+  await use().press('Escape');
+  assert.equal(await use().page.locator('#q').getAttribute('aria-activedescendant'), null);
+});
+
 test('Esc clears the search and gives the page back', async () => {
   await typeIn('board');
   await use().press('Escape');
