@@ -2,7 +2,7 @@
 // this process, and the suite that specifies it, on disk (system.ts). Nothing is mocked: a case
 // is run as the runner runs it, over the wire.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { configurationOf } from '../src/configuration.ts';
@@ -112,6 +112,23 @@ test('the review is written beside the specification, which still reads, and not
   assert.deepEqual(readSuite(root).problems, []);
   assert.equal(review(bench, 'rm -rf').status, 400);
   assert.equal(existsSync(join(root, 'specification', 'review.md')), false);
+  assert.deepEqual(readdirSync(root).filter((name) => name.startsWith('review')), ['review.md']);
+});
+
+test('the review is not written through what is no file of its own: a link to a file elsewhere, a directory', () => {
+  const elsewhere = join(root, 'elsewhere.txt');
+  const place = join(root, 'review.md');
+  writeFileSync(elsewhere, 'somebody else\'s');
+  for (const taken of [() => symlinkSync(elsewhere, place), () => symlinkSync(join(root, 'nowhere.txt'), place), () => mkdirSync(place)]) {
+    rmSync(place, { recursive: true, force: true });
+    taken();
+    const told = review(bench, '# Specification review\n\nthrough a link\n');
+    assert.deepEqual([told.status, /is not a file of its own/.test((told.body as Body).refused)], [409, true]);
+    assert.deepEqual([readFileSync(elsewhere, 'utf8'), existsSync(join(root, 'nowhere.txt'))], ['somebody else\'s', false]);
+  }
+  rmSync(place, { recursive: true, force: true });
+  assert.equal(review(bench, '# Specification review\n\nagain\n').status, 200);
+  assert.deepEqual([readFileSync(place, 'utf8'), readdirSync(root).filter((name) => name.startsWith('review'))], ['# Specification review\n\nagain\n', ['review.md']]);
 });
 
 test('over HTTP, the API answers the page its server gave and nobody else, a run at a time; without it the explorer is read and runs nothing', async () => {

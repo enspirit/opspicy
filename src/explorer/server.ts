@@ -26,27 +26,37 @@ const SECURED = {
 const TEXT = { ...SECURED, 'content-type': 'text/plain; charset=utf-8' };
 const LIMIT = 1_000_000;
 const refused = (status: number, why: string): Told => ({ status, body: { refused: why } });
+const NOT_JSON = refused(400, 'What is asked is JSON, said as application/json.');
+const TOO_MUCH = refused(413, `What is asked is more than the API takes: ${LIMIT / 1_000_000} MB.`);
+const written = (bench: Bench, markdown: string | null): Told => (markdown === null ? TOO_MUCH : review(bench, markdown));
 
+/**
+ * What a request carries, as text; nothing when it is more than the API takes, in bytes. What is
+ * over is read and not kept: the refusal waits for the end of what is sent, so that whoever sent
+ * it is there to read it.
+ */
 function bodyOf(request: IncomingMessage): Promise<string | null> {
   return new Promise((resolve) => {
-    let text = '';
-    request.setEncoding('utf8');
-    request.on('data', (chunk: string) => {
-      text += chunk;
-      if (text.length > LIMIT) resolve(null);
+    let chunks: Buffer[] = [];
+    let bytes = 0;
+    request.on('data', (chunk: Buffer) => {
+      bytes += chunk.length;
+      chunks = bytes > LIMIT ? [] : [...chunks, chunk];
     });
-    request.on('end', () => resolve(text));
+    request.on('end', () => resolve(bytes > LIMIT ? null : Buffer.concat(chunks).toString('utf8')));
     request.on('error', () => resolve(null));
   });
 }
 
-async function jsonOf(request: IncomingMessage): Promise<unknown> {
-  if (!(request.headers['content-type'] ?? '').startsWith('application/json')) return undefined;
+/** What a request asks, as JSON said as such; a refusal otherwise. */
+async function jsonOf(request: IncomingMessage): Promise<{ asked: unknown } | Told> {
+  if (!(request.headers['content-type'] ?? '').startsWith('application/json')) return NOT_JSON;
   const text = await bodyOf(request);
+  if (text === null) return TOO_MUCH;
   try {
-    return text === null ? undefined : JSON.parse(text);
+    return { asked: JSON.parse(text) };
   } catch {
-    return undefined;
+    return NOT_JSON;
   }
 }
 
@@ -66,11 +76,11 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
     if (!ownPage(request.headers.host, request.headers.origin)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
     const asked = `${request.method} ${path}`;
     if (asked === 'GET /api/health') return health(bench);
-    if (asked === 'PUT /api/review') return review(bench, (await bodyOf(request)) ?? '');
+    if (asked === 'PUT /api/review') return written(bench, await bodyOf(request));
     if (asked !== 'POST /api/run' && asked !== 'POST /api/call') return refused(404, `The API has no ${asked}.`);
     const body = await jsonOf(request);
-    if (body === undefined) return refused(400, 'What is asked is JSON, said as application/json.');
-    return asked === 'POST /api/run' ? alone(body) : call(bench, body);
+    if (!('asked' in body)) return body;
+    return asked === 'POST /api/run' ? alone(body.asked) : call(bench, body.asked);
   };
 }
 

@@ -5,7 +5,7 @@
 //
 // The suite is read afresh at each asking, so what was just edited is what is run. Nothing told
 // here holds what an actor signs in with: a sign-in is neither logged nor answered.
-import { writeFileSync } from 'node:fs';
+import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Configuration } from '../configuration.ts';
 import { namesOf, readSuite } from '../files.ts';
@@ -137,10 +137,21 @@ export async function call(bench: Bench, asked: unknown): Promise<Told> {
 /** The file the review is written to: beside the specification, which holds nothing it does not read. */
 export const REVIEW = 'review.md';
 
-/** Writes the review a reader made, as the page gives it. */
+/**
+ * Writes the review a reader made, as the page gives it. It is written beside and then put in
+ * its place, and not at all where the place is taken by what is no file of its own: nothing is
+ * written through a link, to a file that is elsewhere.
+ */
 export function review(bench: Bench, markdown: string): Told {
   if (!markdown.startsWith('# Specification review')) return refused(400, 'What is written is the review file, as the Review page makes it.');
   const path = join(bench.root, REVIEW);
-  writeFileSync(path, markdown);
+  if (lstatSync(path, { throwIfNoEntry: false })?.isFile() === false) return refused(409, `${path} is not a file of its own (a link, a directory): the review is not written through it.`);
+  const beside = `${path}.${process.pid}.part`;
+  try {
+    writeFileSync(beside, markdown, { flag: 'wx' });
+    renameSync(beside, path);
+  } finally {
+    rmSync(beside, { force: true });
+  }
   return { status: 200, body: { path } };
 }

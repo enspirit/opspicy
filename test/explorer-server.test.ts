@@ -2,7 +2,7 @@
 // it answers, and what it answers when its document cannot be written. A suite on disk, a server
 // of this process, and requests whose headers say what a browser would not let a page say.
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { Server } from 'node:http';
@@ -79,4 +79,18 @@ test('offered on this machine, the page is read by a name of this machine and by
   } finally {
     everywhere.close();
   }
+});
+
+test('what is asked is limited in bytes, not in characters: a megabyte, and what is over is refused and not written', async () => {
+  const review = join(root, 'review.md');
+  const HEAD = '# Specification review\n';
+  rmSync(review, { force: true });
+  const over3 = await over(port, 'PUT', '/api/review', {}, HEAD + '€'.repeat(400_000));
+  assert.deepEqual([over3.status, over3.body, existsSync(review)], [413, { refused: 'What is asked is more than the API takes: 1 MB.' }, false]);
+  assert.equal((await over(port, 'PUT', '/api/review', {}, HEAD + 'a'.repeat(1_000_001 - HEAD.length))).status, 413);
+  assert.equal((await over(port, 'PUT', '/api/review', {}, HEAD + '€'.repeat(333_000))).status, 200);
+  assert.deepEqual([statSync(review).size, readFileSync(review, 'utf8').endsWith('€€')], [HEAD.length + 999_000, true]);
+  const asked = await over(port, 'POST', '/api/run', { 'content-type': 'application/json' }, JSON.stringify({ case: 'x'.repeat(1_000_000) }));
+  assert.deepEqual([asked.status, asked.body], [413, { refused: 'What is asked is more than the API takes: 1 MB.' }]);
+  rmSync(review);
 });
