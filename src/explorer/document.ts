@@ -1,6 +1,7 @@
 // The one HTML document of the explorer: its navigation, its bar of tools, its pages, and what
 // its search finds. Pure: its style and its script are given, as texts. Offline and online, it is
 // this same text: a file to open, or a page a server sends.
+import { callsOf } from './calls.ts';
 import { LEGEND, esc, link, plural } from './html.ts';
 import { indexOf } from './index.ts';
 import { areaTitle } from './operation.ts';
@@ -48,7 +49,7 @@ const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
     <a href="#tests">Last run${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
   </div>
   <p class="chap work">Your work</p>
-  <div class="nav work"><a href="#review">Review <span class="count" id="note-count"></span></a></div>
+  <div class="nav work"><a href="#review">Review <span class="count" id="note-count"></span></a><button type="button" data-conf>Connection <span id="conf-state"></span></button></div>
   <footer class="foot">${LEGEND}
   ${THEMES}</footer>
 </nav>`;
@@ -78,17 +79,33 @@ const REVIEW = `<section class="page" id="review"><h1>Review</h1>
 /** Before anything is painted: the page says its script runs, and takes the theme that was chosen. */
 const EARLY = "document.documentElement.classList.add('js');try{const t=JSON.parse(localStorage.getItem('opspicy.theme'));if(t)document.documentElement.dataset.theme=t}catch{}";
 
-/** What the document is dressed with: its style and its script, as texts. The script adds to a page that reads without it. */
+/**
+ * What the document is dressed with: its style and its script, as texts. The script adds to a
+ * page that reads without it. `form` is what builds the form an operation is called with: its
+ * style, and its script, which the page holds as a text and reads the first time a form is asked for.
+ */
 export interface Dress {
   css: string;
   script: string;
+  form?: { css: string; script: string };
 }
+
+/** Where calls made from the page go, and what they carry: asked from the sidebar. What it holds is the reader's, and never written here. */
+const CONNECTION = `<dialog id="conf" aria-labelledby="conf-t"><form method="dialog">
+  <h2 id="conf-t">Connection</h2>
+  <p class="m s">Where a call made from this page goes, and what it carries. The target is kept in this browser; the token and the headers only until this tab closes.</p>
+  <label>Target of the calls<input type="url" id="c-target" placeholder="http://localhost:3000" autocomplete="off"></label>
+  <label>Token, sent as <span class="mono">Authorization: Bearer</span><input type="password" id="c-token" autocomplete="off"></label>
+  <label>Other headers, a line each, as <span class="mono">Name: value</span><textarea id="c-headers" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+  <p class="err s" id="c-problem" role="alert"></p>
+  <div class="bar"><button class="tb" value="cancel" formnovalidate>Cancel</button><button class="tb primary" value="save">Save</button></div>
+</form></dialog>`;
 
 /** A JSON text that cannot close the script it sits in, nor break the line it is read from. */
 const safeJson = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
 /** The whole explorer, as one HTML document, from the wiki of a suite and what it is dressed with. */
-export function documentOf(wiki: Wiki, { css, script }: Dress, about: About): string {
+export function documentOf(wiki: Wiki, { css, script, form }: Dress, about: About): string {
   const pages = [...specPagesOf(wiki), ...testPagesOf(wiki)];
   const section = (page: Page): string => `<section class="page" id="${esc(page.id)}" data-kind="${esc(page.kind)}"${page.nav ? ` data-nav="${esc(page.nav)}"` : ''}${page.source ? ` data-source="${esc(page.source)}"` : ''}>${page.body}</section>`;
   const sections = pages.map(section).join('\n');
@@ -101,7 +118,7 @@ export function documentOf(wiki: Wiki, { css, script }: Dress, about: About): st
 <title>Specification · opspicy explorer</title>
 <style>
 ${css}
-</style>
+</style>${form ? `\n<style id="elo-form-css">\n${form.css}\n</style>` : ''}
 <script>${EARLY}</script>
 </head>
 <body>
@@ -113,8 +130,10 @@ ${sections}
 ${REVIEW}
 </main>
 </div>
+${CONNECTION}
 <script type="application/json" id="meta">${safeJson(metaOf(wiki, about))}</script>
 <script type="application/json" id="index">${safeJson(indexOf(wiki, pages))}</script>
+<script type="application/json" id="calls">${safeJson(callsOf(wiki))}</script>${form ? `\n<script type="text/plain" id="elo-form">${form.script.replace(/<\/(script)/gi, '<\\/$1')}</script>` : ''}
 <script>${script}</script>
 </body>
 </html>

@@ -3,6 +3,7 @@
 // Pure: the wiki is given, markup is what comes out.
 import { PRE, SAID, sameSentence } from '../suite.ts';
 import type { Clause, ClauseKind, Condition, Type } from '../suite.ts';
+import { requestOf } from './calls.ts';
 import { eloHtml } from './elo.ts';
 import type { Refs } from './elo.ts';
 import { jsonHtml } from './json.ts';
@@ -90,6 +91,7 @@ function casesShown(operation: OperationView, kind: CaseView['kind'], refs: Refs
   const shown = cases.map((kase): Shown => ({
     id: idOf('case', kase.name),
     source: kase.source,
+    request: JSON.stringify(requestOf(operation, kase)),
     name: `${said(kase.description)}${kase.generated ? '<br><span class="m s">from a condition</span>' : ''}`,
     description: callerOf(kase),
     formaldef: alsoDecided(kase, refs) || undefined,

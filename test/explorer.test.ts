@@ -2,6 +2,7 @@
 // a suite is built from what it says, and a run from what it decided; nothing is read from disk.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { callsOf, requestOf } from '../src/explorer/calls.ts';
 import { documentOf } from '../src/explorer/document.ts';
 import type { Entry } from '../src/explorer/index.ts';
 import { citizens } from '../src/explorer/html.ts';
@@ -207,6 +208,39 @@ test('a name in a formaldef leads to the citizen it names, and not to itself', (
   assert.doesNotMatch(page('area-boards'), /href="#type-Board">Board<\/a> <span class="e-op">=/);
 });
 
+test('the page knows how each operation is called, and the type of its input with every type it names, each declared before it is used', () => {
+  const between = (html: string, id: string): unknown => JSON.parse(html.slice(html.indexOf(`id="${id}">`) + `id="${id}">`.length, html.indexOf('</script>', html.indexOf(`id="${id}">`))));
+  assert.deepEqual(between(documentOf(wikiOf(suite, null), BARE, ABOUT), 'calls'), { 'op-CreateBoard': { method: 'POST', path: '/api/boards', route: [], input: { type: 'Board', source: 'Board = { id: Int }' } } });
+  const types = '# What names a board.\nNamed = { id: Int }\n# A page of them.\nPage = { of: [Named], next :? Int }\n# Not used.\nOther = { named: Named }';
+  const typed = modelOf({ agents: AGENTS, backgrounds: BACKGROUNDS, world: { actors: [actor('member', 'Member', null)] }, words: [{ area: 'boards', types }] }).model;
+  const reading = operationOf('boards/observations/ReadBoards.yml', { name: 'ReadBoards', description: 'Reads.', agent: 'Member', entry: 'GET /api/boards/:id/pages', input: 'Page' }, typed).operation;
+  const nothing = operationOf('boards/operations/Leave.yml', { name: 'Leave', description: 'Leaves.', agent: 'Member', entry: 'POST /api/leave' }, typed).operation;
+  assert.deepEqual(callsOf(wikiOf({ model: typed, types, operations: [reading, nothing], problems: [] }, null)), {
+    'op-Leave': { method: 'POST', path: '/api/leave', route: [], input: null },
+    'op-ReadBoards': { method: 'GET', path: '/api/boards/:id/pages', route: ['id'], input: { type: 'Page', source: 'Named = { id: Int }\nPage = { of: [Named], next :? Int }' } },
+  });
+});
+
+test('the row of a case says what it sends, as data: who calls, from where, and its input, or the expression that gives it', () => {
+  const body = page('op-CreateBoard');
+  const requests = [...body.matchAll(/<tr id="(case-[^"]+)"[^>]* data-request="([^"]+)"/g)].map((match) => [match[1], JSON.parse(match[2]!.replace(/&quot;/g, '"'))]);
+  assert.deepEqual(requests, [
+    ['case-CreateBoard-examples-1', { actor: 'member', background: 'test/base', method: 'POST', path: '/api/boards', input: { name: 'x' } }],
+    ['case-CreateBoard-counterexamples-1', { actor: 'member', background: 'test/base', method: 'POST', path: '/api/boards', input: { name: ' ' } }],
+    ['case-CreateBoard-ReqPre-1-violated', { actor: 'visitor', background: 'test/base', method: 'POST', path: '/api/boards', input: { name: 'x' } }],
+  ]);
+  const [given] = wikiOf(suite, null).operations;
+  assert.deepEqual(requestOf(given!, { ...given!.cases[0]!, input: 'first(boards)' }), { actor: 'member', background: 'test/base', method: 'POST', path: '/api/boards', elo: 'first(boards)' });
+  assert.deepEqual(requestOf(given!, { ...given!.cases[0]!, input: null }), { actor: 'member', background: 'test/base', method: 'POST', path: '/api/boards' });
+});
+
+test('the document carries what builds the form of a call as a text it reads when asked, which cannot close its script, and the dialog of the connection', () => {
+  const html = documentOf(wikiOf(suite, null), { css: '', script: '', form: { css: '.elo-form{}', script: 'var EloForm = "</script><SCRIPT>";' } }, ABOUT);
+  assert.match(html, /<style id="elo-form-css">\n\.elo-form\{\}\n<\/style>/);
+  assert.match(html, /<script type="text\/plain" id="elo-form">var EloForm = "<\\\/script><SCRIPT>";<\/script>/);
+  assert.doesNotMatch(documentOf(wikiOf(suite, null), BARE, ABOUT), /id="elo-form/);
+});
+
 test('the page knows what it is the explorer of, when it was written, and the last run', () => {
   const meta = (html: string): unknown => JSON.parse(html.slice(html.indexOf('id="meta">') + 'id="meta">'.length, html.indexOf('</script>', html.indexOf('id="meta">'))));
   assert.deepEqual(meta(documentOf(wikiOf(suite, reportOf(ran(['it is not listed']), { ...facts, fast: true })), BARE, ABOUT)), { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z', run: { when: facts.when, mode: 'fast', narrowed: [], ran: 2, passed: 1, failed: 1, notRun: 1 } });
@@ -222,7 +256,8 @@ test('the document has its chrome: the sidebar, the bar of tools, where the sear
   assert.match(html, /<a href="#tests">Last run<span>✓ 2 cases<\/span><\/a>/);
   assert.match(html, /<span class="mk checked" aria-hidden="true">✔<\/span> checked<\/span>[\s\S]*<span class="mk told" aria-hidden="true">○<\/span> told, not checked/);
   assert.match(html, /<select id="thm" aria-label="Theme">/);
-  assert.match(html, /<p class="chap work">Your work<\/p>\s*<div class="nav work"><a href="#review">Review <span class="count" id="note-count"><\/span><\/a><\/div>/);
+  assert.match(html, /<p class="chap work">Your work<\/p>\s*<div class="nav work"><a href="#review">Review <span class="count" id="note-count"><\/span><\/a><button type="button" data-conf>Connection <span id="conf-state"><\/span><\/button><\/div>/);
+  assert.match(html, /<\/div>\s*<dialog id="conf" aria-labelledby="conf-t"><form method="dialog">[\s\S]*<input type="url" id="c-target"[\s\S]*<input type="password" id="c-token" autocomplete="off">[\s\S]*<textarea id="c-headers"[\s\S]*<\/form><\/dialog>/);
   assert.match(html, /<button type="button" class="tb" id="pnote" aria-keyshortcuts="n"/);
   assert.match(html, /<\/section>\s*<section class="page" id="review"><h1>Review<\/h1>[\s\S]*id="review-empty"[\s\S]*id="review-list"[\s\S]*id="copy-md"[\s\S]*id="save-md"[\s\S]*id="clear-notes"[\s\S]*<textarea class="export" id="review-md" readonly[\s\S]*<\/section>\s*<\/main>/);
   assert.match(html, /<main id="main">\s*<div class="tools" id="tools">[\s\S]*<button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d"[\s\S]*<section id="results" aria-live="polite"><\/section>\s*<section class="page" id="home"/);

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dressHere } from '../src/explorer/site.ts';
+import { addressed, queryOf } from '../src/notation.ts';
 
 const part = (name: string): string => readFileSync(new URL(`../src/explorer/script/${name}.js`, import.meta.url), 'utf8');
 
@@ -117,8 +118,10 @@ test('the card says kind, name, what is said and the formaldef without its ids, 
 });
 
 test('the script is one the page can hold: it parses, closes no tag, and is one function', () => {
-  const { script } = dressHere();
+  const { script, form } = dressHere();
   assert.doesNotThrow(() => new Function(script));
+  assert.doesNotThrow(() => new Function(`${form!.script}\nreturn EloForm;`));
+  assert.match(form!.css, /\.elo-form/);
   assert.doesNotMatch(script, /<\/script/i);
   assert.match(script, /^\(\(\) => \{\n'use strict';\n/);
   assert.match(script, /\}\)\(\);$/);
@@ -133,4 +136,71 @@ test('the style carries its one font and fetches nothing: every colour is a toke
   assert.match(tokens, /color-scheme:light dark/);
   assert.match(tokens, /--bg:light-dark\(#fffaf0,#110e25\)/);
   assert.deepEqual([...new Set(rest.match(/#[0-9a-f]{3,8}\b|rgba?\(|light-dark\(/gi) ?? [])], []);
+});
+
+interface Request {
+  method: string;
+  path: string;
+  body?: unknown;
+  missing: string[];
+}
+interface Calling {
+  addressedBy(path: string, input: unknown): { path: string; rest: Record<string, unknown> | null; missing: string[] };
+  queryOf(rest: Record<string, unknown> | null): string;
+  requestOf(call: { method: string; path: string }, input: unknown): Request;
+  holdsSecret(value: unknown): boolean;
+  masked(value: unknown): unknown;
+  curlOf(call: { method: string; path: string }, input: unknown, connection: { target: string; token: boolean; headers: string[] }): string;
+  headersOf(text: string): { headers: Record<string, string>; problems: string[] };
+  isLocal(host: string): boolean;
+}
+
+const calling: Calling = new Function(`${part('calling')}\nreturn { addressedBy, queryOf, requestOf, holdsSecret, masked, curlOf, headersOf, isLocal };`)();
+
+test('the page addresses a call as the runner does: the route filled from the input, the rest the query of a GET or the body', () => {
+  const inputs: [string, unknown][] = [['/api/boards/:id', { id: 7, name: 'a b' }], ['/api/boards', { q: 'a&b', page: 2, none: null }], ['/api/a/:x/b/:y', { x: 'é/1', y: 2 }], ['/api/boards', null], ['/api/boards', {}]];
+  for (const [path, input] of inputs) {
+    const theirs = addressed(path, input);
+    const ours = calling.addressedBy(path, input);
+    assert.deepEqual([ours.path, ours.rest, ours.missing], [theirs.path, theirs.rest, []]);
+    assert.equal(calling.queryOf(ours.rest), queryOf(theirs.rest));
+  }
+  assert.deepEqual(calling.requestOf({ method: 'GET', path: '/api/boards/:id/emails' }, { id: 7, q: 'late', page: 2 }), { method: 'GET', path: '/api/boards/7/emails?q=late&page=2', missing: [] });
+  assert.deepEqual(calling.requestOf({ method: 'PUT', path: '/api/boards/:id' }, { id: 7, name: 'x' }), { method: 'PUT', path: '/api/boards/7', body: { name: 'x' }, missing: [] });
+  assert.deepEqual(calling.requestOf({ method: 'POST', path: '/api/logout' }, null), { method: 'POST', path: '/api/logout', body: {}, missing: [] });
+});
+
+test('a part of the route the input does not give stays as written, and is told: the runner would refuse to call', () => {
+  assert.throws(() => addressed('/api/boards/:id', { name: 'x' }));
+  assert.deepEqual(calling.requestOf({ method: 'DELETE', path: '/api/boards/:id' }, { name: 'x' }), { method: 'DELETE', path: '/api/boards/:id', body: { name: 'x' }, missing: ['id'] });
+});
+
+test('a command that is copied holds nothing secret: a variable stands for the token, for each header and for each secret of the input', () => {
+  const input = { email: "o'neil@x.example", password: 'a-password', profile: { clientSecret: 's3', age: 3 }, tokens: [{ passwd: 'p' }] };
+  assert.equal(calling.holdsSecret(input), true);
+  assert.equal(calling.holdsSecret({ email: 'a', password: 3 }), false);
+  assert.deepEqual(calling.masked(input), { email: "o'neil@x.example", password: '$PASSWORD', profile: { clientSecret: '$CLIENTSECRET', age: 3 }, tokens: [{ passwd: '$PASSWD' }] });
+  const curl = calling.curlOf({ method: 'POST', path: '/api/auth/login' }, input, { target: 'https://saras.example', token: true, headers: ['X-Api-Key'] });
+  assert.equal(
+    curl,
+    [
+      "curl -X POST 'https://saras.example/api/auth/login' \\",
+      "  -H 'Accept: application/json' \\",
+      `  -H 'Authorization: Bearer '"$TOKEN" \\`,
+      `  -H 'X-Api-Key: '"$X_API_KEY" \\`,
+      "  -H 'Content-Type: application/json' \\",
+      `  -d '{"email":"o'\\''neil@x.example","password":"'"$PASSWORD"'","profile":{"clientSecret":"'"$CLIENTSECRET"'","age":3},"tokens":[{"passwd":"'"$PASSWD"'"}]}'`,
+    ].join('\n'),
+  );
+  assert.doesNotMatch(curl, /a-password|s3"/);
+  assert.equal(calling.curlOf({ method: 'GET', path: '/api/reset/:secret' }, { secret: 'abc', q: 1 }, { target: '', token: false, headers: [] }), `curl -X GET "$TARGET"'/api/reset/'"$SECRET"'?q=1' \\\n  -H 'Accept: application/json'`);
+});
+
+test('the headers of a connection are a line each, and a line that is none is told', () => {
+  assert.deepEqual(calling.headersOf('X-Api-Key: abc\n\n  Cookie:  a=b; c=d \nnot a header\n'), { headers: { 'X-Api-Key': 'abc', Cookie: 'a=b; c=d' }, problems: ['not a header'] });
+  assert.deepEqual(calling.headersOf(''), { headers: {}, problems: [] });
+});
+
+test('a host is this machine, or it is asked twice before data is changed on it', () => {
+  assert.deepEqual(['localhost', '127.0.0.1', '[::1]', 'saras.localhost', 'saras.example', 'localhost.example', '10.0.0.1'].map(calling.isLocal), [true, true, true, true, false, false, false]);
 });

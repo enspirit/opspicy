@@ -1,0 +1,62 @@
+// The connection: where a call made from this page goes, and what it carries. Asked in a dialog
+// opened from the sidebar, which says the host calls go to.
+//
+// The target is kept in this browser, apart for each specification. The token and the headers
+// are kept until the tab closes and no longer (`sessionStorage`), and are written nowhere else:
+// not in a note, not in the review, not in a command that is copied.
+
+const TARGET = `opspicy.target:${META.name}`;
+const TOKEN = `opspicy.token:${META.name}`;
+const HEADERS = `opspicy.headers:${META.name}`;
+const session = storeOf('sessionStorage');
+const dialog = $('#conf');
+
+/** Where calls go, and what they carry: a target with no slash at its end, a token, and headers by name. */
+const connection = () => ({ target: local.get(TARGET, '').replace(/\/+$/, ''), token: session.get(TOKEN, ''), headers: session.get(HEADERS, {}) });
+
+/** The host of an address, with its port; nothing of what is not one. */
+const hostOf = (url) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+};
+
+/** The sidebar says the host calls go to, and whoever shows the connection is told it changed. */
+function sayConnection() {
+  $('#conf-state').textContent = hostOf(connection().target);
+  document.dispatchEvent(new Event('opspicy:connection'));
+}
+
+function openConnection() {
+  const { target, token, headers } = connection();
+  $('#c-target').value = target;
+  $('#c-token').value = token;
+  $('#c-headers').value = Object.entries(headers).map(([name, value]) => `${name}: ${value}`).join('\n');
+  $('#c-problem').textContent = '';
+  dialog.showModal();
+}
+
+/** Keeps what the dialog says, unless a line of its headers is none: then it says which, and stays open. */
+function saveConnection(event) {
+  if (!event.submitter || event.submitter.value !== 'save') return;
+  const { headers, problems } = headersOf($('#c-headers').value);
+  if (problems.length) {
+    event.preventDefault();
+    $('#c-problem').textContent = `Not a header, which is written "Name: value": ${problems[0]}`;
+    return;
+  }
+  local.set(TARGET, $('#c-target').value.trim());
+  session.set(TOKEN, $('#c-token').value);
+  session.set(HEADERS, headers);
+  sayConnection();
+}
+
+$('form', dialog).addEventListener('submit', saveConnection);
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('button[data-conf]')) openConnection();
+});
+
+sayConnection();

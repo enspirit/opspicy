@@ -12,7 +12,7 @@ import { wikiOf } from './wiki.ts';
 const here = (path: string): URL => new URL(path, import.meta.url);
 
 /** The parts of the page's script, in the order they are read: a part names what those before it declare. */
-const PARTS = ['base', 'formaldef', 'ranking', 'search', 'rows', 'filter', 'peeking', 'peek', 'markdown', 'notes', 'review', 'main'];
+const PARTS = ['base', 'formaldef', 'ranking', 'search', 'rows', 'filter', 'peeking', 'peek', 'markdown', 'notes', 'review', 'calling', 'connection', 'call', 'main'];
 
 /** The style, with its one font inside it: the page fetches nothing. */
 const styleHere = (): string => {
@@ -23,8 +23,11 @@ const styleHere = (): string => {
 /** The script, its parts in one function: nothing of it is global. */
 const scriptHere = (): string => `(() => {\n'use strict';\n${PARTS.map((part) => readFileSync(here(`./script/${part}.js`), 'utf8')).join('\n')}})();`;
 
+/** What builds the form an operation is called with: elo-form, as this directory carries it (elo-form/README.md). */
+const formHere = (): NonNullable<Dress['form']> => ({ css: readFileSync(here('./elo-form/elo-form.css'), 'utf8'), script: readFileSync(here('./elo-form/elo-form.standalone.js'), 'utf8') });
+
 /** What the document is dressed with, as this directory holds it. */
-export const dressHere = (): Dress => ({ css: styleHere(), script: scriptHere() });
+export const dressHere = (): Dress => ({ css: styleHere(), script: scriptHere(), form: formHere() });
 
 export interface Options {
   /** The directory of the suite. */

@@ -68,6 +68,8 @@ export interface Shown {
   kase?: string;
   /** Where it is written: its file in the specification, and its line. */
   source?: string;
+  /** Of the row of a case: what it sends, as JSON. */
+  request?: string;
   name: string;
   description: string;
   formaldef?: string;
@@ -89,7 +91,7 @@ const TOGGLE = '<button type="button" class="fd-toggle" aria-expanded="false" ti
 function citizenRows(one: Shown, span: number): string {
   const cells = [one.name, one.description, ...(one.more ?? [])].map((cell) => `<td>${cell}</td>`).join('');
   const formal = one.formaldef ? `<tr class="formal-row"><td colspan="${span}"><div class="formaldef">${one.formaldef}</div></td></tr>` : '';
-  const told = ([['id', one.id], ['class', 'citizen'], ['data-home', one.home], ['data-case', one.kase], ['data-source', one.source]] as const).map(([name, value]) => (value ? ` ${name}="${esc(value)}"` : '')).join('');
+  const told = ([['id', one.id], ['class', 'citizen'], ['data-home', one.home], ['data-case', one.kase], ['data-source', one.source], ['data-request', one.request]] as const).map(([name, value]) => (value ? ` ${name}="${esc(value)}"` : '')).join('');
   return `<tr${told}>${cells}</tr>${formal}`;
 }
 

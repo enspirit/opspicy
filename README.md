@@ -298,6 +298,8 @@ What the page's script would have to guess, the document says ([`src/explorer/in
 | `id` on every row of a citizen | Its address. A row that lists a citizen at home elsewhere (Words, Types, the operations of an area or of an agent) has one of its own, `words-predicate-seesBoard`, says its home as `data-home`, and shows the formaldef there too. A row of the tests has none: `data-case` names the case it tells the run of. |
 | `data-source` on every such row, and on the page of a citizen | Where the citizen is written: `boards/conditions.yml:12`, its file from the specification and its line. |
 | `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. A note reads three more, where they apply, to say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of a condition); `q`, its description as written. |
+| `data-request` on the row of a case | What the case sends, as JSON: `actor`, `background`, `method`, `path`, and its `input`, or `elo`, the expression that gives it, which only a run can tell the value of. |
+| `#calls` | How each operation is called, as JSON, by the anchor of its page: `method`, `path`, `route` (the parts of the path the input gives), and `input`: the name of its type and the declarations it needs, each before what uses it, as elo-form takes them. |
 | `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
 
 One HTML document, whether it is written to a file or served, that fetches nothing: its style ([`src/explorer/style.css`](src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
@@ -337,7 +339,20 @@ Why only blank? What about a name of 300 characters?
 
 One `##` section per note, numbered. The keys are always in this order, and one that does not apply is left out. A formaldef of one line is inline; a longer one is a block of `elo` under its key. The text of the note follows, as typed. A note whose item the specification no longer has is still told, last, under `## No longer in the specification`, as a `###` section that says what the item was.
 
-It reads the suite's files and the report, and nothing else: no database, no stack, no front door. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
+#### Calling an operation
+
+The page of an operation has a fold, "Call it yourself", closed, built the first time it opens. A form for the input, beside the same input as JSON: each follows the other, and JSON that does not parse says so and is not sent. A case fills both with what it sends. The parts of the route are taken from the input, and the rest is the query of a `GET` or the body, as the runner does it ([`src/explorer/script/calling.js`](src/explorer/script/calling.js), held against [`src/notation.ts`](src/notation.ts)).
+
+The form is elo-form's, the contrib of Elo's repository, built from the type of the input and checked by Elo itself. The explorer carries it ([`src/explorer/elo-form/`](src/explorer/elo-form/)) as a text of the document, read when a form is first asked for.
+
+"Send" calls the target straight from the page, and shows the status, the time and the body of the answer. Where the call goes and what it carries is the **Connection**, asked from the sidebar: a target, a token sent as a Bearer, and any other headers. A call that changes data on a host that is not this machine asks a second time, naming the host. A system that refuses calls from a page it did not serve does not answer: "Copy as curl" always works.
+
+| What is secret | Where it is, and is not |
+| --- | --- |
+| The token and the value of each header | Kept until the tab closes (`sessionStorage`), sent with a call, and nowhere else: a copied command says `$TOKEN`, and a variable named after each header. The target alone is kept in the browser. |
+| A field of the input named `password`, `passwd` or `secret` | A password field, as elo-form makes of those names. The JSON side is then not shown, and a copied command says `$PASSWORD`. A specification cannot say a field is secret otherwise yet. |
+
+What writes the explorer reads the suite's files and the report, and nothing else: no database, no stack, no front door. The page reaches a system only when its reader sends a call. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
 
 The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080 <image> node /opt/opspicy/src/explorer/serve.ts /suite --host=0.0.0.0`, with the report mounted beside it.
 
@@ -351,6 +366,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 | --- | --- |
 | Node.js 22.18 or later | It runs the TypeScript files directly: nothing is compiled. |
 | `@enspirit/elo` | What a formaldef is written in, and the types. |
+| elo-form | The form an operation is called with, in the explorer: carried as two files ([`src/explorer/elo-form/`](src/explorer/elo-form/)), not installed. |
 | `yaml`, `pg` | Reading the files; reading the relations. |
 
 ## Must not
@@ -363,7 +379,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 
 ## Harness
 
-`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/lines.ts`](src/lines.ts) for where it is written, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js); the review file, [`src/explorer/script/markdown.js`](src/explorer/script/markdown.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
+`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/lines.ts`](src/lines.ts) for where it is written, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js); the review file, [`src/explorer/script/markdown.js`](src/explorer/script/markdown.js); what a call sends and the command that says it, [`src/explorer/script/calling.js`](src/explorer/script/calling.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
 
 ## Status
 

@@ -181,14 +181,17 @@ tr.note-row td,tr.run-row td{padding:0 0 12px;border-bottom:1px solid var(--rule
 .runbox pre,.try pre.out{margin:0;padding:8px 12px;border-radius:8px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:320px;overflow:auto}
 .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:999px;background:var(--ink);color:var(--bg)}
 .try .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 28px;margin-top:6px}
-.try label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
-.try input[type=text],.try input[type=password],.try input[type=number],.try input[type=url],.try input[type=password],.try select,.try textarea,dialog input{width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:7px 10px;font-size:14.5px}
-.try textarea{font:13px/1.5 var(--mono);min-height:120px;resize:vertical}
+.try .json{display:grid;gap:4px;font-size:13px;color:var(--muted);align-content:start}
+.try .json textarea,.try .bar select,dialog input,dialog textarea{width:100%;border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:7px 10px;font-size:14.5px}
+.try .json textarea,dialog textarea{font:13px/1.5 var(--mono);min-height:120px;resize:vertical}
+dialog textarea{min-height:0}
+/* The form an operation is called with is elo-form's: it takes its colours and its type here, through its own tokens. */
+.try .elo-form{--elo-text:var(--ink);--elo-muted:var(--muted);--elo-accent:var(--link);--elo-danger:var(--ko);--elo-font:var(--sans);--elo-font-mono:var(--mono);--elo-font-size:14.5px;--elo-control-bg:var(--panel);--elo-control-border:var(--rule);--elo-radius:8px}
 .try .fields{display:grid;gap:10px;align-content:start}
 .try .bar select{width:auto;max-width:340px}
 .try .bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:14px}
 .try .conf{font-size:13px;color:var(--muted)}
-.try .err{color:var(--ko)}
+.err{color:var(--ko)}
 .status{font:700 28px/1 var(--sans);font-variation-settings:var(--opsz)}
 dialog{border:0;border-radius:14px;background:var(--panel);color:var(--ink);padding:24px;max-width:480px;width:calc(100% - 32px);box-shadow:0 24px 80px var(--shade)}
 dialog::backdrop{background:var(--veil)}

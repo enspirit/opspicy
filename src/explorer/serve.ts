@@ -10,7 +10,7 @@ const options = optionsOf(process.argv.slice(2));
 const { suite, host, port } = options;
 
 const server = createServer((request, response) => {
-  const secured = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
+  const secured = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https:", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { ...secured, allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' }).end('Read-only.\n');
     return;

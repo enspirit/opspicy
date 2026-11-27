@@ -13,7 +13,7 @@ function setTheme(name) {
 
 /** Opens or closes every section of a page, from the button at its top. */
 function foldAll(button) {
-  const folds = $$('details.fold', button.closest('.page'));
+  const folds = $$('details.fold:not(.try)', button.closest('.page'));
   const open = folds.every((fold) => !fold.open);
   for (const fold of folds) fold.open = open;
   button.textContent = open ? 'Collapse all' : 'Expand all';
@@ -39,6 +39,7 @@ function route() {
   resetFilter(page);
   hidePeek();
   showNotes(page);
+  addCall(page);
   if (named && named.matches('tr.has-fd')) toggleRow(named, true);
   if (page.id === 'review') renderReview();
   $('#pnote').hidden = formalButton.hidden = !page.dataset.kind;
