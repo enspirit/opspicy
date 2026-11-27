@@ -42,8 +42,17 @@ export function violatedOf(text: unknown): { actor: string; then: Then } {
  */
 export function marked(sentence: string): { description: string; mark?: Mark } {
   const [, mark, said] = sentence.match(/^\s*\((x|\+| )\)\s+(.*)$/s) ?? [];
-  return mark === undefined || !said ? { description: sentence.trim() } : { description: said.trim(), mark: MARKS[mark] };
+  if (mark !== undefined && said) return { description: said.trim(), mark: MARKS[mark] };
+  if (MARKLIKE.test(sentence)) throw new Error(`"${sentence.trim()}": a sentence is marked (x), (+) or ( ), then a space`);
+  return { description: sentence.trim() };
 }
+
+/**
+ * What looks like a mark and is none: `(X)`, `[x]`, `()`, or a mark with no space after it. Read
+ * as the start of the sentence, it would make another sentence of it, one no condition decides,
+ * and what was to be checked would be told.
+ */
+const MARKLIKE = /^\s*[([][^)\]]?[)\]]/;
 
 /** What a predicate or a function is called, and what it is given: `board(id)`, or `signedIn` with nothing. */
 export function signatureOf(text: unknown): { name: string; parameters: string[] } {

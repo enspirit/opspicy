@@ -57,6 +57,9 @@ function meant(kind: ClauseKind, item: unknown, where: string, { conditions, def
 const clausesOf = (raw: Raw, name: string, model: Model, problems: Problems, place: Place): Clause[] =>
   SAID.flatMap((kind) => listOf(`"${kind}"`, raw[kind], problems).map((item, at) => meant(kind, item, `${name}/${kind}/${at + 1}`, model, problems, place(kind, at)))).filter((clause) => clause !== null);
 
+/** The precondition a counterexample is for, in the operation's words: with its mark or without. */
+const forOf = (written: unknown, problems: Problems): string => attempt(problems, () => marked(text(written)).description, text(written));
+
 function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, problems: Problems, place: Place): Case {
   const raw = record(item);
   const when = text(raw.when) || '(a case that does not say when)';
@@ -66,8 +69,9 @@ function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, 
   const given = attempt(mine, () => givenOf(raw.given), { seed: '', actor: '' });
   const then = attempt(mine, () => thenOf(raw.then), { status: 0 });
   const and = listOf('"and"', raw.and, mine).map((more, at) => meant('and', more, `${where}/and/${at + 1}`, model, mine, place('and', at))).filter((clause) => clause !== null);
+  const violated = forOf(raw.for, mine);
   problems.push(...mine.map((problem) => `${kind} "${when}": ${problem}`));
-  return { kind, name: text(raw.name) || where, source: place(), description: when, for: marked(text(raw.for)).description || undefined, given, input: raw.input ?? null, then, and, generated: false };
+  return { kind, name: text(raw.name) || where, source: place(), description: when, for: violated || undefined, given, input: raw.input ?? null, then, and, generated: false };
 }
 
 /** What a case says that its operation or the world does not bear out. */

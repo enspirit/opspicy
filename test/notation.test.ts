@@ -30,7 +30,11 @@ test('a sentence may say whether it is checked', () => {
   assert.deepEqual(marked('( ) the origin is not locked out'), { description: 'the origin is not locked out', mark: 'told' });
   assert.deepEqual(marked('(+) only the hash of the token is kept'), { description: 'only the hash of the token is kept', mark: 'complete' });
   assert.deepEqual(marked(' it has a name '), { description: 'it has a name' });
-  assert.deepEqual(marked('(x)'), { description: '(x)' });
+  assert.deepEqual(marked('(or so) it is said'), { description: '(or so) it is said' });
+});
+
+test('what looks like a mark and is none is told, and not read as the start of another sentence', () => {
+  for (const wrong of ['(X) the requester is signed in', '(x)the requester is signed in', '[x] the requester is signed in', '() the requester is signed in', '(*) it is so', '[ ] it is so', '(x)', ' (+)  ']) assert.throws(() => marked(wrong), /a sentence is marked \(x\), \(\+\) or \( \), then a space/, wrong);
 });
 
 test('a predicate or a function is called by a name, with what it is given', () => {
