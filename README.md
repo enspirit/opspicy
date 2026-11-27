@@ -36,7 +36,7 @@ A command, a notation, and an image to build a suite's image on.
 node src/main.ts <suite>            # runs the suite of that directory
 node src/main.ts <suite> --check    # reads it, and says what cannot be read: no system needed
 node src/main.ts <suite> --report=<file>   # also writes what the run decided, as JSON, for the explorer
-node src/explorer/build.ts <suite> [--report=<file>] [--out=explorer.html] [--name=<name>] [--version=<version>]   # the wiki of the suite, one standalone HTML file, offline
+node src/explorer/build.ts <suite> [--report=<file>] [--out=explorer.html] [--name=<name>] [--version=<version>] [--runner=<command>]   # the wiki of the suite, one standalone HTML file, offline
 node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--host=127.0.0.1] [--port=8080]   # the same wiki, served read-only, re-read per request
 ```
 
@@ -299,8 +299,8 @@ What the page's script would have to guess, the document says ([`src/explorer/in
 | `data-source` on every such row, and on the page of a citizen | Where the citizen is written: `boards/conditions.yml:12`, its file from the specification and its line. |
 | `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. A note reads three more, where they apply, to say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of a condition); `q`, its description as written. |
 | `data-request` on the row of a case | What the case sends, as JSON: `actor`, `background`, `method`, `path`, and its `input`, or `elo`, the expression that gives it, which only a run can tell the value of. |
-| `#calls` | How each operation is called, as JSON, by the anchor of its page: `method`, `path`, `route` (the parts of the path the input gives), and `input`: the name of its type and the declarations it needs, each before what uses it, as elo-form takes them. |
-| `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
+| `#calls` | How each operation is called, as JSON, by the anchor of its page: `method`, `path`, `route` (the parts of the path the input gives), `actors` (who of the world may perform it), and `input`: the name of its type and the declarations it needs, each before what uses it, as elo-form takes them. |
+| `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, the `runner` (the command that runs the suite, `--runner=`, `opspicy <suite>` otherwise), and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
 
 One HTML document, whether it is written to a file or served, that fetches nothing: its style ([`src/explorer/style.css`](src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
 

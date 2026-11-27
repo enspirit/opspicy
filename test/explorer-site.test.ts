@@ -90,7 +90,7 @@ test('every link of the document leads somewhere, those inside Elo among them, a
 });
 
 test('the page says the name it was given, or that of its directory, and never what an actor signs in with', () => {
-  assert.match(html, /<script type="application\/json" id="meta">\{"name":"boards","version":"4f2c1ab","generated":"[^"]+","run":null\}<\/script>/);
+  assert.match(html, /<script type="application\/json" id="meta">\{"name":"boards","version":"4f2c1ab","generated":"[^"]+","runner":"opspicy [^"]+","run":null\}<\/script>/);
   assert.match(documentAt({ ...optionsOf([SUITE]) }), /id="meta">\{"name":"opspicy-[^"]+","generated"/);
   assert.doesNotMatch(html, /a-password|m@x\.example/);
 });

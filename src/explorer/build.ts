@@ -1,4 +1,4 @@
-// node src/explorer/build.ts <suite> [--report=<file>] [--out=<file>] [--name=<name>] [--version=<version>]
+// node src/explorer/build.ts <suite> [--report=<file>] [--out=<file>] [--name=<name>] [--version=<version>] [--runner=<command>]
 //
 // Writes the wiki of a suite, and of the report of its last run, as one standalone HTML file:
 // open it in a browser, offline, and send it as it is.

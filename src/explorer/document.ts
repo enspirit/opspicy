@@ -19,12 +19,14 @@ export interface About {
   version?: string;
   /** When the document was written. */
   generated: string;
+  /** The command that runs the suite, which the environment narrows to one case: `O=CreateBoard CASE='…' <runner>`. */
+  runner: string;
 }
 
 /** What the page knows of itself: what it is the explorer of, and the last run, when there is one. */
 function metaOf(wiki: Wiki, about: About): object {
   const run = wiki.run && { when: wiki.run.when, mode: wiki.run.fast ? 'fast' : 'complete', narrowed: wiki.run.narrowed, ran: wiki.run.ran, passed: wiki.run.ran - wiki.run.failed, failed: wiki.run.failed, notRun: wiki.run.notRun };
-  return { name: about.name, ...(about.version ? { version: about.version } : {}), generated: about.generated, run };
+  return { name: about.name, ...(about.version ? { version: about.version } : {}), generated: about.generated, runner: about.runner, run };
 }
 
 const THEMES = '<select id="thm" aria-label="Theme"><option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select>';

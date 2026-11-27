@@ -38,11 +38,13 @@ export interface Options {
   /** The name of the specification, its directory's when none is given; and its version, when one is told. */
   name?: string;
   version?: string;
+  /** The command that runs the suite, as its reader would type it: `opspicy <suite>` when none is given. */
+  runner?: string;
   host: string;
   port: number;
 }
 
-/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--host=`, `--port=`. */
+/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--runner=`, `--host=`, `--port=`. */
 export function optionsOf(args: string[]): Options {
   const value = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
   return {
@@ -51,6 +53,7 @@ export function optionsOf(args: string[]): Options {
     out: value('out'),
     name: value('name') || undefined,
     version: value('version') || undefined,
+    runner: value('runner') || undefined,
     host: value('host') ?? '127.0.0.1',
     port: Number(value('port') ?? 8080),
   };
@@ -65,7 +68,7 @@ export function reportAt(file: string | undefined): Report | null {
 }
 
 /** The whole wiki, as one HTML document, written now. */
-export function documentAt({ suite, report, name, version }: Options): string {
-  const about = { name: name ?? basename(resolve(suite)), version, generated: new Date().toISOString() };
+export function documentAt({ suite, report, name, version, runner }: Options): string {
+  const about = { name: name ?? basename(resolve(suite)), version, generated: new Date().toISOString(), runner: runner ?? `opspicy ${suite}` };
   return documentOf(wikiOf(readSuite(suite), reportAt(report)), dressHere(), about);
 }

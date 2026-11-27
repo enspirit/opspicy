@@ -1,4 +1,4 @@
-// node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--host=127.0.0.1] [--port=8080]
+// node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080]
 //
 // Serves the wiki of a suite, and of the report of its last run, over HTTP: the same document as
 // build.ts writes, read afresh on each request. Read-only: it answers GET and HEAD, and nothing

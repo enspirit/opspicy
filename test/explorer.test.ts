@@ -61,7 +61,7 @@ const outcome = (kase: (typeof operation.cases)[number], findings: string[]): Ou
 const ran = (findings: string[]): Ran[] => [{ operation, outcomes: [outcome(operation.cases[0]!, []), outcome(operation.cases[1]!, findings)], gaps: [] }];
 const facts = { when: '2026-11-27T07:30:00.000Z', narrowed: [], fast: false, stopped: false };
 const BARE = { css: '', script: '' };
-const ABOUT = { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z' };
+const ABOUT = { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z', runner: 'opspicy .' };
 const page = (id: string): string => specPagesOf(wikiOf(suite, null)).find((one) => one.id === id)!.body;
 
 test('the suite the explorer is shown on reads', () => assert.deepEqual([inModel, inOperation], [[], []]));
@@ -210,14 +210,14 @@ test('a name in a formaldef leads to the citizen it names, and not to itself', (
 
 test('the page knows how each operation is called, and the type of its input with every type it names, each declared before it is used', () => {
   const between = (html: string, id: string): unknown => JSON.parse(html.slice(html.indexOf(`id="${id}">`) + `id="${id}">`.length, html.indexOf('</script>', html.indexOf(`id="${id}">`))));
-  assert.deepEqual(between(documentOf(wikiOf(suite, null), BARE, ABOUT), 'calls'), { 'op-CreateBoard': { method: 'POST', path: '/api/boards', route: [], input: { type: 'Board', source: 'Board = { id: Int }' } } });
+  assert.deepEqual(between(documentOf(wikiOf(suite, null), BARE, ABOUT), 'calls'), { 'op-CreateBoard': { method: 'POST', path: '/api/boards', route: [], input: { type: 'Board', source: 'Board = { id: Int }' }, actors: ['member'] } });
   const types = '# What names a board.\nNamed = { id: Int }\n# A page of them.\nPage = { of: [Named], next :? Int }\n# Not used.\nOther = { named: Named }';
   const typed = modelOf({ agents: AGENTS, backgrounds: BACKGROUNDS, world: { actors: [actor('member', 'Member', null)] }, words: [{ area: 'boards', types }] }).model;
   const reading = operationOf('boards/observations/ReadBoards.yml', { name: 'ReadBoards', description: 'Reads.', agent: 'Member', entry: 'GET /api/boards/:id/pages', input: 'Page' }, typed).operation;
   const nothing = operationOf('boards/operations/Leave.yml', { name: 'Leave', description: 'Leaves.', agent: 'Member', entry: 'POST /api/leave' }, typed).operation;
   assert.deepEqual(callsOf(wikiOf({ model: typed, types, operations: [reading, nothing], problems: [] }, null)), {
-    'op-Leave': { method: 'POST', path: '/api/leave', route: [], input: null },
-    'op-ReadBoards': { method: 'GET', path: '/api/boards/:id/pages', route: ['id'], input: { type: 'Page', source: 'Named = { id: Int }\nPage = { of: [Named], next :? Int }' } },
+    'op-Leave': { method: 'POST', path: '/api/leave', route: [], input: null, actors: ['member'] },
+    'op-ReadBoards': { method: 'GET', path: '/api/boards/:id/pages', route: ['id'], input: { type: 'Page', source: 'Named = { id: Int }\nPage = { of: [Named], next :? Int }' }, actors: ['member'] },
   });
 });
 
@@ -243,9 +243,9 @@ test('the document carries what builds the form of a call as a text it reads whe
 
 test('the page knows what it is the explorer of, when it was written, and the last run', () => {
   const meta = (html: string): unknown => JSON.parse(html.slice(html.indexOf('id="meta">') + 'id="meta">'.length, html.indexOf('</script>', html.indexOf('id="meta">'))));
-  assert.deepEqual(meta(documentOf(wikiOf(suite, reportOf(ran(['it is not listed']), { ...facts, fast: true })), BARE, ABOUT)), { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z', run: { when: facts.when, mode: 'fast', narrowed: [], ran: 2, passed: 1, failed: 1, notRun: 1 } });
-  assert.deepEqual(meta(documentOf(wikiOf(suite, null), BARE, { name: 'a </script> name', generated: 'now' })), { name: 'a </script> name', generated: 'now', run: null });
-  assert.doesNotMatch(documentOf(wikiOf(suite, null), BARE, { name: 'a </script> name', generated: 'now' }), /a <\/script> name/);
+  assert.deepEqual(meta(documentOf(wikiOf(suite, reportOf(ran(['it is not listed']), { ...facts, fast: true })), BARE, ABOUT)), { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z', runner: 'opspicy .', run: { when: facts.when, mode: 'fast', narrowed: [], ran: 2, passed: 1, failed: 1, notRun: 1 } });
+  assert.deepEqual(meta(documentOf(wikiOf(suite, null), BARE, { name: 'a </script> name', generated: 'now', runner: 'run' })), { name: 'a </script> name', generated: 'now', runner: 'run', run: null });
+  assert.doesNotMatch(documentOf(wikiOf(suite, null), BARE, { name: 'a </script> name', generated: 'now', runner: 'run' }), /a <\/script> name/);
 });
 
 test('the document has its chrome: the sidebar, the bar of tools, where the search shows, and a page says the entry it is under', () => {
