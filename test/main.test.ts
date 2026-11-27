@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { opspicy } from './command.ts';
-import { boardKeeper, boardsSuite } from './system.ts';
+import { CONFIG, boardKeeper, boardsSuite } from './system.ts';
 
 const root = boardsSuite();
 let keeper: Awaited<ReturnType<typeof boardKeeper>>;
@@ -51,7 +51,11 @@ test('what is asked and not understood, or names no case, stops before anything 
 
 test('where the configuration does not say the database may be emptied, nothing is run: 2', async () => {
   const seeded = keeper.seeded();
-  const { code, err } = await opspicy([root], { ...env, BOARDS_MAY_BE_EMPTIED: 'no' });
-  assert.deepEqual([code, /does not say that its database may be emptied/.test(err)], [2, true], err);
+  // Said as a text, "no" would be a yes to who only asks whether something is said.
+  const asText = boardsSuite({ 'config.ts': CONFIG.replace("process.env.BOARDS_MAY_BE_EMPTIED === 'yes'", 'process.env.BOARDS_MAY_BE_EMPTIED as unknown as boolean') });
+  for (const suite of [root, asText]) {
+    const { code, err } = await opspicy([suite], { ...env, BOARDS_MAY_BE_EMPTIED: 'no' });
+    assert.deepEqual([code, /does not say that its database may be emptied/.test(err)], [2, true], err);
+  }
   assert.equal(keeper.seeded(), seeded);
 });

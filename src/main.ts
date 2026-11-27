@@ -31,9 +31,9 @@ function stop(lines: string[], code: number): never {
 const { asked, problems: misasked } = askedOf(process.env, process.argv);
 if (misasked.length) stop(['What is asked of the run is not understood:', ...misasked.map((problem) => `  ${problem}`)], 2);
 
-/** Setting a Background empties the database: only a stack that says its database may be emptied is run against. */
+/** Setting a Background empties the database: only a stack that says its database may be emptied is run against. Said as `true` and nothing else: a text, "no" among them, is not a yes. */
 function mayEmptyOrStop(config: Configuration): void {
-  if (config.mayEmptyTheDatabase) return;
+  if (config.mayEmptyTheDatabase === true) return;
   stop(['This stack does not say that its database may be emptied, and every case sets a Background, which empties it.', 'Run the suite on a stack whose database is the suites\' own.'], 2);
 }
 

@@ -101,7 +101,13 @@ async function browsers(reach: Reach, model: Model, operation: Operation, kase: 
   return { requester: await browserOf(reach.config, origin, actor, held[actor] ?? null, heard.of(actor)), witnesses };
 }
 
+/** Setting a Background empties the database. Whoever runs a case asks before; it is asked again here, where it is done, so that no caller sets one by forgetting to. */
+function mayEmpty(config: Reach['config']): void {
+  if (config.mayEmptyTheDatabase !== true) throw new Error('the configuration does not say that the database may be emptied, and setting a Background empties it');
+}
+
 async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<string[]> {
+  mayEmpty(reach.config);
   await rested(reach, heard);
   await heard.step({ doing: 'sets the Background', seed: kase.given.seed }, () => reach.config.background(kase.given.seed));
   const { requester, witnesses } = await browsers(reach, model, operation, kase, origin, heard);
