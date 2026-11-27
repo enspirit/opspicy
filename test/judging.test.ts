@@ -1,7 +1,8 @@
 // What a case shows, from what was observed around one call: no server, no mock.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changed, inputMisfit, judge } from '../src/judging.ts';
+import { whole } from '../src/finding.ts';
+import { changed, inputMisfit as inputFound, judge as found } from '../src/judging.ts';
 import type { Observed } from '../src/judging.ts';
 import { meaningOf } from '../src/meaning.ts';
 import { modelOf } from '../src/modelling.ts';
@@ -18,6 +19,10 @@ const { operation } = operationOf('boards/CreateBoard.yml', {
   counterexamples: [{ when: 'no name', for: 'it has a name', given: 'test/base, as member', then: '400 boards.nameRequired' }],
 }, model);
 const [example, counterexample] = operation.cases as [typeof operation.cases[0], typeof operation.cases[0]];
+
+/** What is found, as who runs the case is told it. */
+const judge = (...given: Parameters<typeof found>): string[] => found(...given).map(whole);
+const inputMisfit = (...given: Parameters<typeof inputFound>): string[] => inputFound(...given).map(whole);
 
 const refusal = { type: 'Refusal', code: (body: unknown) => (body as { code?: unknown } | null)?.code };
 const me = { email: 'm@x.example' };
@@ -47,7 +52,7 @@ test('what a counterexample does not show is told', () => {
   const cases: [Partial<Observed>, RegExp][] = [
     [{ input: { name: 'x' } }, /"it has a name" holds before the call: the case does not violate what it is for/],
     [{ before: { me: null, boards: [] }, after: { me: null, boards: [] } }, /violates more than what it is for/],
-    [{ body: { error: 'no', code: 'boards.other', params: {} } }, /refused as "boards.other" where boards.nameRequired is said/],
+    [{ body: { error: 'no', code: 'boards.other', params: {} } }, /it is not refused as boards\.nameRequired: refused as "boards\.other"/],
     [{ body: { error: 'no' } }, /what is answered is not a Refusal/],
     [{ after: { me, boards: [{ id: 1 }] } }, /the call was refused, yet this is not as it was: boards/],
   ];
@@ -63,7 +68,7 @@ test('a counterexample from a condition answers only for the condition it violat
 test('a formaldef that cannot be decided, or gives something else than true or false, is told', () => {
   const { operation: odd } = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'a number': 'count(_.after.boards)' }, { unreadable: 'upper(1)' }], examples: [{ when: 'x', given: 'test/base, as member', then: 201 }] }, model);
   const told = judge(odd, odd.cases[0]!, made, meaning, refusal).join('\n');
-  assert.match(told, /"a number" gives 1, which is neither true nor false/);
+  assert.match(told, /ReqPost "a number" is neither true nor false: it gives 1/);
   assert.match(told, /"unreadable" could not be decided/);
 });
 
@@ -90,4 +95,13 @@ test('the input of an example is of the type its operation says', () => {
   assert.deepEqual(inputMisfit(operation, example, { name: 'x' }, meaning), []);
   assert.match(inputMisfit(operation, example, { name: 3 }, meaning)[0] ?? '', /the input is not a BoardGiven/);
   assert.deepEqual(inputMisfit(operation, counterexample, { name: 3 }, meaning), []);
+});
+
+test('a finding says what does not hold in the suite\'s own words, apart from what was seen of the system', () => {
+  const answered = { ...made, status: 500, body: { error: 'It broke: s3cret.' } };
+  assert.deepEqual(found(operation, example, answered, meaning, refusal), [{ says: 'answered 500 where 201 is said', saw: '{"error":"It broke: s3cret."}' }]);
+  assert.deepEqual(found(operation, example, { ...made, body: { id: 1, name: 's3cret', more: true } }, meaning, refusal).at(0), { says: 'what is answered is not a Board', saw: '.more: unexpected attribute — {"id":1,"name":"s3cret","more":true}' });
+  assert.deepEqual(found(operation, counterexample, { ...refused, body: { error: 'no', code: 's3cret', params: {} } }, meaning, refusal), [{ says: 'it is not refused as boards.nameRequired', saw: 'refused as "s3cret"' }]);
+  assert.deepEqual(found(operation, example, { ...made, after: made.before }, meaning, refusal), [{ says: 'DomPost "the member has one more board" does not hold after the call' }]);
+  assert.deepEqual(inputFound(operation, example, { name: 3 }, meaning), [{ says: 'the input is not a BoardGiven', saw: '.name: expected String, got number' }]);
 });

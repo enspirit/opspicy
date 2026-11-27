@@ -1,6 +1,6 @@
 // What a case shows, from what was observed around one call. Pure: it is given the state
-// before and after, the input and the answer, and tells what does not hold. Nothing found is
-// a case that passes.
+// before and after, the input and the answer, and tells what does not hold, each in what the
+// suite says and what was seen (finding.ts). Nothing found is a case that passes.
 //
 //   an example         every precondition held · the answer is the one said, of the type said
 //                      · every postcondition holds · an observation, and any route entered by
@@ -8,6 +8,7 @@
 //   a counterexample   the precondition it is for did not hold, and every other did · it is
 //                      refused as said · nothing changed
 import type { Configuration } from './configuration.ts';
+import type { Finding } from './finding.ts';
 import type { Meaning } from './meaning.ts';
 import { POST, isPre, sameSentence } from './suite.ts';
 import type { Case, Clause, Operation } from './suite.ts';
@@ -30,24 +31,25 @@ export type Refusals = Configuration['refusal'];
 const excerpt = (value: unknown): string => (JSON.stringify(value) ?? 'nothing').slice(0, 300);
 
 /** Whether a clause holds, or why nobody can tell. */
-function holds(meaning: Meaning, clause: Clause, context: unknown): boolean | string {
+function holds(meaning: Meaning, clause: Clause, context: unknown): boolean | Finding {
+  const named = `${clause.kind} "${clause.description}"`;
   try {
     const value = meaning.value(clause.formaldef ?? 'true', context, isPre(clause) ? 'pre' : 'post');
-    return typeof value === 'boolean' ? value : `${clause.kind} "${clause.description}" gives ${excerpt(value)}, which is neither true nor false`;
+    return typeof value === 'boolean' ? value : { says: `${named} is neither true nor false`, saw: `it gives ${excerpt(value)}` };
   } catch (error) {
-    return `${clause.kind} "${clause.description}" could not be decided: ${error instanceof Error ? error.message : error}`;
+    return { says: `${named} could not be decided`, saw: error instanceof Error ? error.message : String(error) };
   }
 }
 
 /** What to say of a clause, given whether it should hold. */
-function about(meaning: Meaning, clause: Clause, context: unknown, expected: boolean, otherwise: string): string[] {
+function about(meaning: Meaning, clause: Clause, context: unknown, expected: boolean, otherwise: string): Finding[] {
   if (!clause.formaldef) return [];
   const held = holds(meaning, clause, context);
-  if (typeof held === 'string') return [held];
-  return held === expected ? [] : [`${clause.kind} "${clause.description}" ${otherwise}`];
+  if (typeof held !== 'boolean') return [held];
+  return held === expected ? [] : [{ says: `${clause.kind} "${clause.description}" ${otherwise}` }];
 }
 
-function preconditions(operation: Operation, kase: Case, observed: Observed, meaning: Meaning): string[] {
+function preconditions(operation: Operation, kase: Case, observed: Observed, meaning: Meaning): Finding[] {
   const context = { input: observed.input, before: observed.before, world: observed.world };
   const violated = (clause: Clause): boolean => kase.kind === 'counterexample' && sameSentence(clause.description, kase.for ?? '');
   return operation.clauses.filter(isPre).flatMap((clause) => {
@@ -57,12 +59,13 @@ function preconditions(operation: Operation, kase: Case, observed: Observed, mea
   });
 }
 
-function answer(operation: Operation, kase: Case, observed: Observed, meaning: Meaning, refusal: Refusals): string[] {
-  if (observed.status !== kase.then.status) return [`answered ${observed.status} where ${kase.then.status} is said: ${excerpt(observed.body)}`];
+function answer(operation: Operation, kase: Case, observed: Observed, meaning: Meaning, refusal: Refusals): Finding[] {
+  if (observed.status !== kase.then.status) return [{ says: `answered ${observed.status} where ${kase.then.status} is said`, saw: excerpt(observed.body) }];
   const type = kase.kind === 'example' ? operation.output : refusal.type;
   const misfit = type ? meaning.misfit(type, observed.body) : null;
   const code = refusal.code(observed.body);
-  return [...(misfit ? [`what is answered is not a ${type}: ${misfit} — ${excerpt(observed.body)}`] : []), ...(kase.then.code && code !== kase.then.code ? [`refused as ${excerpt(code)} where ${kase.then.code} is said`] : [])];
+  const typed: Finding[] = misfit ? [{ says: `what is answered is not a ${type}`, saw: `${misfit} — ${excerpt(observed.body)}` }] : [];
+  return [...typed, ...(kase.then.code && code !== kase.then.code ? [{ says: `it is not refused as ${kase.then.code}`, saw: `refused as ${excerpt(code)}` }] : [])];
 }
 
 /** The names of what is not as it was: of the state, of the relations, of what others see. */
@@ -74,19 +77,19 @@ export function changed(before: unknown, after: unknown, path = ''): string[] {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((name) => changed(before[name], after[name], path ? `${path}.${name}` : name));
 }
 
-function unchanged(observed: Observed, why: string): string[] {
+function unchanged(observed: Observed, why: string): Finding[] {
   const names = changed(observed.before, observed.after);
-  return names.length ? [`${why}, yet this is not as it was: ${names.join(', ')}`] : [];
+  return names.length ? [{ says: `${why}, yet this is not as it was: ${names.join(', ')}` }] : [];
 }
 
-function postconditions(operation: Operation, kase: Case, observed: Observed, meaning: Meaning): string[] {
+function postconditions(operation: Operation, kase: Case, observed: Observed, meaning: Meaning): Finding[] {
   const context = { ...observed, output: observed.body };
   const clauses = [...operation.clauses.filter((clause) => POST.includes(clause.kind)), ...kase.and];
   return [...clauses.flatMap((clause) => about(meaning, clause, context, true, 'does not hold after the call')), ...(operation.observes || operation.entry.method === 'GET' ? unchanged(observed, operation.observes ? 'an observation changes nothing' : 'a route that reads changes nothing') : [])];
 }
 
 /** What a case shows that the specification does not say: nothing, when it passes. */
-export function judge(operation: Operation, kase: Case, observed: Observed, meaning: Meaning, refusal: Refusals): string[] {
+export function judge(operation: Operation, kase: Case, observed: Observed, meaning: Meaning, refusal: Refusals): Finding[] {
   const before = preconditions(operation, kase, observed, meaning);
   const answered = answer(operation, kase, observed, meaning, refusal);
   if (answered.length && observed.status !== kase.then.status) return [...before, ...answered];
@@ -95,7 +98,7 @@ export function judge(operation: Operation, kase: Case, observed: Observed, mean
 }
 
 /** What keeps the input of an example from being of the type its operation says. */
-export function inputMisfit(operation: Operation, kase: Case, input: unknown, meaning: Meaning): string[] {
+export function inputMisfit(operation: Operation, kase: Case, input: unknown, meaning: Meaning): Finding[] {
   const misfit = kase.kind === 'example' && operation.input ? meaning.misfit(operation.input, input) : null;
-  return misfit ? [`the input is not a ${operation.input}: ${misfit}`] : [];
+  return misfit ? [{ says: `the input is not a ${operation.input}`, saw: misfit }] : [];
 }

@@ -23,7 +23,7 @@ const wire: Exchange[] = [
   { who: 'member', doing: 'calls', method: 'POST', path: '/api/boards', sent: { name: 'x' }, status: 201, body: { id: 5001, name: 'x' } },
   { who: 'admin', doing: 'observes, after', method: 'GET', path: '/api/boards', status: 403, body: null },
 ];
-const outcome = (at: number, findings: string[]): Outcome => ({ kase: operation.cases[at]!, findings, ms: 12, wire });
+const outcome = (at: number, findings: string[]): Outcome => ({ kase: operation.cases[at]!, findings, kept: findings, ms: 12, wire });
 const ran = (findings: string[]): Ran => ({ operation, outcomes: [outcome(0, []), outcome(1, findings)], gaps: ['no counterexample violates "x"'] });
 
 test('a run tells each operation with its clauses, its cases and its gaps, and nothing of the wire', () => {
@@ -54,7 +54,7 @@ test('each line of what a case did begins with how long that step took: the Back
     '    25 ms  · the server is at rest',
     '           · admin observes, after: GET /api/boards ← 403 null',
   ]);
-  const told = operationLines({ operation, outcomes: [{ kase: operation.cases[0]!, findings: [], ms: 12, wire: heard }], gaps: [] }, 'debug').join('\n');
+  const told = operationLines({ operation, outcomes: [{ kase: operation.cases[0]!, findings: [], kept: [], ms: 12, wire: heard }], gaps: [] }, 'debug').join('\n');
   assert.match(told, /✓ example: a member makes one\n {4}1\.8 s {2}· the Background test\/base is set\n {5}7 ms {2}→ POST \/api\/boards/);
 });
 

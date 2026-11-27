@@ -4,6 +4,7 @@
 // behind the front door, and never written.
 import pg from 'pg';
 import type { Answer, Ask, Browser, Configuration } from './configuration.ts';
+import { Unrunnable } from './finding.ts';
 import type { State } from './judging.ts';
 import type { Credentials, Model, Relation, StateVariable } from './suite.ts';
 
@@ -81,7 +82,7 @@ async function signedIn(config: Configuration, theirs: Browser, actor: Credentia
   try {
     await config.signIn(theirs, actor, name);
   } catch {
-    throw new Error(`"${name}" could not be signed in`);
+    throw new Unrunnable(`"${name}" could not be signed in`);
   }
 }
 
@@ -109,7 +110,7 @@ export async function atRest({ config, database }: Reach, forMs = 15_000): Promi
   const until = Date.now() + forMs;
   let seenAtRest = 0;
   while (seenAtRest < 2) {
-    if (Date.now() > until) throw new Error('the server still has work under way');
+    if (Date.now() > until) throw new Unrunnable('the server still has work under way');
     seenAtRest = (await config.atRest(ask)) ? seenAtRest + 1 : 0;
     if (seenAtRest < 2) await pause(25);
   }
@@ -127,7 +128,7 @@ async function tuples(database: pg.Client, { table, key, attributes }: Relation)
  * case cannot be judged.
  */
 export function toldBy({ name, path }: Pick<StateVariable, 'name' | 'path'>, answer: Answer): unknown {
-  if (answer.status >= 500) throw new Error(`the state "${name}" could not be observed: GET ${path} answered ${answer.status}`);
+  if (answer.status >= 500) throw new Unrunnable(`the state "${name}" could not be observed: GET ${path} answered ${answer.status}`);
   return answer.status === 200 ? answer.body : null;
 }
 

@@ -57,7 +57,7 @@ const wire: Exchange[] = [
   { who: 'member', doing: 'calls', method: 'POST', path: '/api/boards', sent: { name: 'x' }, status: 201, body: { id: 5001 } },
 ];
 
-const outcome = (kase: (typeof operation.cases)[number], findings: string[]): Outcome => ({ kase, findings, ms: 1200, wire });
+const outcome = (kase: (typeof operation.cases)[number], findings: string[]): Outcome => ({ kase, findings, kept: findings, ms: 1200, wire });
 const ran = (findings: string[]): Ran[] => [{ operation, outcomes: [outcome(operation.cases[0]!, []), outcome(operation.cases[1]!, findings)], gaps: [] }];
 const facts = { when: '2026-11-27T07:30:00.000Z', narrowed: [], fast: false, stopped: false };
 const BARE = { css: '', script: '' };

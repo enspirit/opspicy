@@ -2,6 +2,7 @@
 // an answer, a way of violating a condition, the mark of a sentence, what a predicate or a
 // function is given, the route of a state. Pure: a text that cannot be read throws what is wrong
 // with it. The forms a citizen is written in are in citizens.ts.
+import { Unrunnable } from './finding.ts';
 import { MARKS } from './suite.ts';
 import type { Entry, Given, Mark, Then } from './suite.ts';
 
@@ -108,9 +109,9 @@ const LEADS_ELSEWHERE = ['.', '..'];
 export function addressed(path: string, input: unknown): { path: string; rest: unknown } {
   const given: Record<string, unknown> = isRecord(input) ? { ...input } : {};
   const filled = path.replace(/:(\w+)/g, (_all, name: string) => {
-    if (!Object.hasOwn(given, name) || given[name] === undefined || given[name] === null) throw new Error(`the input gives no "${name}" for ${path}`);
+    if (!Object.hasOwn(given, name) || given[name] === undefined || given[name] === null) throw new Unrunnable(`the input gives no "${name}" for ${path}`);
     const part = String(given[name]);
-    if (LEADS_ELSEWHERE.includes(part)) throw new Error(`the input gives "${part}" as "${name}" for ${path}: it would lead to another route`);
+    if (LEADS_ELSEWHERE.includes(part)) throw new Unrunnable(`the input gives "${part}" as "${name}" for ${path}: it would lead to another route`);
     delete given[name];
     return encodeURIComponent(part);
   });

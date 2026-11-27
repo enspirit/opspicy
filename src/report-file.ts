@@ -2,8 +2,11 @@
 //
 // It keeps what the run decided: for each operation that ran, its file and each case with what
 // did not hold, and how long it took; and what its specification leaves unsaid, its gaps, which
-// is all there is to keep of an operation that has no case. It keeps nothing that went over the wire: a sign-in is sent
-// with a password, and a case's answer is not the suite's to keep.
+// is all there is to keep of an operation that has no case.
+//
+// It keeps nothing that went over the wire: a sign-in is sent with a password, and a case's
+// answer is not the suite's to keep. So a finding is kept in what the suite says of it, and not
+// in what was seen of the system that made it so (finding.ts).
 import type { Ran } from './report.ts';
 
 export const FORMAT = 'opspicy-report/1';
@@ -14,7 +17,7 @@ export interface ReportCase {
   /** The precondition a counterexample is for, as the operation says it. */
   for?: string;
   generated: boolean;
-  /** What did not hold: nothing when the case passes. */
+  /** What did not hold, in the suite's own words: nothing when the case passes. */
   findings: string[];
   ms: number;
 }
@@ -55,7 +58,7 @@ export function reportOf(ran: Ran[], facts: RunFacts): Report {
     operations: ran.map(({ operation, outcomes, gaps }) => ({
       file: operation.file,
       name: operation.name,
-      cases: outcomes.map(({ kase, findings, ms }) => ({
+      cases: outcomes.map(({ kase, kept: findings, ms }) => ({
         kind: kase.kind,
         when: kase.description,
         ...(kase.for ? { for: kase.for } : {}),

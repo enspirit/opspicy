@@ -8,6 +8,8 @@
 // it where it starts (the Background set, the server waited for), each with how long it took.
 //   When   the entry is called with the input, and what it started is done
 //   Then   judging.ts says what does not hold
+import { Unrunnable, unrun, whole } from './finding.ts';
+import type { Finding } from './finding.ts';
 import { inputMisfit, judge } from './judging.ts';
 import type { Meaning } from './meaning.ts';
 import { addressed, queryOf } from './notation.ts';
@@ -40,8 +42,10 @@ export type Heard = Exchange | Step;
 
 export interface Outcome {
   kase: Case;
-  /** What does not hold: nothing when the case passes. */
+  /** What does not hold, as who runs the case is told it: nothing when the case passes. */
   findings: string[];
+  /** The same in the suite's own words, without what was seen of the system: what a report keeps. */
+  kept: string[];
   /** How long it took, Background included. */
   ms: number;
   /** What it did, call by call and step by step, when the run asked to see it. */
@@ -102,7 +106,7 @@ type Caller = [name: string, held: Credentials | null];
 export function callersOf(model: Model, operation: Operation, kase: Case): { requester: Caller; witnesses: Caller[] } {
   const held = credentialsOf(model);
   const caller = (name: string): Caller => {
-    if (!Object.hasOwn(held, name)) throw new Error(`nobody is called "${name}" in the world`);
+    if (!Object.hasOwn(held, name)) throw new Unrunnable(`nobody is called "${name}" in the world`);
     return [name, held[name] ?? null];
   };
   return { requester: caller(kase.given.actor), witnesses: witnessesOf(operation, kase).map(caller) };
@@ -117,10 +121,10 @@ async function browsers(reach: Reach, callers: ReturnType<typeof callersOf>, ori
 
 /** Setting a Background empties the database. Whoever runs a case asks before; it is asked again here, where it is done, so that no caller sets one by forgetting to. */
 function mayEmpty(config: Reach['config']): void {
-  if (config.mayEmptyTheDatabase !== true) throw new Error('the configuration does not say that the database may be emptied, and setting a Background empties it');
+  if (config.mayEmptyTheDatabase !== true) throw new Unrunnable('the configuration does not say that the database may be emptied, and setting a Background empties it');
 }
 
-async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<string[]> {
+async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<Finding[]> {
   mayEmpty(reach.config);
   const callers = callersOf(model, operation, kase);
   await rested(reach, heard);
@@ -139,13 +143,13 @@ async function run(reach: Reach, model: Model, meaning: Meaning, operation: Oper
   return [...inputMisfit(operation, kase, input, meaning), ...judge(operation, kase, { input, world, before, after, status: answer.status, body: answer.body }, meaning, reach.config.refusal)];
 }
 
+/** What a case decided, from what was found: told whole to who runs it, and kept without what was seen. */
+export const outcomeOf = (kase: Case, found: Finding[], ms: number, wire: Heard[] = []): Outcome => ({ kase, findings: found.map(whole), kept: found.map((one) => one.says), ms, wire });
+
 /** Runs a case. What keeps it from running at all is told as a finding, in other words than a failure of the product. */
 export async function runCase(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, at: { run: number; n: number; listening?: boolean }): Promise<Outcome> {
   const started = Date.now();
   const heard = ears(at.listening ?? false);
-  try {
-    return { kase, findings: await run(reach, model, meaning, operation, kase, originOf(at.run, at.n), heard), ms: Date.now() - started, wire: heard.wire };
-  } catch (error) {
-    return { kase, findings: [`the case could not be run: ${error instanceof Error ? error.message : error}`], ms: Date.now() - started, wire: heard.wire };
-  }
+  const found = await run(reach, model, meaning, operation, kase, originOf(at.run, at.n), heard).catch((error) => [unrun(error)]);
+  return outcomeOf(kase, found, Date.now() - started, heard.wire);
 }
