@@ -149,6 +149,16 @@ test('nothing is run from the page of a suite that cannot be read, as the runner
   assert.equal(keeper.seeded(), seeded + 1);
 });
 
+test('an anchor that two cases were named to is not run: neither of them', async () => {
+  const other = boardsSuite();
+  const named = (file: string): void => writeFileSync(join(other, 'specification', file), readFileSync(join(other, 'specification', file), 'utf8').replace(/^( +)- when: (a member .*)$/m, '$1- name: happy path\n$1  when: $2'));
+  for (const file of ['boards/operations/CreateBoard.yml', 'boards/operations/RenameBoard.yml']) named(file);
+  const seeded = keeper.seeded();
+  const told = await asked(run({ ...bench, root: other }, { case: 'case-happy-path' }));
+  assert.deepEqual([told.status, /^The specification has 2 cases at "case-happy-path", in boards\/operations\/CreateBoard\.yml and boards\/operations\/RenameBoard\.yml/.test(told.body.refused)], [409, true]);
+  assert.equal(keeper.seeded(), seeded);
+});
+
 test('the database may be emptied where the configuration says so in so many words, and nowhere it only seems to', async () => {
   const seeded = keeper.seeded();
   for (const said of ['yes', 'true', 1, {}, undefined, null]) {
