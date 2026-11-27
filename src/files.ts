@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { sharedAddresses } from './addresses.ts';
 import { linesOf } from './lines.ts';
 import type { Lines } from './lines.ts';
 import { meaningOf, typesDeclared } from './meaning.ts';
@@ -180,5 +181,5 @@ export function readSuite(suite: string): Suite {
   const inWords = unreadableWords(model, meaning);
   problems.push(...inModel, ...(typesProblem ? [`the types: ${typesProblem}`] : []), ...inWords, ...read.flatMap((one) => one.problems));
   if (!typesProblem && !inWords.length) problems.push(...operations.flatMap((operation) => unreadable(operation, meaning, typesDeclared(types))));
-  return { model, types, operations, problems: [...problems, ...duplicates(operations), ...files.flatMap((file) => unaired(root, file))] };
+  return { model, types, operations, problems: [...problems, ...duplicates(operations), ...sharedAddresses(operations, model), ...files.flatMap((file) => unaired(root, file))] };
 }
