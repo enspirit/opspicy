@@ -3,19 +3,21 @@
 // runner, asked from a page: a case is run as main.ts runs it, through the front door, against
 // the system the suite's configuration names.
 //
-// The suite is read afresh at each asking, so what was just edited is what is run. Nothing told
+// What the suite says is asked of the disk at each asking, so what was just edited is what is run:
+// it is read again whenever its files are no longer what they were (afresh.ts). Nothing told
 // here holds what an actor signs in with: a sign-in is neither logged nor answered, and what a
 // run tells is told without what the world holds (telling.ts, masking.ts).
 import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Configuration } from '../configuration.ts';
-import { namesOf, readSuite } from '../files.ts';
+import { namesOf } from '../files.ts';
 import { meaningOf } from '../meaning.ts';
 import { addressed, queryOf } from '../notation.ts';
 import { runCase } from '../running.ts';
 import type { Suite } from '../suite.ts';
 import { browserOf, reader } from '../world.ts';
 import type { Reach } from '../world.ts';
+import { suiteAt } from './afresh.ts';
 import { callAsked, isTold, refused, runAsked } from './asking.ts';
 import type { Told } from './asking.ts';
 import { secretsOf } from './masking.ts';
@@ -46,7 +48,7 @@ const completes = (suite: Suite, config: Configuration): boolean => suite.model.
 
 /** What is served: the specification, the system it is run against, whether its database is somebody's, and the runs that can be made. */
 export function health(bench: Bench): Told {
-  const suite = readSuite(bench.root);
+  const suite = suiteAt(bench.root);
   const modes: Mode[] = completes(suite, bench.config) ? ['fast', 'complete'] : ['fast'];
   const mode = bench.lastMode() ?? 'fast';
   return { status: 200, body: { name: bench.name, ...(bench.version ? { version: bench.version } : {}), target: bench.config.api, protected: isProtected(bench.config), modes, mode: modes.includes(mode) ? mode : 'fast' } };
@@ -56,7 +58,7 @@ let runs = 0;
 
 /** Runs one case, by its anchor: its Background is set, which replaces what the database held, and the case is judged. */
 export async function run(bench: Bench, asked: unknown): Promise<Told> {
-  const suite = readSuite(bench.root);
+  const suite = suiteAt(bench.root);
   const found = runAsked(suite, bench.root, asked, bench.lastMode());
   if (isTold(found)) return found;
   if (isProtected(bench.config)) return refused(403, `${PROTECTED}, and running a case sets its Background, which empties it.`);
@@ -73,7 +75,7 @@ export async function run(bench: Bench, asked: unknown): Promise<Told> {
 
 /** Calls an operation once, as an actor of the world, with an input: the route is filled from it, and the rest is sent. */
 export async function call(bench: Bench, asked: unknown): Promise<Told> {
-  const found = callAsked(readSuite(bench.root), asked);
+  const found = callAsked(suiteAt(bench.root), asked);
   if (isTold(found)) return found;
   const { operation, actor, held } = found;
   if (isProtected(bench.config) && operation.entry.method !== 'GET') return refused(403, `${PROTECTED}: only what is entered by GET is called on it.`);

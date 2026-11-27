@@ -1,8 +1,8 @@
 // node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080] [--api]
 //
 // Serves the wiki of a suite, and of the report of its last run, over HTTP: the same document as
-// build.ts writes, read afresh on each request. Read-only, and needing no database nor stack; in
-// a container, --host=0.0.0.0.
+// build.ts writes, of the suite as it is at each request: written again once a file changed.
+// Read-only, and needing no database nor stack; in a container, --host=0.0.0.0.
 //
 // With --api it also runs what its page asks (server.ts, api.ts): one case, a call as an actor of
 // the world, the review written beside the specification. It then meets the system as the runner

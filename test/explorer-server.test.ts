@@ -94,3 +94,20 @@ test('what is asked is limited in bytes, not in characters: a megabyte, and what
   assert.deepEqual([asked.status, asked.body], [413, { refused: 'What is asked is more than the API takes: 1 MB.' }]);
   rmSync(review);
 });
+
+test('the page is the same until a file of the suite changes, and shows what changed at the next request: nothing is written twice for nothing', async () => {
+  const suite = boardsSuite();
+  const server = serverOf(optionsOf([suite]), null);
+  const at = await listening(server);
+  const read = async (): Promise<string> => (await over(at, 'GET', '/')).body.text;
+  try {
+    const first = await read();
+    assert.deepEqual([await read(), await read()], [first, first]);
+    const file = join(suite, 'specification/boards/operations/CreateBoard.yml');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('A member makes a board.', 'A member makes a board, and names it.'));
+    const second = await read();
+    assert.deepEqual([first.includes('and names it'), second.includes('A member makes a board, and names it.'), await read()], [false, true, second]);
+  } finally {
+    server.close();
+  }
+});

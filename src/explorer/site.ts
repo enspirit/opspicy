@@ -1,11 +1,13 @@
 // The wiki of a suite on disk, and of the report of its last run: the one document both the file
-// and the server give. Reads afresh on each call, so an edited specification or a new run shows.
+// and the server give. An edited specification or a new run shows at the next asking: the suite
+// is read again when its files are no longer what they were (afresh.ts).
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSuite } from '../files.ts';
+import { SPECIFICATION } from '../files.ts';
 import { parseReport } from '../report-file.ts';
 import type { Report } from '../report-file.ts';
+import { kept, stampOf, suiteAt } from './afresh.ts';
 import { documentOf } from './document.ts';
 import type { Dress } from './document.ts';
 import { wikiOf } from './wiki.ts';
@@ -82,5 +84,15 @@ export const nameOf = (suite: string): string => basename(resolve(suite));
 /** The whole wiki, as one HTML document, written now. */
 export function documentAt({ suite, report, name, version, runner }: Options): string {
   const about = { name: name ?? nameOf(suite), version, generated: new Date().toISOString(), runner: runner ?? `opspicy ${suite}` };
-  return documentOf(wikiOf(readSuite(suite), reportAt(report)), dressHere(), about);
+  return documentOf(wikiOf(suiteAt(suite), reportAt(report)), dressHere(), about);
+}
+
+/**
+ * The same document, as a server gives it: written again only when what it is made of is no
+ * longer what it was on disk (afresh.ts). That is what the suite says, how it is configured, the
+ * report of its last run, and what this directory dresses the document with.
+ */
+export function documentKept(options: Options): () => string {
+  const madeOf = [join(options.suite, SPECIFICATION), join(options.suite, 'config.ts'), options.report, fileURLToPath(here('.'))];
+  return kept(() => stampOf(...madeOf), () => documentAt(options));
 }

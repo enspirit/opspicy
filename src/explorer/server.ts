@@ -1,6 +1,7 @@
-// The explorer over HTTP: the one document, read afresh on each request, and, when it is asked
-// to, the API its page runs cases and calls operations through (api.ts). Without the API it is
-// read-only: it answers GET and HEAD, and needs neither a database nor a stack.
+// The explorer over HTTP: the one document, as the files of the suite are at each request (it is
+// written again when they changed, and kept otherwise: afresh.ts), and, when it is asked to, the
+// API its page runs cases and calls operations through (api.ts). Without the API it is read-only:
+// it answers GET and HEAD, and needs neither a database nor a stack.
 //
 // The API changes things: a run empties a database. So it is offered on this machine only, to
 // the page this server gave: a request that names another host, or comes from another origin, is
@@ -11,7 +12,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { call, health, review, run } from './api.ts';
 import type { Bench, Told } from './api.ts';
 import { isLoopback, ownPage } from './machine.ts';
-import { documentAt } from './site.ts';
+import { documentKept } from './site.ts';
 import type { Options } from './site.ts';
 
 // Nothing served is shown inside another page: a page that frames this one could have its
@@ -89,13 +90,13 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
 const ELSEWHERE = 'This explorer is served on this machine, and read there by a name of it: localhost, 127.0.0.1, [::1].\n';
 const READ_ONLY = async (): Promise<Told> => refused(404, 'This explorer is served to be read: it runs nothing. Serve it with --api, on this machine.');
 
-function page(request: IncomingMessage, response: ServerResponse, path: string, options: Options): void {
+function page(request: IncomingMessage, response: ServerResponse, path: string, written: () => string): void {
   if (request.method !== 'GET' && request.method !== 'HEAD') return void response.writeHead(405, { ...TEXT, allow: 'GET, HEAD' }).end('Read-only.\n');
   // A browser asks for an icon whatever the page says: there is none, and that is no error of the page.
   if (path === '/favicon.ico') return void response.writeHead(204, SECURED).end();
   if (path !== '/' && path !== '/index.html') return void response.writeHead(404, TEXT).end('Not found: the explorer is one page, at /.\n');
   // Written before anything is said of it: a document that cannot be written is not answered as one.
-  const document = documentAt(options);
+  const document = written();
   response.writeHead(200, { ...SECURED, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : document);
 }
 
@@ -114,6 +115,7 @@ export function serverOf(options: Options, bench: Bench | null): Server {
   // Offered on this machine, it is read by a name of this machine: a name of another site that
   // was made to lead here (DNS rebinding) would let a page of that site read the specification.
   const here = isLoopback(options.host);
+  const document = documentKept(options);
   return createServer((request, response) => {
     const path = (request.url ?? '/').split('?')[0] ?? '/';
     if (path.startsWith('/api/')) {
@@ -122,7 +124,7 @@ export function serverOf(options: Options, bench: Bench | null): Server {
     }
     if (here && !isLoopback(request.headers.host ?? '')) return void response.writeHead(403, TEXT).end(ELSEWHERE);
     try {
-      page(request, response, path, options);
+      page(request, response, path, document);
     } catch (error) {
       failing(response, TEXT['content-type'], 'The explorer could not be written: see the log of its server.\n')(error);
     }
