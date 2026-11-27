@@ -30,7 +30,7 @@ function sayWhere(page) {
   document.title = `${txt($('h1', page))} · opspicy explorer`;
 }
 
-/** What follows a change of address: the page it names is prepared, and a row it names shows its formaldef. */
+/** What follows a change of address: the page it names is prepared, with the notes taken on it, and a row it names shows its formaldef. */
 function route() {
   leaveSearch();
   const page = currentPage();
@@ -38,7 +38,10 @@ function route() {
   prepare(page);
   resetFilter(page);
   hidePeek();
+  showNotes(page);
   if (named && named.matches('tr.has-fd')) toggleRow(named, true);
+  if (page.id === 'review') renderReview();
+  $('#pnote').hidden = formalButton.hidden = !page.dataset.kind;
   sayWhere(page);
 }
 
@@ -53,6 +56,7 @@ document.addEventListener('click', (event) => {
 const typing = (event) => /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || event.target.isContentEditable;
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target.matches('.note textarea, .note select')) event.target.blur();
   if (event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
   if (event.key === '/') {
     event.preventDefault();
@@ -60,7 +64,11 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'f' && !filter.hidden) {
     event.preventDefault();
     filter.focus();
-  } else if (event.key === 'd') formalButton.click();
+  } else if (event.key === 'd' && !formalButton.hidden) formalButton.click();
+  else if (event.key === 'n' && !$('#pnote').hidden) {
+    event.preventDefault();
+    pageNote(currentPage(), true);
+  }
 });
 
 theme.addEventListener('change', () => setTheme(theme.value));

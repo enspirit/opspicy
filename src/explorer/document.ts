@@ -47,6 +47,8 @@ const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
   <div class="nav">
     <a href="#tests">Last run${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
   </div>
+  <p class="chap work">Your work</p>
+  <div class="nav work"><a href="#review">Review <span class="count" id="note-count"></span></a></div>
   <footer class="foot">${LEGEND}
   ${THEMES}</footer>
 </nav>`;
@@ -57,8 +59,21 @@ const TOOLS = `<div class="tools" id="tools">
   <span class="m s" id="fcount" aria-live="polite"></span>
   <span class="sp"></span>
   <button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d" title="Show or hide every formaldef, on every page"><b>ƒ</b> Formal definitions <kbd>d</kbd></button>
+  <button type="button" class="tb" id="pnote" aria-keyshortcuts="n" title="Write a note on this page">✎ Note <kbd>n</kbd></button>
 </div>
 <section id="results" aria-live="polite"></section>`;
+
+/** The page of the reader's notes, and of the review file made of them: the script fills it from what the browser keeps. */
+const REVIEW = `<section class="page" id="review"><h1>Review</h1>
+  <p class="lead">Your notes, in the order of the specification. They stay in this browser until you delete them. The file below is written for a person and for an AI agent alike: each note names its item by its anchor, by the file and the line that declare it, and by its own words.</p>
+  <p class="empty" id="review-empty">No note yet. On any page, the ✎ at the end of a row writes a note on that row, and “Note” in the bar writes one on the page. Press <kbd>n</kbd> for the same.</p>
+  <div id="review-list"></div>
+  <div id="review-export" hidden>
+    <h2>The review file</h2>
+    <div class="review-bar"><button type="button" class="tb primary" id="copy-md">Copy as Markdown</button><button type="button" class="tb" id="save-md">Save review.md</button><span class="sp"></span><button type="button" class="tb" id="clear-notes">Delete every note</button></div>
+    <textarea class="export" id="review-md" readonly spellcheck="false" aria-label="The review, as Markdown"></textarea>
+  </div>
+</section>`;
 
 /** Before anything is painted: the page says its script runs, and takes the theme that was chosen. */
 const EARLY = "document.documentElement.classList.add('js');try{const t=JSON.parse(localStorage.getItem('opspicy.theme'));if(t)document.documentElement.dataset.theme=t}catch{}";
@@ -95,6 +110,7 @@ ${navOf(wiki)}
 <main id="main">
 ${TOOLS}
 ${sections}
+${REVIEW}
 </main>
 </div>
 <script type="application/json" id="meta">${safeJson(metaOf(wiki, about))}</script>

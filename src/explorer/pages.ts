@@ -80,7 +80,7 @@ function areaPage(area: AreaView, refs: Refs): Page {
     ${citizens('Functions', area.functions.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
     ${citizens('Conditions', area.conditions.map((one) => conditionShown(one, refs)), { widths: WIDTHS })}
     ${citizens('Types', area.types.map((one) => typeShown(one, refs)), { widths: WIDTHS })}`;
-  return { id, kind: 'Area', title: areaTitle(area.name), source: area.source, said: area.description, body };
+  return { id, kind: 'Area', title: areaTitle(area.name), source: area.source, said: area.description, area: area.name, quote: area.description, body };
 }
 
 /** An agent, on a page of its own: what it is, who of the Backgrounds is one, and what it performs. */
@@ -92,7 +92,7 @@ function agentPage(agent: Agent, wiki: Wiki): Page {
     <p class="lead">${said(agent.description)}</p>
     <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd></dl>
     ${citizens('Performs', performed, { columns: ['Operation', '', 'Area'], widths: ['24%', '62%', '14%'] })}`;
-  return { id, kind: 'Agent', title: agent.name, nav: 'agents', source: agent.source, said: agent.description, body };
+  return { id, kind: 'Agent', title: agent.name, nav: 'agents', source: agent.source, said: agent.description, quote: agent.description, body };
 }
 
 function agentsPage(wiki: Wiki): Page {

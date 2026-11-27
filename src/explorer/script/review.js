@@ -1,0 +1,72 @@
+// The Review page: the notes in the order of the specification, each still editable and leading
+// to its item, then the review file made of them (markdown.js), to copy or to save. A note whose
+// item the specification no longer has is listed last, as it was when the note was taken.
+
+/** The notes, in the order the specification shows their items; those whose item is gone, last. */
+function notesInOrder() {
+  const all = Object.entries(notes).map(([ref, note]) => {
+    const item = describe(ref);
+    return { ref, kind: note.kind, text: note.text, item: item || note.item || { ref, kind: 'item', title: ref }, gone: !item, element: document.getElementById(ref) };
+  });
+  const before = (a, b) => (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  return [...all.filter((note) => !note.gone).sort(before), ...all.filter((note) => note.gone)];
+}
+
+/** The review file, as it would be written now. */
+const reviewText = () => reviewOf({ meta: META, exported: new Date(), notes: notesInOrder() });
+
+function reviewItem(note) {
+  const { item } = note;
+  const element = document.createElement('div');
+  element.className = 'review-item';
+  const title = note.gone ? `<b>${esc(item.title)}</b> <span class="tag">no longer in the specification</span>` : `<a href="#${esc(note.ref)}"><b>${esc(item.title)}</b></a>`;
+  const where = `<span class="m s">${esc(item.kind)}${item.source ? ` · <span class="mono">${esc(item.source)}</span>` : ''}</span>`;
+  element.innerHTML = `<div class="where">${title}${where}</div>${item.quote ? `<p class="quote">“${esc(item.quote)}”</p>` : ''}`;
+  element.append(noteBox(note.ref));
+  return element;
+}
+
+/** Writes the Review page from the notes as they are now. */
+function renderReview() {
+  const all = notesInOrder();
+  $('#review-empty').hidden = all.length > 0;
+  $('#review-export').hidden = all.length === 0;
+  $('#review-list').replaceChildren(...all.map(reviewItem));
+  $('#review-md').value = reviewText();
+  const clear = $('#clear-notes');
+  clear.textContent = 'Delete every note';
+  delete clear.dataset.sure;
+}
+
+/** Saves the review as a file the browser downloads. */
+function saveReview() {
+  try {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([reviewText()], { type: 'text/markdown' }));
+    link.download = 'review.md';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  } catch {
+    toast('Saving was refused here: use Copy');
+  }
+}
+
+/** Deletes every note, when asked twice. */
+function clearNotes(button) {
+  if (!button.dataset.sure) {
+    button.dataset.sure = '1';
+    button.textContent = 'Delete every note: sure?';
+    return;
+  }
+  notes = {};
+  local.set(NOTES, notes);
+  noteCount();
+  for (const row of $$('tr.note-row')) row.remove();
+  for (const box of $$('.pagenote')) box.remove();
+  for (const mark of $$('.rb.nt.on')) mark.classList.remove('on');
+  renderReview();
+}
+
+$('#copy-md').addEventListener('click', () => copy(reviewText(), 'Review copied as Markdown'));
+$('#save-md').addEventListener('click', saveReview);
+$('#clear-notes').addEventListener('click', (event) => clearNotes(event.currentTarget));

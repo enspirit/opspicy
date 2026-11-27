@@ -12,7 +12,7 @@ import { wikiOf } from './wiki.ts';
 const here = (path: string): URL => new URL(path, import.meta.url);
 
 /** The parts of the page's script, in the order they are read: a part names what those before it declare. */
-const PARTS = ['base', 'formaldef', 'ranking', 'search', 'rows', 'filter', 'peeking', 'peek', 'main'];
+const PARTS = ['base', 'formaldef', 'ranking', 'search', 'rows', 'filter', 'peeking', 'peek', 'markdown', 'notes', 'review', 'main'];
 
 /** The style, with its one font inside it: the page fetches nothing. */
 const styleHere = (): string => {

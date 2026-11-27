@@ -33,7 +33,7 @@ mark{background:var(--yellow);color:var(--on-accent);border-radius:2px;padding:0
 :root:not(:has(.page:target,.page :target)) #home{display:block}
 body.searching .page{display:none!important}
 /* Without the script, nothing that needs it is shown, and every formaldef is. */
-:root:not(.js) :is(.searchbox,.tools,#thm,.fd-toggle,.fold-all){display:none}
+:root:not(.js) :is(.searchbox,.tools,#thm,.fd-toggle,.fold-all,.work){display:none}
 :root:not(.js) main{padding-top:40px}
 :root:not(.js) .formaldef{display:block}
 #results{display:none}body.searching #results{display:block}
@@ -167,6 +167,8 @@ tr.note-row td,tr.run-row td{padding:0 0 12px;border-bottom:1px solid var(--rule
 .note textarea:focus{outline:none}
 .note .rb{opacity:.7}
 .pagenote{margin:16px 0 0;max-width:820px}
+#review-list{margin-top:28px}
+.review-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.review-bar .sp{flex:1}
 .review-item{margin:0 0 18px}
 .review-item .where{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
 .review-item .quote{color:var(--muted);font-size:14px;margin:0 0 6px}

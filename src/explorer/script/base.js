@@ -1,6 +1,7 @@
 // The script of the explorer's page, in parts: site.ts reads them one after the other into one
 // function, so nothing here is global, and a part may name what another declares. The page reads
-// without it: it adds the search, the formaldef at one click, the theme and the keys.
+// without it: it adds the search, the filter, the formaldef at one click, the notes, the theme
+// and the keys.
 //
 // This part is what every other uses: finding elements, text made safe, what the browser keeps.
 
@@ -42,6 +43,33 @@ function storeOf(name) {
 
 /** What outlives the tab: choices of how to read, never anything secret. */
 const local = storeOf('localStorage');
+
+/** Says something for a moment, at the foot of the window. */
+function toast(message) {
+  let said = $('#toast');
+  if (!said) {
+    said = document.createElement('div');
+    said.id = 'toast';
+    said.setAttribute('role', 'status');
+    document.body.append(said);
+  }
+  said.textContent = message;
+  said.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => {
+    said.hidden = true;
+  }, 1800);
+}
+
+/** Copies a text, and says so; where the browser refuses, says what to do instead. */
+async function copy(text, said = 'Copied') {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(said);
+  } catch {
+    toast('Copy was refused: select the text and copy it');
+  }
+}
 
 /** What the address names: a page, or a row of one. */
 const target = () => {

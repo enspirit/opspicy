@@ -158,27 +158,28 @@ test('the search finds every page and every citizen at its address, clauses and 
   assert.doesNotMatch(index, /</);
   const hits: Entry[] = JSON.parse(index);
   const expected: Entry[] = [
-    { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: 'Makes a <board> for the member. POST /api/boards', c: '', ctx: '' },
-    { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'What seesBoard(id) is.', c: 'any(boards, b ~> b.id == id)', ctx: 'Boards' },
-    { h: 'condition-_shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: '_shared/conditions/1 · violated as visitor: 401 auth.signedOut', c: 'boards != null', ctx: 'Shared' },
-    { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board, as a <member> sees it.', c: 'Board = { id: Int }', ctx: 'Boards' },
-    { h: 'clause-CreateBoard-DomPre-1', k: 'Clause', n: 'the name is not blank', x: 'DomPre · refused when the name is blank', c: "trim(input.name) != ''", ctx: 'CreateBoard' },
-    { h: 'clause-CreateBoard-ReqTrig-1', k: 'Clause', n: 'when a member asks', x: 'ReqTrig', c: '', ctx: 'CreateBoard' },
-    { h: 'case-CreateBoard-examples-1', k: 'Case', n: 'a member makes one', x: 'example · member · test/base · 201 · it is theirs · {"name":"x"}', c: 'output.id > 0', ctx: 'CreateBoard' },
-    { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard' },
-    { h: 'agent-Member', k: 'Agent', n: 'Member', x: 'Somebody who signed in.', c: '', ctx: '' },
-    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · GET /api/boards', c: '', ctx: 'State and world' },
-    { h: 'relation-boards', k: 'Relation', n: 'db.boards', x: 'The boards as they are kept. · boards · name', c: '', ctx: 'State and world' },
-    { h: 'actor-visitor', k: 'Actor', n: 'visitor', x: 'Somebody called visitor. · Visitor', c: '', ctx: 'Agents and actors' },
-    { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.', c: '', ctx: 'State and world' },
+    { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: 'Makes a <board> for the member. POST /api/boards', c: '', ctx: '', a: 'boards', q: 'Makes a <board> for the member.' },
+    { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'What seesBoard(id) is.', c: 'any(boards, b ~> b.id == id)', ctx: 'Boards', a: 'boards', q: 'What seesBoard(id) is.' },
+    { h: 'condition-_shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: '_shared/conditions/1 · violated as visitor: 401 auth.signedOut', c: 'boards != null', ctx: 'Shared', a: '_shared', w: '_shared/conditions/1' },
+    { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board, as a <member> sees it.', c: 'Board = { id: Int }', ctx: 'Boards', a: 'boards', q: 'A board, as a <member> sees it.' },
+    { h: 'clause-CreateBoard-DomPre-1', k: 'Clause', n: 'the name is not blank', x: 'DomPre · refused when the name is blank', c: "trim(input.name) != ''", ctx: 'CreateBoard', a: 'boards', w: 'DomPre 1' },
+    { h: 'clause-CreateBoard-ReqTrig-1', k: 'Clause', n: 'when a member asks', x: 'ReqTrig', c: '', ctx: 'CreateBoard', a: 'boards', w: 'ReqTrig 1' },
+    { h: 'case-CreateBoard-examples-1', k: 'Case', n: 'a member makes one', x: 'example · member · test/base · 201 · it is theirs · {"name":"x"}', c: 'output.id > 0', ctx: 'CreateBoard', a: 'boards', w: 'example 1' },
+    { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample 1' },
+    { h: 'agent-Member', k: 'Agent', n: 'Member', x: 'Somebody who signed in.', c: '', ctx: '', q: 'Somebody who signed in.' },
+    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · GET /api/boards', c: '', ctx: 'State and world', q: 'What boards is.' },
+    { h: 'relation-boards', k: 'Relation', n: 'db.boards', x: 'The boards as they are kept. · boards · name', c: '', ctx: 'State and world', q: 'The boards as they are kept.' },
+    { h: 'actor-visitor', k: 'Actor', n: 'visitor', x: 'Somebody called visitor. · Visitor', c: '', ctx: 'Agents and actors', q: 'Somebody called visitor.' },
+    { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.', c: '', ctx: 'State and world', q: 'An organisation, and its members.' },
   ];
   for (const hit of expected) assert.deepEqual(hits.find((one) => one.h === hit.h), hit);
+  assert.equal(hits.find((one) => one.h === 'case-CreateBoard-ReqPre-1-violated')?.w, 'counterexample, from a condition');
 });
 
 test('the search has one entry per page and per citizen at its address: a row that lists one at home elsewhere is none', () => {
   const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), BARE, ABOUT);
   const index: Entry[] = JSON.parse(html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">'))));
-  const pages = [...html.matchAll(/<section class="page" id="([^"]+)"/g)].map((match) => match[1]);
+  const pages = [...html.matchAll(/<section class="page" id="([^"]+)" data-kind=/g)].map((match) => match[1]);
   const rows = [...html.matchAll(/<tr id="([^"]+)" class="citizen"(?! data-home)/g)].map((match) => match[1]);
   assert.deepEqual(index.map((one) => one.h).sort(), [...pages, ...rows].sort());
   assert.equal(new Set(index.map((one) => one.h)).size, index.length);
@@ -221,6 +222,9 @@ test('the document has its chrome: the sidebar, the bar of tools, where the sear
   assert.match(html, /<a href="#tests">Last run<span>✓ 2 cases<\/span><\/a>/);
   assert.match(html, /<span class="mk checked" aria-hidden="true">✔<\/span> checked<\/span>[\s\S]*<span class="mk told" aria-hidden="true">○<\/span> told, not checked/);
   assert.match(html, /<select id="thm" aria-label="Theme">/);
+  assert.match(html, /<p class="chap work">Your work<\/p>\s*<div class="nav work"><a href="#review">Review <span class="count" id="note-count"><\/span><\/a><\/div>/);
+  assert.match(html, /<button type="button" class="tb" id="pnote" aria-keyshortcuts="n"/);
+  assert.match(html, /<\/section>\s*<section class="page" id="review"><h1>Review<\/h1>[\s\S]*id="review-empty"[\s\S]*id="review-list"[\s\S]*id="copy-md"[\s\S]*id="save-md"[\s\S]*id="clear-notes"[\s\S]*<textarea class="export" id="review-md" readonly[\s\S]*<\/section>\s*<\/main>/);
   assert.match(html, /<main id="main">\s*<div class="tools" id="tools">[\s\S]*<button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d"[\s\S]*<section id="results" aria-live="polite"><\/section>\s*<section class="page" id="home"/);
   assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards" data-source="boards\/operations\/CreateBoard\.yml">/);
   assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents"[^>]*>/);

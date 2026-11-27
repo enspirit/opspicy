@@ -297,10 +297,45 @@ What the page's script would have to guess, the document says ([`src/explorer/in
 | --- | --- |
 | `id` on every row of a citizen | Its address. A row that lists a citizen at home elsewhere (Words, Types, the operations of an area or of an agent) has one of its own, `words-predicate-seesBoard`, says its home as `data-home`, and shows the formaldef there too. A row of the tests has none: `data-case` names the case it tells the run of. |
 | `data-source` on every such row, and on the page of a citizen | Where the citizen is written: `boards/conditions.yml:12`, its file from the specification and its line. |
-| `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. |
+| `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. A note reads three more, where they apply, to say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of a condition); `q`, its description as written. |
 | `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
 
 One HTML document, whether it is written to a file or served, that fetches nothing: its style ([`src/explorer/style.css`](src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
+
+#### Notes, and the review file
+
+A reader takes notes while reading: ✎ at the end of a row writes one on that row, "Note" in the bar (`n`) one on the page. A note is a comment, a question, an issue or a suggestion, written in place under what it is about and kept as it is typed. One taken on a row that lists a citizen, or that tells the run of a case, belongs to the citizen and to the case, and shows wherever they do.
+
+Notes are kept in the browser (`localStorage`), apart for each specification by the `name` of `#meta`, each with what its item was when it was written. The explorer writes nothing to the specification, which is edited where it is written.
+
+The Review page lists them in the order of the specification, each still editable and leading to its item, and makes one Markdown file of them, to copy or to save as `review.md`. A person reads it, and an AI agent maps it back to the specification without help: `ref` names the item, `source` opens its file at its line, `quote` confirms the text.
+
+````markdown
+# Specification review
+
+- specification: saras
+- version: 4f2c1ab
+- tests: 2026-11-27 09:54, fast run, 618 passed, 0 failed
+- exported: 2026-11-27T11:14:13Z
+- notes: 1 (1 question)
+
+Each note names its item three ways: `ref` is its anchor in explorer.html,
+`source` is the file and line that declare it, `quote` is its text as written.
+
+## 1. question · CreateBoard · ReqPre 2
+
+- ref: `clause-CreateBoard-ReqPre-2`
+- kind: clause (ReqPre 2)
+- operation: `CreateBoard`
+- area: `boards`
+- source: `boards/operations/CreateBoard.yml:16`
+- quote: "it has a name"
+- formaldef: `!isBlank(input.name | '')`
+
+Why only blank? What about a name of 300 characters?
+````
+
+One `##` section per note, numbered. The keys are always in this order, and one that does not apply is left out. A formaldef of one line is inline; a longer one is a block of `elo` under its key. The text of the note follows, as typed. A note whose item the specification no longer has is still told, last, under `## No longer in the specification`, as a `###` section that says what the item was.
 
 It reads the suite's files and the report, and nothing else: no database, no stack, no front door. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
 
@@ -328,7 +363,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 
 ## Harness
 
-`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/lines.ts`](src/lines.ts) for where it is written, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
+`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/lines.ts`](src/lines.ts) for where it is written, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js); the review file, [`src/explorer/script/markdown.js`](src/explorer/script/markdown.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
 
 ## Status
 

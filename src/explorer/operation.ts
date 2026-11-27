@@ -22,6 +22,9 @@ export interface Page {
   source?: string;
   /** What it says of itself, as text: what the search reads beside its title. */
   said?: string;
+  /** Of the page of a citizen: its area, and its description as written. */
+  area?: string;
+  quote?: string;
   body: string;
 }
 
@@ -124,5 +127,5 @@ export function operationPage(operation: OperationView, around: Around): Page {
     ${fold('Clauses', SAID.map((group) => clauseGroup(operation, group, around)).join(''))}
     ${fold('Cases', `${casesShown(operation, 'example', around.refs)}${casesShown(operation, 'counterexample', around.refs)}`)}
     ${gaps}`;
-  return { id: idOf('op', operation.name), kind: operation.observes ? 'Observation' : 'Operation', title: operation.name, nav: idOf('area', operation.area), source: operation.source, said: `${operation.description} ${operation.entry.method} ${operation.entry.path}`, body };
+  return { id: idOf('op', operation.name), kind: operation.observes ? 'Observation' : 'Operation', title: operation.name, nav: idOf('area', operation.area), source: operation.source, said: `${operation.description} ${operation.entry.method} ${operation.entry.path}`, area: operation.area, quote: operation.description, body };
 }
