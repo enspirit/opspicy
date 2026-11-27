@@ -2,6 +2,7 @@
 // its search finds. Pure: its style and its script are given, as texts. Offline and online, it is
 // this same text: a file to open, or a page a server sends.
 import { LEGEND, esc, link, plural } from './html.ts';
+import { indexOf } from './index.ts';
 import { areaTitle } from './operation.ts';
 import type { Page } from './operation.ts';
 import { specPagesOf } from './pages.ts';
@@ -9,37 +10,27 @@ import { testPagesOf } from './tests.ts';
 import { idOf } from './wiki.ts';
 import type { Wiki } from './wiki.ts';
 
-/** An entry of the search: its anchor, its kind, its name or its sentence, and what else it says. */
-interface Hit {
-  h: string;
-  k: string;
-  n: string;
-  x: string;
+/** What the document is the explorer of, and when it was written: the review of a reader names them. */
+export interface About {
+  /** The name of the specification. Notes taken on one are kept apart from those taken on another. */
+  name: string;
+  /** Its version, or the commit it is at, when one is told. */
+  version?: string;
+  /** When the document was written. */
+  generated: string;
 }
 
-/** What the search finds: every page, and every citizen at its own address. A condition is found by its sentence. */
-function hitsOf(wiki: Wiki, pages: Page[]): Hit[] {
-  const at = (kind: string, label: string, all: { name: string; description: string }[], sentence = false): Hit[] =>
-    all.map((one) => ({ h: idOf(kind, one.name), k: label, n: sentence ? one.description : one.name, x: sentence ? one.name : one.description }));
-  const of = <T>(pick: (area: Wiki['areas'][number]) => T[]): T[] => wiki.areas.flatMap(pick);
-  return [
-    ...pages.map((page) => ({ h: page.id, k: page.kind, n: page.title, x: '' })),
-    ...at('predicate', 'Predicate', of((area) => area.predicates)),
-    ...at('function', 'Function', of((area) => area.functions)),
-    ...at('condition', 'Condition', of((area) => area.conditions), true),
-    ...at('type', 'Type', of((area) => area.types)),
-    ...at('state', 'State', wiki.state),
-    ...at('relation', 'Relation', wiki.relations),
-    ...at('actor', 'Actor', wiki.actors),
-    ...at('background', 'Background', wiki.backgrounds),
-  ];
+/** What the page knows of itself: what it is the explorer of, and the last run, when there is one. */
+function metaOf(wiki: Wiki, about: About): object {
+  const run = wiki.run && { when: wiki.run.when, mode: wiki.run.fast ? 'fast' : 'complete', narrowed: wiki.run.narrowed, ran: wiki.run.ran, passed: wiki.run.ran - wiki.run.failed, failed: wiki.run.failed, notRun: wiki.run.notRun };
+  return { name: about.name, ...(about.version ? { version: about.version } : {}), generated: about.generated, run };
 }
 
 const THEMES = '<select id="thm" aria-label="Theme"><option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select>';
 
 const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
   <a class="brand" href="#home"><i aria-hidden="true"></i>opspicy explorer</a>
-  <div class="searchbox"><input class="find" id="q" type="search" placeholder="Search" aria-label="Search the pages and the citizens" aria-keyshortcuts="/" autocomplete="off"><kbd>/</kbd></div>
+  <div class="searchbox"><input class="find" id="q" type="search" placeholder="Search everything" aria-label="Search every page, citizen and formaldef" aria-keyshortcuts="/" autocomplete="off"><kbd>/</kbd></div>
   <p class="chap">Specification</p>
   <div class="nav">
     ${link('#home', 'Overview')}
@@ -80,9 +71,9 @@ export interface Dress {
 const safeJson = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
 /** The whole explorer, as one HTML document, from the wiki of a suite and what it is dressed with. */
-export function documentOf(wiki: Wiki, { css, script }: Dress): string {
+export function documentOf(wiki: Wiki, { css, script }: Dress, about: About): string {
   const pages = [...specPagesOf(wiki), ...testPagesOf(wiki)];
-  const section = (page: Page): string => `<section class="page" id="${esc(page.id)}" data-kind="${esc(page.kind)}"${page.nav ? ` data-nav="${esc(page.nav)}"` : ''}>${page.body}</section>`;
+  const section = (page: Page): string => `<section class="page" id="${esc(page.id)}" data-kind="${esc(page.kind)}"${page.nav ? ` data-nav="${esc(page.nav)}"` : ''}${page.source ? ` data-source="${esc(page.source)}"` : ''}>${page.body}</section>`;
   const sections = pages.map(section).join('\n');
   return `<!doctype html>
 <html lang="en">
@@ -104,7 +95,8 @@ ${TOOLS}
 ${sections}
 </main>
 </div>
-<script type="application/json" id="index">${safeJson(hitsOf(wiki, pages))}</script>
+<script type="application/json" id="meta">${safeJson(metaOf(wiki, about))}</script>
+<script type="application/json" id="index">${safeJson(indexOf(wiki, pages))}</script>
 <script>${script}</script>
 </body>
 </html>

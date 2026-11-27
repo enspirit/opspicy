@@ -1,4 +1,4 @@
-// node src/explorer/serve.ts <suite> [--report=<file>] [--host=127.0.0.1] [--port=8080]
+// node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--host=127.0.0.1] [--port=8080]
 //
 // Serves the wiki of a suite, and of the report of its last run, over HTTP: the same document as
 // build.ts writes, read afresh on each request. Read-only: it answers GET and HEAD, and nothing
@@ -6,7 +6,8 @@
 import { createServer } from 'node:http';
 import { documentAt, optionsOf } from './site.ts';
 
-const { suite, report, host, port } = optionsOf(process.argv.slice(2));
+const options = optionsOf(process.argv.slice(2));
+const { suite, host, port } = options;
 
 const server = createServer((request, response) => {
   const secured = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
@@ -20,7 +21,7 @@ const server = createServer((request, response) => {
     return;
   }
   try {
-    response.writeHead(200, { ...secured, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : documentAt(suite, report));
+    response.writeHead(200, { ...secured, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : documentAt(options));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     response.writeHead(500, { ...secured, 'content-type': 'text/plain; charset=utf-8' }).end('The specification could not be read: see the server log.\n');

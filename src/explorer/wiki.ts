@@ -7,6 +7,8 @@ import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
 import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, Type } from '../suite.ts';
+import { refsOf } from './elo.ts';
+import type { Refs } from './elo.ts';
 
 export type Result = 'passed' | 'failed' | 'notrun';
 
@@ -61,6 +63,8 @@ export interface Wiki {
   relations: Relation[];
   /** What the world holds, by name: never its values, which can be tokens. */
   worldKeys: string[];
+  /** What a name in a formaldef leads to: the anchors of the citizens, by name. */
+  refs: Refs;
   run: RunView | null;
 }
 
@@ -106,6 +110,7 @@ function areasOf(suite: Suite, operations: OperationView[]): AreaView[] {
   return names.map((name) => ({
     name,
     description: named(model.areas, name)?.description ?? '',
+    source: named(model.areas, name)?.source,
     operations: of(operations, name),
     predicates: of(model.definitions, name).filter((one) => one.kind === 'predicate'),
     functions: of(model.definitions, name).filter((one) => one.kind === 'function'),
@@ -123,11 +128,12 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
     areas: areasOf(suite, operations),
     operations,
     agents: model.agents,
-    actors: model.actors.map(({ name, description, is, with: held }) => ({ name, description, is, signsIn: held !== null })),
+    actors: model.actors.map(({ name, description, source, is, with: held }) => ({ name, description, source, is, signsIn: held !== null })),
     backgrounds: model.backgrounds,
     state: model.state,
     relations: model.relations,
     worldKeys: Object.keys(model.world),
+    refs: refsOf(model),
     run: report ? runOf(report, operations) : null,
   };
 }

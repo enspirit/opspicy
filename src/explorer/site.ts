@@ -1,6 +1,7 @@
 // The wiki of a suite on disk, and of the report of its last run: the one document both the file
 // and the server give. Reads afresh on each call, so an edited specification or a new run shows.
 import { existsSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { readSuite } from '../files.ts';
 import { parseReport } from '../report-file.ts';
 import type { Report } from '../report-file.ts';
@@ -31,17 +32,22 @@ export interface Options {
   /** The report of its last run, written by `--report=` of the runner. */
   report?: string;
   out?: string;
+  /** The name of the specification, its directory's when none is given; and its version, when one is told. */
+  name?: string;
+  version?: string;
   host: string;
   port: number;
 }
 
-/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--host=`, `--port=`. */
+/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--host=`, `--port=`. */
 export function optionsOf(args: string[]): Options {
   const value = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
   return {
     suite: args.find((arg) => !arg.startsWith('--')) ?? '.',
     report: value('report'),
     out: value('out'),
+    name: value('name') || undefined,
+    version: value('version') || undefined,
     host: value('host') ?? '127.0.0.1',
     port: Number(value('port') ?? 8080),
   };
@@ -55,7 +61,8 @@ export function reportAt(file: string | undefined): Report | null {
   return report;
 }
 
-/** The whole wiki, as one HTML document. */
-export function documentAt(suite: string, report?: string): string {
-  return documentOf(wikiOf(readSuite(suite), reportAt(report)), dressHere());
+/** The whole wiki, as one HTML document, written now. */
+export function documentAt({ suite, report, name, version }: Options): string {
+  const about = { name: name ?? basename(resolve(suite)), version, generated: new Date().toISOString() };
+  return documentOf(wikiOf(readSuite(suite), reportAt(report)), dressHere(), about);
 }

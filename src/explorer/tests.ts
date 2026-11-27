@@ -1,7 +1,9 @@
 // The pages of the tests: what the last run decided, of each case of the specification, as HTML
 // sections. The specification itself is in pages.ts; a test page says only what happened.
 // Pure: the wiki is given, markup is what comes out.
-import { RESULT, esc, link, list, plural, table } from './html.ts';
+import type { Refs } from './elo.ts';
+import { RESULT, citizens, esc, link, list, plural, table } from './html.ts';
+import type { Shown } from './html.ts';
 import { answeredOf, areaTitle, callerOf, crumbs, sentOf } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
@@ -47,26 +49,28 @@ function overviewPage(wiki: Wiki): Page {
   return { id: 'tests', kind: 'Tests', title: 'Tests', body };
 }
 
-/** The cases of an operation, as the run met them, as a table: the result, the case with what did not hold, who called, what was sent and answered, and how long it took. */
-function casesOf(cases: CaseView[]): string {
-  if (!cases.length) return '<p class="sub">No case.</p>';
-  const rows = cases.map((kase) => {
-    const kind = kase.kind === 'example' ? 'example' : 'counterexample';
+/**
+ * The cases of an operation, as the run met them: the result, the case with what did not hold,
+ * who called, what was sent and answered, and how long it took. Each row names the case it tells
+ * the run of, whose own row is on the page of the operation.
+ */
+function casesOf(cases: CaseView[], refs: Refs): string {
+  const rows = cases.map((kase): Shown => {
     const findings = kase.findings.length ? `<div class="fail">${list(kase.findings.map(esc))}</div>` : '';
-    const name = `${esc(kase.description)}<br><span class="m s">${kind}${kase.generated ? ', from a condition' : ''}</span>${findings}`;
-    return [RESULT[kase.result], name, callerOf(kase), sentOf(kase), answeredOf(kase), seconds(kase.ms)];
+    const name = `${esc(kase.description)}<br><span class="m s">${kase.kind}${kase.generated ? ', from a condition' : ''}</span>${findings}`;
+    return { kase: idOf('case', kase.name), source: kase.source, name: RESULT[kase.result], description: name, more: [callerOf(kase), sentOf(kase, refs), answeredOf(kase), seconds(kase.ms)] };
   });
-  return table(['Result', 'Case', 'Caller', 'Sends', 'Answers', 'Time'], rows);
+  return citizens('Cases', rows, { columns: ['Result', 'Case', 'Caller', 'Sends', 'Answers', 'Time'], note: plural(cases.length, 'case') });
 }
 
-function operationPage(operation: OperationView): Page {
+function operationPage(operation: OperationView, refs: Refs): Page {
   const of = ledger(operation.cases);
   const summary = operation.result === 'notrun' ? 'Not run.' : `${plural(of.passed, 'case')} passed${of.failed ? `, ${of.failed} failed` : ''}${of.notRun ? `, ${of.notRun} not run` : ''}.`;
   const body = `${crumbs(link('#tests', 'Tests'), link(`#${idOf('test-area', operation.area)}`, areaTitle(operation.area)))}
     <h1 class="code">${esc(operation.name)}</h1>
     <p class="lead">${esc(summary)} ${RESULT[operation.result]}</p>
     <p class="sub">${link(`#${idOf('op', operation.name)}`, 'Specification of this operation')}</p>
-    <h2>Cases</h2>${casesOf(operation.cases)}`;
+    ${casesOf(operation.cases, refs)}`;
   return { id: idOf('test', operation.name), kind: 'Tests', title: `${operation.name} · tests`, nav: 'tests', body };
 }
 
@@ -85,6 +89,6 @@ const performing = (wiki: Wiki): Wiki['areas'] => wiki.areas.filter((area) => ar
 
 /** The test pages of a wiki: the overview, each area, and each operation's cases. */
 export function testPagesOf(wiki: Wiki): Page[] {
-  return [overviewPage(wiki), ...performing(wiki).map(areaPage), ...wiki.operations.map(operationPage)];
+  return [overviewPage(wiki), ...performing(wiki).map(areaPage), ...wiki.operations.map((one) => operationPage(one, wiki.refs))];
 }
 

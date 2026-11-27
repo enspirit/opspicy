@@ -36,8 +36,8 @@ A command, a notation, and an image to build a suite's image on.
 node src/main.ts <suite>            # runs the suite of that directory
 node src/main.ts <suite> --check    # reads it, and says what cannot be read: no system needed
 node src/main.ts <suite> --report=<file>   # also writes what the run decided, as JSON, for the explorer
-node src/explorer/build.ts <suite> [--report=<file>] [--out=explorer.html]   # the wiki of the suite, one standalone HTML file, offline
-node src/explorer/serve.ts <suite> [--report=<file>] [--host=127.0.0.1] [--port=8080]   # the same wiki, served read-only, re-read per request
+node src/explorer/build.ts <suite> [--report=<file>] [--out=explorer.html] [--name=<name>] [--version=<version>]   # the wiki of the suite, one standalone HTML file, offline
+node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--host=127.0.0.1] [--port=8080]   # the same wiki, served read-only, re-read per request
 ```
 
 What of the suite is run, and how much of it is told, is asked through the environment:
@@ -287,7 +287,16 @@ It relies on [the metamodel](#the-metamodel-citizens): every citizen is shown th
 | State and world | The state, the relations, the Backgrounds, and the names of what the world holds. |
 | Tests | The last run: what fails, then each area and each operation with its cases. |
 
-Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`), which the search finds: a condition by its sentence. What the search finds takes the place of the page, by kind, the best first: several words must all be found, and a word is worth most in a name (`/` goes to the field, the arrows move through the results). Elo and JSON are highlighted.
+Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`, `#clause-CreateBoard-ReqPre-2`, `#case-CreateBoard-examples-1`), which the search finds: a sentence by its words, and any of them by what its formaldef holds. What the search finds takes the place of the page, by kind, the best first: several words must all be found, and a word is worth most in a name, least in a formaldef (`/` goes to the field, the arrows move through the results). Elo and JSON are highlighted, and in Elo a name of the suite leads to its citizen, as Elo's parser reads it: a predicate, a function, a state, a type, a relation after `db.`, an actor after `seenBy.`, and never a variable or a member of the same name.
+
+What the page's script would have to guess, the document says ([`src/explorer/index.ts`](src/explorer/index.ts), [`src/explorer/html.ts`](src/explorer/html.ts)):
+
+| | |
+| --- | --- |
+| `id` on every row of a citizen | Its address. A row that lists a citizen at home elsewhere (Words, Types, the operations of an area or of an agent) has one of its own, `words-predicate-seesBoard`, says its home as `data-home`, and shows the formaldef there too. A row of the tests has none: `data-case` names the case it tells the run of. |
+| `data-source` on every such row, and on the page of a citizen | Where the citizen is written: `boards/conditions.yml:12`, its file from the specification and its line. |
+| `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. |
+| `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
 
 One HTML document, whether it is written to a file or served, that fetches nothing: its style ([`src/explorer/style.css`](src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
 

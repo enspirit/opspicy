@@ -1,21 +1,9 @@
 // A suite as it is on disk, by area: read from a directory made for the test.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { readSuite } from '../src/files.ts';
 import { casesOf } from '../src/planning.ts';
-
-function suiteOf(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), 'opspicy-'));
-  for (const [file, text] of Object.entries(files)) {
-    const path = join(root, file.startsWith('backgrounds/') ? '' : 'specification', file);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text);
-  }
-  return root;
-}
+import { suiteOf } from './disk.ts';
 
 /** A citizen in its long form, as a file lists it. */
 const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;

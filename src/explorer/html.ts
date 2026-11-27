@@ -1,6 +1,7 @@
 // Small pieces of HTML, and the one pattern every citizen is shown with: its name, its
 // description, and its formaldef, folded. Pure: text in, markup out.
 import { eloHtml } from './elo.ts';
+import type { About, Refs } from './elo.ts';
 import type { Clause } from '../suite.ts';
 import type { Result } from './wiki.ts';
 
@@ -15,8 +16,8 @@ export const compact = (value: unknown): string => (value === undefined ? '' : J
 export const link = (href: string, text: string): string => `<a href="${esc(href)}">${esc(text)}</a>`;
 export const mono = (text: string): string => `<span class="mono">${esc(text)}</span>`;
 
-/** Elo code, highlighted, as a block. */
-export const elo = (text: string): string => `<pre class="elo">${eloHtml(text)}</pre>`;
+/** Elo code, highlighted, as a block: a name of the suite leads to its citizen, when what the suite names is given. */
+export const elo = (text: string, refs?: Refs, about?: About): string => `<pre class="elo">${eloHtml(text, refs, about)}</pre>`;
 
 /** A description, as its file says it: what it sets between backticks is code. */
 export const said = (description: string): string => esc(description).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -61,6 +62,12 @@ export const table = (headers: string[], rows: string[][], widths?: string[]): s
 export interface Shown {
   /** Its anchor: the address that leads to it, and what the search finds. */
   id?: string;
+  /** Of a row that lists a citizen at home elsewhere: the anchor of its home, a row or a page. */
+  home?: string;
+  /** Of a row of the tests: the anchor of the case it tells the run of, whose own row has the id. */
+  kase?: string;
+  /** Where it is written: its file in the specification, and its line. */
+  source?: string;
   name: string;
   description: string;
   formaldef?: string;
@@ -82,7 +89,8 @@ const TOGGLE = '<button type="button" class="fd-toggle" aria-expanded="false" ti
 function citizenRows(one: Shown, span: number): string {
   const cells = [one.name, one.description, ...(one.more ?? [])].map((cell) => `<td>${cell}</td>`).join('');
   const formal = one.formaldef ? `<tr class="formal-row"><td colspan="${span}"><div class="formaldef">${one.formaldef}</div></td></tr>` : '';
-  return `<tr${one.id ? ` id="${esc(one.id)}"` : ''} class="citizen">${cells}</tr>${formal}`;
+  const told = ([['id', one.id], ['class', 'citizen'], ['data-home', one.home], ['data-case', one.kase], ['data-source', one.source]] as const).map(([name, value]) => (value ? ` ${name}="${esc(value)}"` : '')).join('');
+  return `<tr${told}>${cells}</tr>${formal}`;
 }
 
 /**

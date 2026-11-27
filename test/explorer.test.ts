@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { documentOf } from '../src/explorer/document.ts';
+import type { Entry } from '../src/explorer/index.ts';
 import { citizens } from '../src/explorer/html.ts';
 import { specPagesOf } from '../src/explorer/pages.ts';
 import { testPagesOf } from '../src/explorer/tests.ts';
@@ -59,6 +60,7 @@ const outcome = (kase: (typeof operation.cases)[number], findings: string[]): Ou
 const ran = (findings: string[]): Ran[] => [{ operation, outcomes: [outcome(operation.cases[0]!, []), outcome(operation.cases[1]!, findings)], gaps: [] }];
 const facts = { when: '2026-11-27T07:30:00.000Z', narrowed: [], fast: false, stopped: false };
 const BARE = { css: '', script: '' };
+const ABOUT = { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z' };
 const page = (id: string): string => specPagesOf(wikiOf(suite, null)).find((one) => one.id === id)!.body;
 
 test('the suite the explorer is shown on reads', () => assert.deepEqual([inModel, inOperation], [[], []]));
@@ -83,8 +85,8 @@ test('every citizen is shown the same way: its name, its description, and its fo
   const html = citizens('Predicates', [{ id: 'predicate-a', name: 'a', description: 'What a is.', formaldef: '<pre>true</pre>', more: ['x'] }, { name: 'b', description: 'What b is.' }], { columns: ['Name', '', 'More'] });
   assert.match(html, /<section class="citizens"><h2 class="group"><span>Predicates <button type="button" class="fd-toggle" aria-expanded="false"[^>]*>formaldef<\/button><\/span><span class="m s">2 entries<\/span><\/h2>/);
   assert.match(html, /<thead><tr><th>Name<\/th><th><\/th><th>More<\/th><\/tr><\/thead>/);
-  assert.match(html, /<tr id="predicate-a" class="citizen"><td>a<\/td><td>What a is\.<\/td><td>x<\/td><\/tr><tr class="formal-row"><td colspan="3"><div class="formaldef"><pre>true<\/pre><\/div><\/td><\/tr>/);
-  assert.match(html, /<tr class="citizen"><td>b<\/td><td>What b is\.<\/td><\/tr><\/tbody>/);
+  assert.match(html, /<tr id="predicate-a" class="citizen"[^>]*><td>a<\/td><td>What a is\.<\/td><td>x<\/td><\/tr><tr class="formal-row"><td colspan="3"><div class="formaldef"><pre>true<\/pre><\/div><\/td><\/tr>/);
+  assert.match(html, /<tr class="citizen"[^>]*><td>b<\/td><td>What b is\.<\/td><\/tr><\/tbody>/);
   assert.equal(citizens('Functions', []), '<h2>Functions</h2><p class="sub">None.</p>');
   assert.doesNotMatch(citizens('Agents', [{ name: 'a', description: 'x' }]), /fd-toggle/);
 });
@@ -92,10 +94,10 @@ test('every citizen is shown the same way: its name, its description, and its fo
 test('each citizen is at home on one page, under an address of its own', () => {
   const area = page('area-boards');
   assert.match(area, /<p class="lead">The boards: named <code>views<\/code> of emails\.<\/p>/);
-  assert.match(area, /<tr id="predicate-seesBoard" class="citizen"><td><span class="mono">seesBoard\(id\)<\/span><\/td><td>What seesBoard\(id\) is\.<\/td><\/tr><tr class="formal-row">/);
-  assert.match(area, /<tr id="type-Board" class="citizen"><td><span class="mono">Board<\/span><\/td><td>A board, as a &lt;member&gt; sees it\.<\/td><\/tr><tr class="formal-row"><td colspan="2"><div class="formaldef"><pre class="elo">Board <span class="e-op">=<\/span> \{/);
-  assert.match(page('area-_shared'), /<tr id="condition-_shared-conditions-1" class="citizen"><td><span class="mono">_shared\/conditions\/1<\/span><\/td><td><span class="sentence">the requester is signed in<\/span><br><span class="m s">Violated as <a href="#actor-visitor">visitor<\/a>: <span class="mono">401 auth\.signedOut<\/span>/);
-  assert.match(page('state'), /<tr id="state-boards" class="citizen">[\s\S]*<tr id="relation-boards" class="citizen"><td><span class="mono">db\.boards<\/span>[\s\S]*<tr id="background-test-base" class="citizen">/);
+  assert.match(area, /<tr id="predicate-seesBoard" class="citizen"[^>]*><td><span class="mono">seesBoard\(id\)<\/span><\/td><td>What seesBoard\(id\) is\.<\/td><\/tr><tr class="formal-row">/);
+  assert.match(area, /<tr id="type-Board" class="citizen"[^>]*><td><span class="mono">Board<\/span><\/td><td>A board, as a &lt;member&gt; sees it\.<\/td><\/tr><tr class="formal-row"><td colspan="2"><div class="formaldef"><pre class="elo">Board <span class="e-op">=<\/span> \{/);
+  assert.match(page('area-_shared'), /<tr id="condition-_shared-conditions-1" class="citizen"[^>]*><td><span class="mono">_shared\/conditions\/1<\/span><\/td><td><span class="sentence">the requester is signed in<\/span><br><span class="m s">Violated as <a href="#actor-visitor">visitor<\/a>: <span class="mono">401 auth\.signedOut<\/span>/);
+  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*>[\s\S]*<tr id="relation-boards" class="citizen"[^>]*><td><span class="mono">db\.boards<\/span>[\s\S]*<tr id="background-test-base" class="citizen"[^>]*>/);
   assert.match(page('words'), /<a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#area-boards">Boards<\/a>/);
   assert.match(page('types'), /<a class="mono" href="#type-Board">Board<\/a>/);
 });
@@ -105,14 +107,14 @@ test('an agent has a page: what it is, who of the Backgrounds is one, and what i
   assert.match(member, /<h1>Member<\/h1>\s*<p class="lead">Somebody who signed in\.<\/p>/);
   assert.match(member, /<dt>Is also<\/dt><dd><a href="#agent-Visitor">Visitor<\/a><\/dd><dt>Actors<\/dt><dd><a href="#actor-member">member<\/a><\/dd>/);
   assert.match(member, /<a href="#op-CreateBoard">CreateBoard<\/a>/);
-  assert.match(page('agents'), /<tr id="actor-visitor" class="citizen"><td><span class="mono">visitor<\/span><\/td><td>Somebody called visitor\.<\/td><td><a href="#agent-Visitor">Visitor<\/a><\/td><td><span class="m">not signed in<\/span>/);
+  assert.match(page('agents'), /<tr id="actor-visitor" class="citizen"[^>]*><td><span class="mono">visitor<\/span><\/td><td>Somebody called visitor\.<\/td><td><a href="#agent-Visitor">Visitor<\/a><\/td><td><span class="m">not signed in<\/span>/);
   assert.match(page('op-CreateBoard'), /<dt>Performed by<\/dt><dd><a href="#agent-Member">Member<\/a><\/dd>/);
 });
 
 test('a clause says how it is checked, and a precondition the counterexamples that refuse it, under their own header', () => {
   const body = page('op-CreateBoard');
   assert.match(body, /<h3 class="group"><span>DomPre <button[^>]*>formaldef<\/button><\/span><span class="m s">Before the call, of the domain<\/span><\/h3>[\s\S]*?<thead><tr><th><\/th><th><\/th><th>Refused when<\/th><\/tr><\/thead>/);
-  assert.match(body, /<tr id="clause-CreateBoard-DomPre-1" class="citizen"><td><span class="mk checked" title="Checked"[^>]*>✔<\/span><\/td><td>the name is not blank<\/td><td>the name is blank<\/td><\/tr>/);
+  assert.match(body, /<tr id="clause-CreateBoard-DomPre-1" class="citizen"[^>]*><td><span class="mk checked" title="Checked"[^>]*>✔<\/span><\/td><td>the name is not blank<\/td><td>the name is blank<\/td><\/tr>/);
   assert.match(body, /the requester is signed in <a class="m s" href="#condition-_shared-conditions-1">condition<\/a><\/td><td>called as visitor<\/td>/);
   assert.match(body, /class="mk complete" title="Checked in the complete run only[^>]*>✚<\/span><\/td><td>it is in the database<\/td><\/tr>/);
   assert.match(body, /<h3 class="group"><span>ReqTrig<\/span><span class="m s">When it is performed without being asked<\/span><\/h3>[\s\S]*?class="mk told" title="Told, not checked[^>]*>○<\/span><\/td><td>when a member asks<\/td>/);
@@ -120,9 +122,9 @@ test('a clause says how it is checked, and a precondition the counterexamples th
 
 test('an example shows what it alone also shows, each sentence with what decides it', () => {
   const body = page('op-CreateBoard');
-  assert.match(body, /<tr id="case-CreateBoard-examples-1" class="citizen"><td>a member makes one<\/td><td><a href="#actor-member">member<\/a><br><span class="m s"><a href="#background-test-base">test\/base<\/a><\/span><\/td>/);
+  assert.match(body, /<tr id="case-CreateBoard-examples-1" class="citizen"[^>]*><td>a member makes one<\/td><td><a href="#actor-member">member<\/a><br><span class="m s"><a href="#background-test-base">test\/base<\/a><\/span><\/td>/);
   assert.match(body, /<td><span class="mk checked" title="Checked"[^>]*>✔<\/span> it is theirs<\/td><\/tr><tr class="formal-row"><td colspan="5"><div class="formaldef"><p class="m s">it is theirs<\/p><pre class="elo">output/);
-  assert.match(body, /<tr id="case-CreateBoard-ReqPre-1-violated" class="citizen"><td>called as visitor<br><span class="m s">from a condition<\/span>/);
+  assert.match(body, /<tr id="case-CreateBoard-ReqPre-1-violated" class="citizen"[^>]*><td>called as visitor<br><span class="m s">from a condition<\/span>/);
 });
 
 test('a suite that cannot be read is said on the overview, and nothing hides the problem', () => {
@@ -133,7 +135,7 @@ test('a suite that cannot be read is said on the overview, and nothing hides the
 });
 
 test('the document escapes what the suite says, and has one section per page, the overview first', () => {
-  const html = documentOf(wikiOf(suite, reportOf(ran(['<script>x</script>']), facts)), { css: 'body{}', script: '' });
+  const html = documentOf(wikiOf(suite, reportOf(ran(['<script>x</script>']), facts)), { css: 'body{}', script: '' }, ABOUT);
   assert.match(html, /Makes a &lt;board&gt; for the member\./);
   assert.doesNotMatch(html, /Makes a <board>|<member>/);
   assert.doesNotMatch(html, /<script>x<\/script>/);
@@ -145,31 +147,74 @@ test('the document escapes what the suite says, and has one section per page, th
 });
 
 test('the world is shown by its names only, and an actor without what they sign in with: a value of it can be a secret', () => {
-  const html = documentOf(wikiOf(suite, null), BARE);
+  const html = documentOf(wikiOf(suite, null), BARE, ABOUT);
   assert.match(html, /<span class="mono">token<\/span>/);
   assert.doesNotMatch(html, /planted-token|a-password|m@x\.example/);
 });
 
-test('the search finds every page and every citizen at its address, a condition by its sentence, and cannot close its script', () => {
-  const html = documentOf(wikiOf(suite, null), BARE);
+test('the search finds every page and every citizen at its address, clauses and cases among them, and cannot close its script', () => {
+  const html = documentOf(wikiOf(suite, null), BARE, ABOUT);
   const index = html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">')));
   assert.doesNotMatch(index, /</);
-  const hits: { h: string; k: string; n: string; x: string }[] = JSON.parse(index);
-  const expected = [
-    { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: '' },
-    { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'What seesBoard(id) is.' },
-    { h: 'condition-_shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: '_shared/conditions/1' },
-    { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board, as a <member> sees it.' },
-    { h: 'agent-Member', k: 'Agent', n: 'Member', x: '' },
-    { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.' },
+  const hits: Entry[] = JSON.parse(index);
+  const expected: Entry[] = [
+    { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: 'Makes a <board> for the member. POST /api/boards', c: '', ctx: '' },
+    { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'What seesBoard(id) is.', c: 'any(boards, b ~> b.id == id)', ctx: 'Boards' },
+    { h: 'condition-_shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: '_shared/conditions/1 · violated as visitor: 401 auth.signedOut', c: 'boards != null', ctx: 'Shared' },
+    { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board, as a <member> sees it.', c: 'Board = { id: Int }', ctx: 'Boards' },
+    { h: 'clause-CreateBoard-DomPre-1', k: 'Clause', n: 'the name is not blank', x: 'DomPre · refused when the name is blank', c: "trim(input.name) != ''", ctx: 'CreateBoard' },
+    { h: 'clause-CreateBoard-ReqTrig-1', k: 'Clause', n: 'when a member asks', x: 'ReqTrig', c: '', ctx: 'CreateBoard' },
+    { h: 'case-CreateBoard-examples-1', k: 'Case', n: 'a member makes one', x: 'example · member · test/base · 201 · it is theirs · {"name":"x"}', c: 'output.id > 0', ctx: 'CreateBoard' },
+    { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard' },
+    { h: 'agent-Member', k: 'Agent', n: 'Member', x: 'Somebody who signed in.', c: '', ctx: '' },
+    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · GET /api/boards', c: '', ctx: 'State and world' },
+    { h: 'relation-boards', k: 'Relation', n: 'db.boards', x: 'The boards as they are kept. · boards · name', c: '', ctx: 'State and world' },
+    { h: 'actor-visitor', k: 'Actor', n: 'visitor', x: 'Somebody called visitor. · Visitor', c: '', ctx: 'Agents and actors' },
+    { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.', c: '', ctx: 'State and world' },
   ];
   for (const hit of expected) assert.deepEqual(hits.find((one) => one.h === hit.h), hit);
-  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(hits.filter((hit) => !ids.includes(hit.h)), []);
+});
+
+test('the search has one entry per page and per citizen at its address: a row that lists one at home elsewhere is none', () => {
+  const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), BARE, ABOUT);
+  const index: Entry[] = JSON.parse(html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">'))));
+  const pages = [...html.matchAll(/<section class="page" id="([^"]+)"/g)].map((match) => match[1]);
+  const rows = [...html.matchAll(/<tr id="([^"]+)" class="citizen"(?! data-home)/g)].map((match) => match[1]);
+  assert.deepEqual(index.map((one) => one.h).sort(), [...pages, ...rows].sort());
+  assert.equal(new Set(index.map((one) => one.h)).size, index.length);
+});
+
+test('every row of a citizen has an address, or names the case it tells the run of; one that lists a citizen says where its home is, and shows its formaldef too', () => {
+  const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), BARE, ABOUT);
+  const rows = [...html.matchAll(/<tr[^>]* class="citizen"[^>]*>/g)].map((match) => match[0]);
+  assert.deepEqual(rows.filter((row) => !/ id="/.test(row) && !/ data-case="/.test(row)), []);
+  assert.match(page('words'), /<tr id="words-predicate-seesBoard" class="citizen" data-home="predicate-seesBoard" data-source="boards\/predicates\.yml"><td><a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#area-boards">Boards<\/a><\/td><\/tr><tr class="formal-row"><td colspan="3"><div class="formaldef"><pre class="elo"><span class="e-fn">any<\/span>/);
+  assert.match(page('types'), /<tr id="types-type-Board" class="citizen" data-home="type-Board" data-source="boards\/types\.elo:2"><td><a class="mono" href="#type-Board">Board<\/a>[\s\S]*?<tr class="formal-row"><td colspan="3"><div class="formaldef"><pre class="elo">Board <span class="e-op">=/);
+  assert.match(page('area-boards'), /<tr id="area-boards-op-CreateBoard" class="citizen" data-home="op-CreateBoard" data-source="boards\/operations\/CreateBoard\.yml"><td><a href="#op-CreateBoard">CreateBoard<\/a>/);
+  assert.match(page('home'), /<tr id="home-area-boards" class="citizen" data-home="area-boards"/);
+  assert.match(page('agents'), /<tr id="agents-agent-Member" class="citizen" data-home="agent-Member"/);
+  assert.match(page('agent-Member'), /<tr id="agent-Member-op-CreateBoard" class="citizen" data-home="op-CreateBoard"/);
+  const tests = testPagesOf(wikiOf(suite, reportOf(ran([]), facts))).find((one) => one.id === 'test-CreateBoard')!.body;
+  assert.match(tests, /<tr class="citizen" data-case="case-CreateBoard-examples-1" data-source="boards\/operations\/CreateBoard\.yml"><td><span class="res ok">✓ passed<\/span><\/td><td>a member makes one<br><span class="m s">example<\/span>/);
+  assert.match(tests, /<tr class="citizen" data-case="case-CreateBoard-ReqPre-1-violated"[^>]*><td><span class="res nr">○ not run/);
+});
+
+test('a name in a formaldef leads to the citizen it names, and not to itself', () => {
+  assert.match(page('op-CreateBoard'), /<pre class="elo"><a class="ref" href="#state-boards">boards<\/a> <span class="e-op">!=<\/span>/);
+  assert.match(page('area-members'), /<tr id="function-members"[^>]*>[\s\S]*?<pre class="elo"><a class="ref" href="#state-boards">boards<\/a><\/pre>/);
+  assert.match(page('area-boards'), /<pre class="elo"><span class="e-fn">any<\/span>\(<a class="ref" href="#state-boards">boards<\/a>, b <span class="e-op">~&gt;<\/span> b<span class="e-member">\.id<\/span> <span class="e-op">==<\/span> id\)<\/pre>/);
+  assert.doesNotMatch(page('area-boards'), /href="#type-Board">Board<\/a> <span class="e-op">=/);
+});
+
+test('the page knows what it is the explorer of, when it was written, and the last run', () => {
+  const meta = (html: string): unknown => JSON.parse(html.slice(html.indexOf('id="meta">') + 'id="meta">'.length, html.indexOf('</script>', html.indexOf('id="meta">'))));
+  assert.deepEqual(meta(documentOf(wikiOf(suite, reportOf(ran(['it is not listed']), { ...facts, fast: true })), BARE, ABOUT)), { name: 'boards', version: '4f2c1ab', generated: '2026-11-27T11:14:13.000Z', run: { when: facts.when, mode: 'fast', narrowed: [], ran: 2, passed: 1, failed: 1, notRun: 1 } });
+  assert.deepEqual(meta(documentOf(wikiOf(suite, null), BARE, { name: 'a </script> name', generated: 'now' })), { name: 'a </script> name', generated: 'now', run: null });
+  assert.doesNotMatch(documentOf(wikiOf(suite, null), BARE, { name: 'a </script> name', generated: 'now' }), /a <\/script> name/);
 });
 
 test('the document has its chrome: the sidebar, the bar of tools, where the search shows, and a page says the entry it is under', () => {
-  const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), { css: 'body{}', script: 'route();' });
+  const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), { css: 'body{}', script: 'route();' }, ABOUT);
   assert.match(html, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>opspicy explorer<\/a>/);
   assert.match(html, /<input class="find" id="q" type="search"[^>]*aria-keyshortcuts="\/"/);
   assert.match(html, /<a href="#area-boards">Boards<span>1<\/span><\/a>/);
@@ -177,8 +222,8 @@ test('the document has its chrome: the sidebar, the bar of tools, where the sear
   assert.match(html, /<span class="mk checked" aria-hidden="true">✔<\/span> checked<\/span>[\s\S]*<span class="mk told" aria-hidden="true">○<\/span> told, not checked/);
   assert.match(html, /<select id="thm" aria-label="Theme">/);
   assert.match(html, /<main id="main">\s*<div class="tools" id="tools">[\s\S]*<button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d"[\s\S]*<section id="results" aria-live="polite"><\/section>\s*<section class="page" id="home"/);
-  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards">/);
-  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents">/);
+  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards" data-source="boards\/operations\/CreateBoard\.yml">/);
+  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents"[^>]*>/);
   assert.match(html, /<section class="page" id="test-CreateBoard" data-kind="Tests" data-nav="tests">/);
   assert.match(html, /<script>document\.documentElement\.classList\.add\('js'\);[^<]*<\/script>\s*<\/head>/);
   assert.match(html, /<script>route\(\);<\/script>\s*<\/body>/);

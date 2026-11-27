@@ -1,0 +1,69 @@
+// What the search of the explorer finds: one entry per page, and one per citizen at its own
+// address, clauses and cases among them. Pure: the wiki and its pages are given.
+//
+// An entry is `{h, k, n, x, c, ctx}`: its anchor, its kind, its name or its sentence, what else
+// it says, its formaldef as text, and the title of the page it is on. A row that only lists a
+// citizen at home elsewhere is not one: a citizen is found once, where it is.
+import { PRE } from '../suite.ts';
+import type { Citizen, Clause, Condition, Definition } from '../suite.ts';
+import { areaTitle } from './operation.ts';
+import type { Page } from './operation.ts';
+import { idOf, violating } from './wiki.ts';
+import type { AreaView, CaseView, OperationView, Wiki } from './wiki.ts';
+
+export interface Entry {
+  h: string;
+  k: string;
+  n: string;
+  x: string;
+  c: string;
+  ctx: string;
+}
+
+const AGENTS = 'Agents and actors';
+const STATE = 'State and world';
+const answered = (then: { status: number; code?: string }): string => `${then.status}${then.code ? ` ${then.code}` : ''}`;
+const told = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' · ');
+
+const definition = (one: Definition, ctx: string): Entry => ({ h: idOf(one.kind, one.name), k: one.kind === 'predicate' ? 'Predicate' : 'Function', n: one.name, x: one.description, c: one.formaldef, ctx });
+
+/** A condition is found by its sentence; its name is where it stands. */
+const condition = (one: Condition, ctx: string): Entry => ({ h: idOf('condition', one.name), k: 'Condition', n: one.description, x: told(one.name, one.violated && `violated as ${one.violated.actor}: ${answered(one.violated.then)}`), c: one.formaldef, ctx });
+
+const wordsOf = (area: AreaView): Entry[] => {
+  const ctx = areaTitle(area.name);
+  return [
+    ...[...area.predicates, ...area.functions].map((one) => definition(one, ctx)),
+    ...area.conditions.map((one) => condition(one, ctx)),
+    ...area.types.map((one) => ({ h: idOf('type', one.name), k: 'Type', n: one.name, x: one.description, c: `${one.name} = ${one.formaldef}`, ctx })),
+  ];
+};
+
+/** A clause is found by its sentence, and a precondition by the counterexamples that refuse it too. */
+function clause(operation: OperationView, one: Clause): Entry {
+  const refused = PRE.includes(one.kind) ? violating(operation, one.description).map((kase) => kase.description) : [];
+  return { h: idOf('clause', one.name), k: 'Clause', n: one.description, x: told(one.kind, refused.length ? `refused when ${refused.join('; ')}` : ''), c: one.formaldef ?? '', ctx: operation.name };
+}
+
+/** A case is found by its `when`, by who calls and what is answered, and by what it alone also shows. */
+function kase(operation: OperationView, one: CaseView): Entry {
+  const sent = typeof one.input === 'string' ? one.input : one.input === null || one.input === undefined ? '' : JSON.stringify(one.input);
+  const x = told(one.kind, one.given.actor, one.given.seed, answered(one.then), one.for && `refuses ${one.for}`, ...one.and.map((also) => also.description), sent);
+  return { h: idOf('case', one.name), k: 'Case', n: one.description, x, c: one.and.map((also) => also.formaldef ?? '').filter(Boolean).join('\n'), ctx: operation.name };
+}
+
+/** A citizen that has no formaldef in Elo: found by its name, and by what it says. */
+const plain = (kind: string, label: string, ctx: string, one: Citizen, also = ''): Entry => ({ h: idOf(kind, one.name), k: label, n: one.name, x: told(one.description, also), c: '', ctx });
+
+/** Every entry of the search: the pages, then the citizens, each at its address. */
+export function indexOf(wiki: Wiki, pages: Page[]): Entry[] {
+  return [
+    ...pages.map((page) => ({ h: page.id, k: page.kind, n: page.title, x: page.said ?? '', c: '', ctx: '' })),
+    ...wiki.areas.flatMap(wordsOf),
+    ...wiki.operations.flatMap((operation) => [...operation.clauses.map((one) => clause(operation, one)), ...operation.cases.map((one) => kase(operation, one))]),
+    ...wiki.state.map((one) => plain('state', 'State', STATE, one, `GET ${one.path}`)),
+    ...wiki.relations.map((one) => ({ h: idOf('relation', one.name), k: 'Relation', n: `db.${one.name}`, x: told(one.description, one.table, one.attributes.join(', ')), c: '', ctx: STATE })),
+    ...wiki.backgrounds.map((one) => plain('background', 'Background', STATE, one)),
+    ...wiki.actors.map((one) => plain('actor', 'Actor', AGENTS, one, one.is)),
+  ];
+}
