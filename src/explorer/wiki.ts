@@ -3,6 +3,7 @@
 //
 // A case of the specification is joined to the case the run reported for it, by its kind, its
 // "when" and whether a condition gave it. A case the run did not reach is not run, and says so.
+import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
@@ -70,8 +71,8 @@ export interface Wiki {
   run: RunView | null;
 }
 
-/** A name, made safe for an anchor; and the anchor of a citizen of a kind: `predicate-seesBoard`. */
-export const slug = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, '-');
+/** A name, made safe for an anchor, as the suite is read to have no two at one (addresses.ts); and the anchor of a citizen of a kind: `predicate-seesBoard`. */
+export const slug = addressOf;
 export const idOf = (kind: string, name: string): string => `${kind}-${slug(name)}`;
 
 /** Each case of the specification, with the one the run reported for it: first unused, of the same kind, sentence and origin. */

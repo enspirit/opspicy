@@ -2,7 +2,7 @@
 // on, and whose requests it answers. Pure: tables of what is said, and what it is.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressOf, isLoopback, ownPage } from '../src/explorer/machine.ts';
+import { urlOf, isLoopback, ownPage } from '../src/explorer/machine.ts';
 
 test('a host is this machine by its name or its address, whatever its port, its case and the dot that ends it', () => {
   const here = ['127.0.0.1', '127.0.0.1:8080', '127.0.0.2', '127.255.255.254:80', '127.0.0.1.', 'localhost', 'localhost:8080', 'LOCALHOST', 'LocalHost:8080', 'localhost.', 'localhost.:8080', '::1', '[::1]', '[::1]:8080'];
@@ -44,5 +44,5 @@ test('a request is the page\'s own when it names this machine and comes from the
 });
 
 test('where a server is, is said as a reader types it', () => {
-  assert.deepEqual([addressOf('127.0.0.1', 8080), addressOf('localhost', 80), addressOf('::1', 7280)], ['http://127.0.0.1:8080/', 'http://localhost:80/', 'http://[::1]:7280/']);
+  assert.deepEqual([urlOf('127.0.0.1', 8080), urlOf('localhost', 80), urlOf('::1', 7280)], ['http://127.0.0.1:8080/', 'http://localhost:80/', 'http://[::1]:7280/']);
 });

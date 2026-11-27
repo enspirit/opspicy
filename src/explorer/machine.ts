@@ -34,4 +34,4 @@ export function ownPage(host: string | undefined, origin: string | undefined): b
 }
 
 /** Where a server is, as a reader types it: an address of IPv6 between brackets. */
-export const addressOf = (host: string, port: number): string => `http://${host.includes(':') ? `[${host}]` : host}:${port}/`;
+export const urlOf = (host: string, port: number): string => `http://${host.includes(':') ? `[${host}]` : host}:${port}/`;
