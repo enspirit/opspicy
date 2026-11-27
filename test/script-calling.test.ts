@@ -32,7 +32,7 @@ interface Calling {
   whyNoCall(request: { refused: string[] }): string;
 }
 
-const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall };`)();
+const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall };`)();
 
 const calling: Calling = { ...loaded, hidden: (value) => JSON.parse(JSON.stringify(loaded.masked(value, '<')).replace(/<bare\.(\w+)\./g, '<$1 bare>').replace(/<(\w+)\./g, '<$1>')) };
 
@@ -172,7 +172,7 @@ interface Running {
   modeOfRun(health: { modes?: string[]; mode: string }, asked: string): string;
 }
 
-const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun };`)();
+const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun };`)();
 
 test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
   const runner = 'emb run test:operations';

@@ -19,7 +19,7 @@ interface Copied {
   curlOf(call: { method: string; path: string }, input: unknown, connection: Connection): string;
   runCommand(entry: { ctx: string; n: string; w: string }, runner: string, lastMode?: string | null): string;
 }
-const copied: Copied = new Function(`${part('base')}\n${part('calling')}\n${part('running')}\nreturn { curlOf, runCommand };`)();
+const copied: Copied = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { curlOf, runCommand };`)();
 
 /**
  * A directory to put in front of the path, with two stand-ins. `curl` writes each word it is
