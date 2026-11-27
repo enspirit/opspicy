@@ -3,6 +3,9 @@
 //
 //   Given  the Background is set, once the server is at rest, and who calls is signed in (and
 //          whoever else looks on)
+//
+// What it did is kept in order, when the run asks to see it: its calls, and the steps that put
+// it where it starts (the Background set, the server waited for), each with how long it took.
 //   When   the entry is called with the input, and what it started is done
 //   Then   judging.ts says what does not hold
 import { inputMisfit, judge } from './judging.ts';
@@ -20,28 +23,56 @@ export interface Exchange extends Called {
   doing: 'signs in' | 'observes, before' | 'calls' | 'observes, after';
 }
 
+/**
+ * What a case does to be where it starts, which is no call of its own: its Background is set,
+ * which puts the database in a seed, and the server is waited for until it has nothing under way.
+ */
+export interface Step {
+  doing: 'sets the Background' | 'waits for the server';
+  /** The Background that was set, by its name. */
+  seed?: string;
+  /** How long it took. */
+  ms: number;
+}
+
+/** What a case did, in the order it did it: its calls, and the steps around them. */
+export type Heard = Exchange | Step;
+
 export interface Outcome {
   kase: Case;
   /** What does not hold: nothing when the case passes. */
   findings: string[];
   /** How long it took, Background included. */
   ms: number;
-  /** What went over the wire, when the run asked to see it. */
-  wire: Exchange[];
+  /** What it did, call by call and step by step, when the run asked to see it. */
+  wire: Heard[];
 }
 
-/** The ears of a case: every call it makes is kept with who made it and what for. Deaf, when nobody asked. */
+/** The ears of a case: every call it makes is kept with who made it and what for, and every step with how long it took. Deaf, when nobody asked. */
 interface Ears {
-  wire: Exchange[];
+  wire: Heard[];
   doing(what: Exchange['doing']): void;
   of(who: string): Hears | undefined;
+  /** Does a step, and keeps how long it took: what fails is still told to have been tried. */
+  step(step: Omit<Step, 'ms'>, work: () => Promise<void>): Promise<void>;
 }
 
 function ears(listening: boolean): Ears {
-  const wire: Exchange[] = [];
+  const wire: Heard[] = [];
   let now: Exchange['doing'] = 'signs in';
-  return { wire, doing: (what) => void (now = what), of: (who) => (listening ? (called) => void wire.push({ who, doing: now, ...called }) : undefined) };
+  const step: Ears['step'] = async (said, work) => {
+    const started = Date.now();
+    try {
+      await work();
+    } finally {
+      if (listening) wire.push({ ...said, ms: Date.now() - started });
+    }
+  };
+  return { wire, doing: (what) => void (now = what), of: (who) => (listening ? (called) => void wire.push({ who, doing: now, ...called }) : undefined), step };
 }
+
+/** Waits for the server to have nothing under way, where the suite can tell: said as a step only then. */
+const rested = (reach: Reach, heard: Ears): Promise<void> => (reach.database && reach.config.atRest ? heard.step({ doing: 'waits for the server' }, () => atRest(reach)) : atRest(reach));
 
 /** An origin nobody called from before: where a system counts by origin (wrong guesses, say), a case answers for its own only. */
 const originOf = (run: number, n: number): string => `10.${run % 256}.${Math.floor(n / 256) % 256}.${n % 256}`;
@@ -71,8 +102,8 @@ async function browsers(reach: Reach, model: Model, operation: Operation, kase: 
 }
 
 async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<string[]> {
-  await atRest(reach);
-  await reach.config.background(kase.given.seed);
+  await rested(reach, heard);
+  await heard.step({ doing: 'sets the Background', seed: kase.given.seed }, () => reach.config.background(kase.given.seed));
   const { requester, witnesses } = await browsers(reach, model, operation, kase, origin, heard);
   const world = worldOf(model, kase);
   heard.doing('observes, before');
@@ -81,7 +112,7 @@ async function run(reach: Reach, model: Model, meaning: Meaning, operation: Oper
   heard.doing('calls');
   const answer = await call(requester, operation, input);
   // What an operation starts and does not wait for is part of what it brings about: the state is observed once it is done.
-  if (operation.entry.method !== 'GET' && answer.status < 400) await atRest(reach);
+  if (operation.entry.method !== 'GET' && answer.status < 400) await rested(reach, heard);
   heard.doing('observes, after');
   const after = await observe(reach, model, requester, witnesses);
   return [...inputMisfit(operation, kase, input, meaning), ...judge(operation, kase, { input, world, before, after, status: answer.status, body: answer.body }, meaning, reach.config.refusal)];

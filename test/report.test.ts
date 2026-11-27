@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { operationLines, wireLines } from '../src/report.ts';
 import type { Ran } from '../src/report.ts';
-import type { Exchange, Outcome } from '../src/running.ts';
+import type { Exchange, Heard, Outcome } from '../src/running.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
 import { SAID } from './said.ts';
@@ -37,6 +37,23 @@ test('asked for what fails only, an operation that passes is not told, and of an
   const lines = operationLines(ran(['it is not listed']), 'warn').join('\n');
   assert.match(lines, /CreateBoard — .*\n +✗ example: a member makes another\n +it is not listed$/);
   assert.doesNotMatch(lines, /a member makes one|ReqPost|no counterexample/);
+});
+
+test('what put a case where it starts is told with how long it took: the Background it was set in when its call is, the waits for the server with everything else', () => {
+  const heard: Heard[] = [{ doing: 'waits for the server', ms: 40 }, { doing: 'sets the Background', seed: 'test/base', ms: 1840 }, ...wire.slice(0, 3), { doing: 'waits for the server', ms: 25 }, wire[3]!];
+  assert.deepEqual(wireLines(heard, 'info'), []);
+  assert.deepEqual(wireLines(heard, 'debug').slice(0, 2), ['      · the Background test/base is set  in 1.8 s', '      → POST /api/boards  as member']);
+  assert.doesNotMatch(wireLines(heard, 'debug').join('\n'), /at rest|signs in|observes/);
+  assert.deepEqual(wireLines(heard, 'trace').filter((line) => line.startsWith('      ·')), [
+    '      · the server is at rest  in 40 ms',
+    '      · the Background test/base is set  in 1.8 s',
+    '      · member signs in: POST /api/auth/login ← 200',
+    '      · member observes, before: GET /api/boards ← 200 []',
+    '      · the server is at rest  in 25 ms',
+    '      · admin observes, after: GET /api/boards ← 403 null',
+  ]);
+  const told = operationLines({ operation, outcomes: [{ kase: operation.cases[0]!, findings: [], ms: 12, wire: heard }], gaps: [] }, 'debug').join('\n');
+  assert.match(told, /✓ example: a member makes one\n +· the Background test\/base is set {2}in 1\.8 s\n +→ POST \/api\/boards/);
 });
 
 test('the wire of a case is its own call, laid out, when asked; and every call around it when asked for all', () => {

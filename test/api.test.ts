@@ -55,6 +55,8 @@ test('a case that passes is run from its Background and told: its call, its answ
   assert.match(body.log[0], /^CreateBoard — Member · POST \/api\/boards · boards\/operations\/CreateBoard\.yml$/);
   assert.ok(body.log.some((line: string) => /✓ counterexample: the name is blank/.test(line)));
   assert.ok(body.log.some((line: string) => /member signs in: POST \/login ← 200$/.test(line)));
+  const at = (told: RegExp): number => body.log.findIndex((line: string) => told.test(line));
+  assert.ok(at(/· the Background test\/base is set {2}in \d+ ms$/) > 0 && at(/· the Background test\/base is set/) < at(/member signs in/));
   assert.ok(body.log.some((line: string) => /→ POST \/api\/boards/.test(line)));
   assert.deepEqual(body.log.filter((line: string) => /\u001b/.test(line)), []);
 });

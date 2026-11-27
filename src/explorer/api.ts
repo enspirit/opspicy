@@ -14,7 +14,7 @@ import { addressed, queryOf } from '../notation.ts';
 import { casesOf, mustOnly } from '../planning.ts';
 import { operationLines } from '../report.ts';
 import { runCase } from '../running.ts';
-import type { Outcome } from '../running.ts';
+import type { Exchange, Outcome } from '../running.ts';
 import { credentialsOf, isA } from '../suite.ts';
 import type { Case, Operation, Suite } from '../suite.ts';
 import { browserOf, reader } from '../world.ts';
@@ -77,7 +77,7 @@ function failures(operation: Operation, findings: string[]): { ref?: string; say
 /** What a run decided, as the page is told it: the result in a word, the call of the case and its answer, what did not hold, and the whole log. */
 function told(operation: Operation, outcome: Outcome, mode: Mode): Told {
   const { kase, findings, ms, wire } = outcome;
-  const call = wire.filter((one) => one.doing === 'calls').at(-1);
+  const call = wire.filter((one): one is Exchange => one.doing === 'calls').at(-1);
   const result = !findings.length ? 'passed' : findings[0]?.startsWith('the case could not be run') ? 'error' : 'failed';
   const request = call ? { actor: call.who, method: call.method, path: call.path, ...(call.sent === undefined ? {} : { sent: call.sent }) } : null;
   const log = operationLines({ operation, outcomes: [outcome], gaps: [] }, 'trace').map(plain).filter((line, at) => at > 0 || line !== '');

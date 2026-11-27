@@ -1,6 +1,6 @@
 // What a run is told as: each operation with its clauses, what checks them, and its cases.
 // Pure: lines of text.
-import type { Exchange, Outcome } from './running.ts';
+import type { Exchange, Heard, Outcome, Step } from './running.ts';
 import type { Asked } from './selecting.ts';
 import type { Clause, Operation } from './suite.ts';
 
@@ -32,10 +32,21 @@ const called = (one: Exchange): string[] => [`      → ${one.method} ${one.path
 /** A call around it, in a line: who observed what. What is sent and answered to sign in is not shown. */
 const around = (one: Exchange): string => dim(`      · ${one.who} ${one.doing}: ${one.method} ${one.path} ← ${one.status}${one.doing === 'signs in' ? '' : ` ${JSON.stringify(one.body)}`}`);
 
-/** What went over the wire for a case, as much as was asked: its own call, or every call around it too. */
-export function wireLines(wire: Exchange[], log: Level): string[] {
+const took = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+const isStep = (one: Heard): one is Step => !('method' in one);
+
+/** A step that put the case where it starts, in a line: the Background set, the server waited for, and how long it took. */
+const step = (one: Step): string => dim(`      · ${one.doing === 'sets the Background' ? `the Background ${one.seed} is set` : 'the server is at rest'}  in ${took(one.ms)}`);
+
+const line = (one: Heard): string[] => (isStep(one) ? [step(one)] : one.doing === 'calls' ? called(one) : [around(one)]);
+
+/**
+ * What a case did, as much as was asked: the Background it was set in and its own call, or
+ * everything around them too, the waits for the server and every other call.
+ */
+export function wireLines(wire: Heard[], log: Level): string[] {
   if (log !== 'debug' && log !== 'trace') return [];
-  return wire.filter((one) => log === 'trace' || one.doing === 'calls').flatMap((one) => (one.doing === 'calls' ? called(one) : [around(one)]));
+  return wire.filter((one) => log === 'trace' || one.doing === 'calls' || one.doing === 'sets the Background').flatMap(line);
 }
 
 function caseLines({ kase, findings, ms, wire }: Outcome, log: Level): string[] {
