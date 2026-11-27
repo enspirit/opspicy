@@ -130,8 +130,10 @@ A system that stops answering during the run is not that: each case then could n
 
 | Tag | Is |
 | --- | --- |
-| `1.2.3`, `1.2` | The version tagged `v1.2.3`. Name one of these. |
+| `1.2.3` | The version tagged `v1.2.3`: the image of that commit, as it was tested. Name one of these. |
 | `latest`, `sha-<commit>` | The main branch, and one commit of it. |
+
+A tag is given once, and stays what it was: only `latest` moves.
 
 **As a tool**, on a suite that is mounted:
 
@@ -218,7 +220,7 @@ npm run test:browser   # needs Chrome: the one installed, or the executable CHRO
 
 CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs all of it on Node 22.18 and 24, then pushes the image from the main branch and from a version tag.
 
-To release: the version in `package.json`, a tag `v` + that version, pushed. CI refuses a tag that names another version.
+To release: the version in `package.json`, pushed to the main branch; then, once CI has pushed the image of that commit, a tag `v` + that version. CI refuses a tag that names another version, and gives the image of the commit its version: it is not built again.
 
 ## Status
 

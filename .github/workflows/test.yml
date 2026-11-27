@@ -54,9 +54,11 @@ jobs:
             opspicy explorer /example/suite --report=/tmp/last.json --out=/tmp/explorer.html
             test "$status" -eq 1'
 
-  # The image on Docker Hub, once both jobs above are green: from main (enspirit/opspicy:latest
-  # and :sha-<commit>) and from a version tag (v1.2.3 -> :1.2.3 and :1.2). The only job that
-  # reads a secret, and no pull request reaches it.
+  # The image on Docker Hub, once both jobs above are green. From main, enspirit/opspicy:latest
+  # and :sha-<commit>. From a version tag (v1.2.3), :1.2.3, which is the image of that commit as
+  # main pushed it, given one more name: a version is what was tested, not built again. A tag of
+  # the repository on Docker Hub is given once (only `latest` moves), so nothing here pushes a
+  # name twice. The only job that reads a secret, and no pull request reaches it.
   publish:
     needs: [test, image]
     if: >-
@@ -74,17 +76,29 @@ jobs:
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
-      - name: Build for amd64 and arm64, and push
+      - name: Build for amd64 and arm64 and push, or name the image of this commit after its version
         run: |
           image=enspirit/opspicy
-          tags="-t $image:sha-${GITHUB_SHA::7}"
-          if [ "$GITHUB_REF" = refs/heads/main ]; then tags="$tags -t $image:latest"; fi
+          commit="$image:sha-${GITHUB_SHA::7}"
+          build() { docker buildx build --platform linux/amd64,linux/arm64 --push "$@" .; }
           case "$GITHUB_REF" in
             refs/tags/v*)
               version="${GITHUB_REF#refs/tags/v}"
               # A tag names the version the manifest says, or nothing is pushed.
               test "$version" = "$(node -p "require('./package.json').version")"
-              tags="$tags -t $image:$version -t $image:${version%.*}"
+              if docker buildx imagetools inspect "$commit" > /dev/null 2>&1; then
+                docker buildx imagetools create -t "$image:$version" "$commit"
+              else
+                # Tagged before main was done with it: built here, under its version alone.
+                build -t "$image:$version"
+              fi
+              ;;
+            *)
+              # Run again for a commit it already pushed, it only says once more that it is the latest.
+              if docker buildx imagetools inspect "$commit" > /dev/null 2>&1; then
+                docker buildx imagetools create -t "$image:latest" "$commit"
+              else
+                build -t "$commit" -t "$image:latest"
+              fi
               ;;
           esac
-          docker buildx build --platform linux/amd64,linux/arm64 --push $tags .
