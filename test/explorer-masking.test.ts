@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hidden, masked, maskedPath, maskedWire, secretsOf } from '../src/explorer/masking.ts';
+import { outcomeOf } from '../src/running.ts';
 import type { Heard } from '../src/running.ts';
 import { NOTHING_SAID } from '../src/suite.ts';
 import type { Model } from '../src/suite.ts';
@@ -76,16 +77,18 @@ test('what a case did is told with nothing of the world in it: where each call w
   assert.equal('sent' in (maskedWire(wire, secrets)[2] as object), false);
 });
 
-test('a run is told its page without it too: the call, the answer, what did not hold and every line of the log', () => {
+test('a run is told its page without it too: the call, the answer, what did not hold in the suite\'s own words, and every line of the log, where what was seen is', () => {
   const kase = { kind: 'example' as const, name: 'CloseAccount/examples/1', description: 'a member closes their account', given: { seed: 'test/base', actor: 'member' }, input: null, then: { status: 200 }, and: [], generated: false };
   const operation = { name: 'CloseAccount', description: 'Closes.', file: 'access/operations/CloseAccount.yml', area: 'access', agent: 'Member', observes: false, entry: { method: 'POST' as const, path: '/api/accounts/:email/close' }, clauses: [], cases: [kase] };
-  const ran = ranOf(operation, { kase, findings: ['answered 200 where 204 is said: "closed for milo@x.example"'], ms: 1500, wire }, 'fast', secrets);
+  const found = [{ says: 'answered 200 where 204 is said', saw: '"closed for milo@x.example"' }, { says: 'it is not refused as fr' }];
+  const ran = ranOf(operation, outcomeOf(kase, found, 1500, wire), 'fast', secrets);
   assert.deepEqual({ ...ran, log: [] }, {
     result: 'failed', mode: 'fast', seconds: 1.5, background: 'test/base', log: [],
     request: { actor: 'member', method: 'POST', path: '/api/accounts/•••/close', sent: { password: '•••', why: 'done' } },
     answer: { status: 200, body: 'closed for •••' },
-    failed: [{ says: 'answered 200 where 204 is said: "closed for •••"' }],
+    failed: [{ says: 'answered 200 where 204 is said' }, { says: 'it is not refused as fr' }],
   });
+  assert.deepEqual(ran.log.filter((line) => /where 204 is said|not refused/.test(line)), ['      answered 200 where 204 is said: "closed for •••"', '      it is not refused as fr']);
   assert.deepEqual(ran.log.filter((line) => /milo@x\.example|a-long-password/.test(line)), []);
   assert.ok(ran.log.some((line) => /member signs in: POST \/login ← 200$/.test(line)) && ran.log.some((line) => /"password": "•••"/.test(line)) && ran.log.length > 8);
 });
