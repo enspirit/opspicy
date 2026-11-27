@@ -120,6 +120,22 @@ test('a call that changes data on another machine asks a second time, naming it,
   assert.equal(await panel.locator('[data-send]').innerText(), 'Send POST');
 });
 
+test('a part of the route given as ".." is no call: Send says why and sends nothing, and so does the command to copy', async () => {
+  const panel = await calling('RenameBoard');
+  await connect(keeper.origin);
+  await panel.locator('.json textarea').fill('{ "id": "..", "name": "Elsewhere" }');
+  const why = 'The route cannot take "." or ".." for id: the call would go elsewhere.';
+  await panel.locator('[data-send]').click();
+  assert.deepEqual([await panel.locator('.err').innerText(), await panel.locator('.result').innerText()], [why, '']);
+  await panel.locator('.json textarea').fill('{ "id": "..", "name": "Elsewhere again" }');
+  assert.equal(await panel.locator('.err').innerText(), '');
+  await panel.locator('[data-curl]').click();
+  assert.deepEqual([await panel.locator('.err').innerText(), await copied()], [why, undefined]);
+  await panel.locator('.json textarea').fill('{ "id": 1, "name": "Bills" }');
+  await panel.locator('[data-curl]').click();
+  assert.match((await copied())!, /^curl -X PUT '[^']+\/api\/boards\/1' /);
+});
+
 test('a field named as a secret is a password field: the JSON is not shown, and the command says a variable in its place', async () => {
   const panel = await calling('Enter');
   await panel.locator('.elo-form').waitFor();

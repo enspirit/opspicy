@@ -9,34 +9,45 @@ const SECRET = /password|passwd|secret/i;
 /** A host that is this machine: a call that changes data anywhere else asks twice. */
 const isLocal = (host) => /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(host) || host.endsWith('.localhost');
 
-/** The path with its parts filled from the input, what is left of the input, and the parts it does not give, which stay as written. */
+/** What a part of a route cannot be: the address would then lead elsewhere, since nothing encodes a dot (`/api/nothing/../boards` is `/api/boards`). */
+const LEADS_ELSEWHERE = ['.', '..'];
+
+/**
+ * The path with its parts filled from the input, and what is left of the input. A part is one
+ * the input itself gives, by its own name (`Object.hasOwn`): one it does not give is `missing`,
+ * one it gives as `.` or `..` is `refused`, and both stay as written. An input that is no record
+ * (a list, a text, a number) fills no part, and is left whole.
+ */
 function addressedBy(path, input) {
   const given = isRecord(input) ? { ...input } : {};
   const missing = [];
+  const refused = [];
   const filled = path.replace(/:(\w+)/g, (all, name) => {
-    if (given[name] === undefined || given[name] === null) {
-      missing.push(name);
-      return all;
-    }
-    const part = encodeURIComponent(String(given[name]));
+    const part = Object.hasOwn(given, name) ? given[name] : null;
+    const told = part === undefined || part === null ? missing : LEADS_ELSEWHERE.includes(String(part)) ? refused : null;
+    if (told) return told.push(name) && all;
     delete given[name];
-    return part;
+    return encodeURIComponent(String(part));
   });
-  return { path: filled, rest: input === null || input === undefined ? null : given, missing };
+  const rest = input === null || input === undefined ? null : isRecord(input) ? given : input;
+  return { path: filled, rest, missing, refused };
 }
 
-/** What is left of the input as a query, for a route that is only read. */
+/** What is left of the input as a query, for a route that is only read: a name and a value each. What is no record has none, and says nothing there. */
 function queryOf(rest) {
-  const pairs = Object.entries(rest || {}).filter(([, value]) => value !== undefined && value !== null);
+  const pairs = Object.entries(isRecord(rest) ? rest : {}).filter(([, value]) => value !== undefined && value !== null);
   return pairs.length ? `?${pairs.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`).join('&')}` : '';
 }
 
-/** What a call sends: the rest of the input is the query of a GET, and the body, as JSON, of any other. */
+/** What a call sends: the rest of the input is the query of a GET, and the body, as JSON, of any other; nothing left is an empty record there. */
 function requestOf(call, input) {
-  const { path, rest, missing } = addressedBy(call.path, input);
-  if (call.method === 'GET') return { method: 'GET', path: `${path}${queryOf(rest)}`, missing };
-  return { method: call.method, path, body: rest || {}, missing };
+  const { path, rest, missing, refused } = addressedBy(call.path, input);
+  if (call.method === 'GET') return { method: 'GET', path: `${path}${queryOf(rest)}`, missing, refused };
+  return { method: call.method, path, body: rest === null ? {} : rest, missing, refused };
 }
+
+/** Whether a call has a body: one that is `0`, `false` or an empty text is one. */
+const hasBody = (request) => request.body !== undefined;
 
 /**
  * A name, as the variable a command reads it from: `x-api-key` is `X_API_KEY`. A shell reads a
@@ -102,8 +113,8 @@ function curlOf(call, input, connection) {
   const word = (text) => shellWord(unquoted(text, mark), mark);
   const request = requestOf(call, masked(input, mark));
   const url = `${connection.target || standsFor(mark, 'TARGET')}${request.path}`;
-  const headers = ['Accept: application/json', ...(connection.token ? [`Authorization: Bearer ${standsFor(mark, 'TOKEN')}`] : []), ...connection.headers.map((name) => `${name}: ${standsFor(mark, name)}`), ...(request.body ? ['Content-Type: application/json'] : [])];
-  const body = request.body ? [`-d ${word(JSON.stringify(request.body))}`] : [];
+  const headers = ['Accept: application/json', ...(connection.token ? [`Authorization: Bearer ${standsFor(mark, 'TOKEN')}`] : []), ...connection.headers.map((name) => `${name}: ${standsFor(mark, name)}`), ...(hasBody(request) ? ['Content-Type: application/json'] : [])];
+  const body = hasBody(request) ? [`-d ${word(JSON.stringify(request.body))}`] : [];
   return [`curl -X ${request.method} ${word(url)}`, ...headers.map((header) => `-H ${word(header)}`), ...body].join(' \\\n  ');
 }
 
@@ -131,9 +142,13 @@ function asksTwice(method, target) {
   }
 }
 
-/** What keeps a call from being sent, as a sentence: a part of the route not given, no target, a target that is no address; nothing when it may go. */
+/** What keeps a call from being a call, wherever it would go, as a sentence: a part of the route given as `.` or `..`, which the runner refuses too; nothing otherwise. */
+const whyNoCall = (request) => (request.refused.length ? `The route cannot take "." or ".." for ${request.refused.join(', ')}: the call would go elsewhere.` : '');
+
+/** What keeps a call from being sent, as a sentence: a part of the route not given or refused, no target, a target that is no address; nothing when it may go. */
 function whyNotSent(request, target) {
   if (request.missing.length) return `The route takes ${request.missing.join(', ')} from the input: give it.`;
+  if (whyNoCall(request)) return whyNoCall(request);
   if (!target) return 'Say where calls go first: Connection.';
   try {
     new URL(target);

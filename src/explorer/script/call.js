@@ -105,9 +105,13 @@ function startFrom(panel, kase) {
   disarm(panel);
 }
 
+/** Copies the call as a command, unless it is no call at all: the reason is then said, as it is to who sends. */
 function copyCurl(panel) {
   const now = inputOf(panel);
   if (!now) return;
+  const problem = whyNoCall(requestOf(panel.call, now.value));
+  panel.problem.textContent = problem;
+  if (problem) return;
   const { target, token, headers } = connection();
   copy(curlOf(panel.call, now.value, { target, token: Boolean(token), headers: Object.keys(headers) }), 'Copied, with a variable in place of what is secret');
 }

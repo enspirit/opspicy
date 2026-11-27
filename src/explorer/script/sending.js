@@ -34,11 +34,11 @@ function answerHtml(status, label, text) {
 async function sendCall(request, result) {
   const { target, token, headers } = connection();
   const url = `${target}${request.path}`;
-  const sent = { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers, ...(request.body ? { 'Content-Type': 'application/json' } : {}) };
+  const sent = { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers, ...(hasBody(request) ? { 'Content-Type': 'application/json' } : {}) };
   const started = performance.now();
   result.innerHTML = '<p class="m">Calling…</p>';
   try {
-    const response = await fetch(url, { method: request.method, headers: sent, body: request.body ? JSON.stringify(request.body) : undefined });
+    const response = await fetch(url, { method: request.method, headers: sent, body: hasBody(request) ? JSON.stringify(request.body) : undefined });
     result.innerHTML = answerHtml(response.status, `${response.statusText} · ${Math.round(performance.now() - started)} ms`, await response.text());
   } catch {
     result.innerHTML = `<p class="err">No answer from <span class="mono">${esc(url)}</span>. The server may be down, or may refuse calls from this page. The command to copy still works.</p>`;

@@ -13,10 +13,11 @@ interface Request {
   path: string;
   body?: unknown;
   missing: string[];
+  refused: string[];
 }
 interface Calling {
-  addressedBy(path: string, input: unknown): { path: string; rest: Record<string, unknown> | null; missing: string[] };
-  queryOf(rest: Record<string, unknown> | null): string;
+  addressedBy(path: string, input: unknown): { path: string; rest: unknown; missing: string[]; refused: string[] };
+  queryOf(rest: unknown): string;
   requestOf(call: { method: string; path: string }, input: unknown): Request;
   variableOf(name: string): string;
   masked(value: unknown, mark: string): unknown;
@@ -27,10 +28,11 @@ interface Calling {
   headersKept(value: unknown): Record<string, string>;
   isLocal(host: string): boolean;
   asksTwice(method: string, target: string): boolean;
-  whyNotSent(request: { missing: string[] }, target: string): string;
+  whyNotSent(request: { missing: string[]; refused: string[] }, target: string): string;
+  whyNoCall(request: { refused: string[] }): string;
 }
 
-const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent };`)();
+const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall };`)();
 
 const calling: Calling = { ...loaded, hidden: (value) => JSON.parse(JSON.stringify(loaded.masked(value, '<')).replace(/<bare\.(\w+)\./g, '<$1 bare>').replace(/<(\w+)\./g, '<$1>')) };
 
@@ -39,17 +41,68 @@ test('the page addresses a call as the runner does: the route filled from the in
   for (const [path, input] of inputs) {
     const theirs = addressed(path, input);
     const ours = calling.addressedBy(path, input);
-    assert.deepEqual([ours.path, ours.rest, ours.missing], [theirs.path, theirs.rest, []]);
+    assert.deepEqual([ours.path, ours.rest, ours.missing, ours.refused], [theirs.path, theirs.rest, [], []]);
     assert.equal(calling.queryOf(ours.rest), queryOf(theirs.rest));
   }
-  assert.deepEqual(calling.requestOf({ method: 'GET', path: '/api/boards/:id/emails' }, { id: 7, q: 'late', page: 2 }), { method: 'GET', path: '/api/boards/7/emails?q=late&page=2', missing: [] });
-  assert.deepEqual(calling.requestOf({ method: 'PUT', path: '/api/boards/:id' }, { id: 7, name: 'x' }), { method: 'PUT', path: '/api/boards/7', body: { name: 'x' }, missing: [] });
-  assert.deepEqual(calling.requestOf({ method: 'POST', path: '/api/logout' }, null), { method: 'POST', path: '/api/logout', body: {}, missing: [] });
+  assert.deepEqual(calling.requestOf({ method: 'GET', path: '/api/boards/:id/emails' }, { id: 7, q: 'late', page: 2 }), { method: 'GET', path: '/api/boards/7/emails?q=late&page=2', missing: [], refused: [] });
+  assert.deepEqual(calling.requestOf({ method: 'PUT', path: '/api/boards/:id' }, { id: 7, name: 'x' }), { method: 'PUT', path: '/api/boards/7', body: { name: 'x' }, missing: [], refused: [] });
+  assert.deepEqual(calling.requestOf({ method: 'POST', path: '/api/logout' }, null), { method: 'POST', path: '/api/logout', body: {}, missing: [], refused: [] });
 });
 
 test('a part of the route the input does not give stays as written, and is told: the runner would refuse to call', () => {
   assert.throws(() => addressed('/api/boards/:id', { name: 'x' }));
-  assert.deepEqual(calling.requestOf({ method: 'DELETE', path: '/api/boards/:id' }, { name: 'x' }), { method: 'DELETE', path: '/api/boards/:id', body: { name: 'x' }, missing: ['id'] });
+  assert.deepEqual(calling.requestOf({ method: 'DELETE', path: '/api/boards/:id' }, { name: 'x' }), { method: 'DELETE', path: '/api/boards/:id', body: { name: 'x' }, missing: ['id'], refused: [] });
+});
+
+test('an input that is no record fills no part of the route and is sent whole: the body of a call, and nothing of a GET', () => {
+  for (const input of [[1, 2], 'text', 5, 0, false, '']) {
+    assert.deepEqual(calling.requestOf({ method: 'POST', path: '/api/boards' }, input), { method: 'POST', path: '/api/boards', body: input, missing: [], refused: [] });
+    assert.deepEqual(calling.requestOf({ method: 'GET', path: '/api/boards' }, input), { method: 'GET', path: '/api/boards', missing: [], refused: [] });
+    assert.deepEqual(calling.requestOf({ method: 'PUT', path: '/api/boards/:length' }, input).missing, ['length']);
+  }
+  assert.equal(calling.curlOf({ method: 'POST', path: '/api/flags' }, false, { target: 'http://t', token: false, headers: [] }), "curl -X POST 'http://t/api/flags' \\\n  -H 'Accept: application/json' \\\n  -H 'Content-Type: application/json' \\\n  -d 'false'");
+});
+
+test('a part of the route is one the input itself gives: a name every record has by birth is not given', () => {
+  for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) assert.deepEqual(calling.addressedBy(`/api/:${name}`, { other: 1 }).missing, [name], name);
+  assert.deepEqual(calling.addressedBy('/api/:constructor', { constructor: 'mine' }), { path: '/api/mine', rest: {}, missing: [], refused: [] });
+});
+
+test('a part of the route given as "." or ".." is refused: the call would go elsewhere, and neither Send nor the command to copy makes it', () => {
+  for (const id of ['.', '..']) {
+    const request = calling.requestOf({ method: 'GET', path: '/api/nothing/:id/boards' }, { id, q: 1 });
+    assert.deepEqual([request.path, request.refused, request.missing], ['/api/nothing/:id/boards?id=' + encodeURIComponent(id) + '&q=1', ['id'], []]);
+    assert.equal(calling.whyNotSent(request, 'http://localhost:1'), 'The route cannot take "." or ".." for id: the call would go elsewhere.');
+    assert.equal(calling.whyNoCall(request), calling.whyNotSent(request, 'http://localhost:1'));
+  }
+  for (const id of ['...', '.a', 'a..b', '%2e%2e', 0]) assert.deepEqual(calling.requestOf({ method: 'GET', path: '/api/:id' }, { id }).refused, [], String(id));
+  assert.equal(calling.whyNoCall(calling.requestOf({ method: 'GET', path: '/api/:id' }, { id: 7 })), '');
+});
+
+// The three tests below hold the page against rules the runner is about to follow, in
+// `addressed` of src/notation.ts (a commit of the core to come: an input that is no record is
+// sent whole, a part is read with `Object.hasOwn`, "." and ".." are refused). Until it lands they
+// fail on the runner's side, not the page's, and are `todo`: take the option away when it has.
+const TO_COME = { todo: 'until addressed() of src/notation.ts follows the same rule: a commit of the core, to come' };
+
+test('the runner sends an input that is no record as the page does: whole, and nothing of it in a route or a query', TO_COME, () => {
+  for (const input of [[1, 2], 'text', 5]) {
+    const theirs = addressed('/api/boards', input);
+    const ours = calling.addressedBy('/api/boards', input);
+    assert.deepEqual([ours.path, ours.rest], [theirs.path, theirs.rest]);
+    assert.equal(calling.queryOf(ours.rest), queryOf(theirs.rest));
+    assert.throws(() => addressed('/api/boards/:length', input));
+  }
+});
+
+test('the runner refuses a part of the route that the input does not give itself, as the page does', TO_COME, () => {
+  assert.throws(() => addressed('/api/:constructor', { other: 1 }));
+  assert.deepEqual(addressed('/api/:constructor', { constructor: 'mine' }), { path: '/api/mine', rest: {} });
+});
+
+test('the runner refuses a part of the route given as "." or "..", as the page does', TO_COME, () => {
+  for (const id of ['.', '..']) assert.throws(() => addressed('/api/nothing/:id/boards', { id }));
+  assert.equal(addressed('/api/:id', { id: '...' }).path, '/api/...');
 });
 
 test('a command that is copied holds nothing secret: a variable stands for the token, for each header and for each secret of the input', () => {
@@ -104,10 +157,10 @@ test('a call asks twice when it changes data on another machine, and says what k
     [['POST', 'http://localhost:7230'], ['GET', 'https://saras.example'], ['DELETE', 'https://saras.example'], ['PUT', 'not an address']].map(([method, target]) => calling.asksTwice(method!, target!)),
     [false, false, true, false],
   );
-  assert.equal(calling.whyNotSent({ missing: ['id'] }, 'http://x'), 'The route takes id from the input: give it.');
-  assert.equal(calling.whyNotSent({ missing: [] }, ''), 'Say where calls go first: Connection.');
-  assert.equal(calling.whyNotSent({ missing: [] }, 'nowhere'), 'The target is not an address.');
-  assert.equal(calling.whyNotSent({ missing: [] }, 'http://localhost:7230'), '');
+  assert.equal(calling.whyNotSent({ missing: ['id'], refused: [] }, 'http://x'), 'The route takes id from the input: give it.');
+  assert.equal(calling.whyNotSent({ missing: [], refused: [] }, ''), 'Say where calls go first: Connection.');
+  assert.equal(calling.whyNotSent({ missing: [], refused: [] }, 'nowhere'), 'The target is not an address.');
+  assert.equal(calling.whyNotSent({ missing: [], refused: [] }, 'http://localhost:7230'), '');
 });
 
 interface Running {
