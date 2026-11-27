@@ -1,0 +1,110 @@
+// The explorer over HTTP: the one document, read afresh on each request, and, when it is asked
+// to, the API its page runs cases and calls operations through (api.ts). Without the API it is
+// read-only: it answers GET and HEAD, and needs neither a database nor a stack.
+//
+// The API changes things: a run empties a database. So it is offered on this machine only, to
+// the page this server gave: a request that names another host, or comes from another origin, is
+// refused, and so is a body that is not what the page sends.
+import { createServer } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { call, health, review, run } from './api.ts';
+import type { Bench, Told } from './api.ts';
+import { documentAt } from './site.ts';
+import type { Options } from './site.ts';
+
+const SECURED = {
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https:",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'cache-control': 'no-store',
+};
+const TEXT = { ...SECURED, 'content-type': 'text/plain; charset=utf-8' };
+const LIMIT = 1_000_000;
+const refused = (status: number, why: string): Told => ({ status, body: { refused: why } });
+
+/** A host that is this machine, as a request names it. */
+export const isLoopback = (host: string): boolean => /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(host.replace(/:\d+$/, ''));
+
+/** Whether a request is the page's own: it names this machine, and comes from nowhere else. */
+function ownPage(request: IncomingMessage): boolean {
+  const host = request.headers.host ?? '';
+  const origin = request.headers.origin;
+  return isLoopback(host) && (origin === undefined || origin === `http://${host}`);
+}
+
+function bodyOf(request: IncomingMessage): Promise<string | null> {
+  return new Promise((resolve) => {
+    let text = '';
+    request.setEncoding('utf8');
+    request.on('data', (chunk: string) => {
+      text += chunk;
+      if (text.length > LIMIT) resolve(null);
+    });
+    request.on('end', () => resolve(text));
+    request.on('error', () => resolve(null));
+  });
+}
+
+async function jsonOf(request: IncomingMessage): Promise<unknown> {
+  if (!(request.headers['content-type'] ?? '').startsWith('application/json')) return undefined;
+  const text = await bodyOf(request);
+  try {
+    return text === null ? undefined : JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs. */
+function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told> {
+  let running = false;
+  const alone = async (asked: unknown): Promise<Told> => {
+    if (running) return refused(409, 'A case is running: one run at a time.');
+    running = true;
+    try {
+      return await run(bench, asked);
+    } finally {
+      running = false;
+    }
+  };
+  return async (request, path) => {
+    if (!ownPage(request)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
+    const asked = `${request.method} ${path}`;
+    if (asked === 'GET /api/health') return health(bench);
+    if (asked === 'PUT /api/review') return review(bench, (await bodyOf(request)) ?? '');
+    if (asked !== 'POST /api/run' && asked !== 'POST /api/call') return refused(404, `The API has no ${asked}.`);
+    const body = await jsonOf(request);
+    if (body === undefined) return refused(400, 'What is asked is JSON, said as application/json.');
+    return asked === 'POST /api/run' ? alone(body) : call(bench, body);
+  };
+}
+
+const READ_ONLY = async (): Promise<Told> => refused(404, 'This explorer is served to be read: it runs nothing. Serve it with --api, on this machine.');
+
+function page(request: IncomingMessage, response: ServerResponse, path: string, options: Options): void {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return void response.writeHead(405, { ...TEXT, allow: 'GET, HEAD' }).end('Read-only.\n');
+  if (path !== '/' && path !== '/index.html') return void response.writeHead(404, TEXT).end('Not found: the explorer is one page, at /.\n');
+  response.writeHead(200, { ...SECURED, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : documentAt(options));
+}
+
+/** The server of an explorer: of its page, and of the API when a bench is given to run on. */
+export function serverOf(options: Options, bench: Bench | null): Server {
+  const api = bench ? apiOf(bench) : READ_ONLY;
+  return createServer((request, response) => {
+    const path = (request.url ?? '/').split('?')[0] ?? '/';
+    const failed = (error: unknown): void => {
+      console.error(error instanceof Error ? error.message : String(error));
+      if (!response.headersSent) response.writeHead(500, { ...SECURED, 'content-type': 'application/json' });
+      response.end(JSON.stringify({ refused: 'The server failed: see its log.' }));
+    };
+    if (!path.startsWith('/api/')) {
+      try {
+        page(request, response, path, options);
+      } catch (error) {
+        failed(error);
+      }
+      return;
+    }
+    api(request, path).then(({ status, body }) => response.writeHead(status, { ...SECURED, 'content-type': 'application/json' }).end(JSON.stringify(body)), failed);
+  });
+}

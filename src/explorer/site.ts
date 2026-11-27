@@ -42,9 +42,11 @@ export interface Options {
   runner?: string;
   host: string;
   port: number;
+  /** Whether the server also runs what its page asks. */
+  api: boolean;
 }
 
-/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--runner=`, `--host=`, `--port=`. */
+/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--runner=`, `--host=`, `--port=`, `--api`. */
 export function optionsOf(args: string[]): Options {
   const value = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
   return {
@@ -56,6 +58,7 @@ export function optionsOf(args: string[]): Options {
     runner: value('runner') || undefined,
     host: value('host') ?? '127.0.0.1',
     port: Number(value('port') ?? 8080),
+    api: args.includes('--api'),
   };
 }
 
@@ -67,8 +70,11 @@ export function reportAt(file: string | undefined): Report | null {
   return report;
 }
 
+/** The name of a suite, when it is given none: that of its directory. */
+export const nameOf = (suite: string): string => basename(resolve(suite));
+
 /** The whole wiki, as one HTML document, written now. */
 export function documentAt({ suite, report, name, version, runner }: Options): string {
-  const about = { name: name ?? basename(resolve(suite)), version, generated: new Date().toISOString(), runner: runner ?? `opspicy ${suite}` };
+  const about = { name: name ?? nameOf(suite), version, generated: new Date().toISOString(), runner: runner ?? `opspicy ${suite}` };
   return documentOf(wikiOf(readSuite(suite), reportAt(report)), dressHere(), about);
 }

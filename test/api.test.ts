@@ -1,0 +1,164 @@
+// The API of the served explorer, against a system that really answers: a keeper of boards, in
+// this process, and the suite that specifies it, on disk (system.ts). Nothing is mocked: a case
+// is run as the runner runs it, over the wire.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { configurationOf } from '../src/configuration.ts';
+import { call, health, review, run } from '../src/explorer/api.ts';
+import type { Bench } from '../src/explorer/api.ts';
+import { serverOf } from '../src/explorer/server.ts';
+import { optionsOf } from '../src/explorer/site.ts';
+import { readSuite } from '../src/files.ts';
+import { boardKeeper, boardsSuite } from './system.ts';
+
+type Body = Record<string, any>;
+
+const root = boardsSuite();
+let keeper: Awaited<ReturnType<typeof boardKeeper>>;
+let bench: Bench;
+let guarded: Bench;
+const everything: string[] = [];
+const asked = async (told: ReturnType<typeof run> | ReturnType<typeof health>): Promise<{ status: number; body: Body }> => {
+  const { status, body } = await told;
+  everything.push(JSON.stringify(body));
+  return { status, body: body as Body };
+};
+
+before(async () => {
+  keeper = await boardKeeper();
+  process.env.BOARDS_API = keeper.origin;
+  process.env.BOARDS_MAY_BE_EMPTIED = 'yes';
+  const config = await configurationOf(root);
+  bench = { root, config, name: 'boards', version: '4f2c1ab', lastMode: () => null };
+  guarded = { ...bench, config: { ...config, mayEmptyTheDatabase: false }, lastMode: () => 'complete' };
+});
+after(() => keeper.close());
+
+test('the suite the API is shown on reads', () => assert.deepEqual(readSuite(root).problems, []));
+
+test('it says what it serves: the specification, the system it runs against, whether its database is somebody\'s, and the runs it can make', async () => {
+  assert.deepEqual(await asked(health(bench)), { status: 200, body: { name: 'boards', version: '4f2c1ab', target: keeper.origin, protected: false, modes: ['fast', 'complete'], mode: 'fast' } });
+  assert.deepEqual((await asked(health(guarded))).body, { name: 'boards', version: '4f2c1ab', target: keeper.origin, protected: true, modes: ['fast', 'complete'], mode: 'complete' });
+});
+
+test('a case that passes is run from its Background and told: its call, its answer, and the whole log', async () => {
+  const seeded = keeper.seeded();
+  const { status, body } = await asked(run(bench, { case: 'case-CreateBoard-counterexamples-1' }));
+  assert.equal(status, 200);
+  assert.deepEqual({ ...body, seconds: 0, log: [] }, { result: 'passed', mode: 'fast', seconds: 0, background: 'test/base', request: { actor: 'member', method: 'POST', path: '/api/boards', sent: { name: '  ' } }, answer: { status: 400, body: { code: 'boards.nameRequired' } }, failed: [], log: [] });
+  assert.equal(keeper.seeded(), seeded + 1);
+  assert.equal(typeof body.seconds, 'number');
+  assert.match(body.log[0], /^CreateBoard — Member · POST \/api\/boards · boards\/operations\/CreateBoard\.yml$/);
+  assert.ok(body.log.some((line: string) => /✓ counterexample: the name is blank/.test(line)));
+  assert.ok(body.log.some((line: string) => /member signs in: POST \/login ← 200$/.test(line)));
+  assert.ok(body.log.some((line: string) => /→ POST \/api\/boards/.test(line)));
+  assert.deepEqual(body.log.filter((line: string) => /\u001b/.test(line)), []);
+});
+
+test('an example and a counterexample a condition gives are run the same way, in the mode asked', async () => {
+  const made = (await asked(run(bench, { case: 'case-CreateBoard-examples-1', mode: 'complete' }))).body;
+  assert.deepEqual([made.result, made.mode, made.answer], ['passed', 'complete', { status: 201, body: { id: 2, name: 'Suppliers' } }]);
+  const refusedAs = (await asked(run(bench, { case: 'case-CreateBoard-ReqPre-1-violated' }))).body;
+  assert.deepEqual([refusedAs.result, refusedAs.request, refusedAs.answer], ['passed', { actor: 'visitor', method: 'POST', path: '/api/boards', sent: { name: 'Suppliers' } }, { status: 401, body: { code: 'auth.signedOut' } }]);
+});
+
+test('a case that fails says what did not hold, with the clause it is said of', async () => {
+  const { body } = await asked(run(bench, { case: 'case-RenameBoard-examples-1' }));
+  assert.equal(body.result, 'failed');
+  assert.deepEqual(body.request, { actor: 'member', method: 'PUT', path: '/api/boards/1', sent: { name: 'Bills' } });
+  assert.deepEqual(body.failed, [{ ref: 'clause-RenameBoard-DomPost-1', says: 'DomPost "the board has the name given" does not hold after the call' }]);
+  assert.ok(body.log.some((line: string) => /✗ example: a member renames a board/.test(line)));
+});
+
+test('what is not a case, or not asked as one, is refused with why', async () => {
+  assert.deepEqual(await asked(run(bench, { case: 'case-Nothing-examples-1' })), { status: 404, body: { refused: 'The specification has no case at "case-Nothing-examples-1".' } });
+  assert.equal((await asked(run(bench, { case: 'case-CreateBoard-examples-1', mode: 'thorough' }))).status, 400);
+  assert.equal((await asked(run(bench, 'case-CreateBoard-examples-1'))).status, 400);
+});
+
+test('where the database is somebody\'s, no case is run, and only what is entered by GET is called', async () => {
+  const seeded = keeper.seeded();
+  const refusedRun = await asked(run(guarded, { case: 'case-CreateBoard-examples-1' }));
+  assert.deepEqual([refusedRun.status, /may be emptied.*sets its Background/.test(refusedRun.body.refused)], [403, true]);
+  const refusedCall = await asked(call(guarded, { operation: 'op-CreateBoard', input: { name: 'x' } }));
+  assert.deepEqual([refusedCall.status, /only what is entered by GET/.test(refusedCall.body.refused)], [403, true]);
+  assert.equal(keeper.seeded(), seeded);
+});
+
+test('an operation is called once as an actor of the world, the route filled from the input, and nothing is put back in a seed', async () => {
+  const seeded = keeper.seeded();
+  const made = await asked(call(bench, { operation: 'op-CreateBoard', input: { name: 'By hand' } }));
+  assert.deepEqual([made.status, made.body.status, made.body.body.name, made.body.actor, typeof made.body.seconds], [200, 201, 'By hand', 'member', 'number']);
+  const asVisitor = await asked(call(bench, { operation: 'op-CreateBoard', input: { name: 'x' }, actor: 'visitor' }));
+  assert.deepEqual([asVisitor.body.status, asVisitor.body.body, asVisitor.body.actor], [401, { code: 'auth.signedOut' }, 'visitor']);
+  const renamed = await asked(call(bench, { operation: 'op-RenameBoard', input: { id: made.body.body.id, name: 'Other' }, actor: 'member' }));
+  assert.deepEqual([renamed.body.status, renamed.body.body.name], [200, 'By hand']);
+  assert.equal(keeper.seeded(), seeded);
+  assert.deepEqual(await asked(call(bench, { operation: 'op-RenameBoard', input: { name: 'x' } })), { status: 400, body: { refused: 'the input gives no "id" for /api/boards/:id' } });
+  assert.deepEqual((await asked(call(bench, { operation: 'op-CreateBoard', input: {}, actor: 'nobody' }))).body, { refused: 'Nobody is called "nobody" in the world.' });
+  assert.equal((await asked(call(bench, { operation: 'op-Nothing', input: {} }))).status, 404);
+});
+
+test('the review is written beside the specification, which still reads, and nothing else is', async () => {
+  const told = await asked(Promise.resolve(review(bench, '# Specification review\n\n- specification: boards\n')));
+  assert.deepEqual(told, { status: 200, body: { path: join(root, 'review.md') } });
+  assert.equal(readFileSync(join(root, 'review.md'), 'utf8'), '# Specification review\n\n- specification: boards\n');
+  assert.deepEqual(readSuite(root).problems, []);
+  assert.equal(review(bench, 'rm -rf').status, 400);
+  assert.equal(existsSync(join(root, 'specification', 'review.md')), false);
+});
+
+/** A request to a server of this process, with the headers it is given: fetch does not let a page lie about its host. */
+function over(port: number, method: string, path: string, headers: Record<string, string> = {}, body?: string): Promise<{ status: number; body: Body; headers: Record<string, unknown> }> {
+  return new Promise((done, failed) => {
+    const sent = httpRequest({ host: '127.0.0.1', port, method, path, headers }, (response) => {
+      let text = '';
+      response.on('data', (chunk) => (text += chunk));
+      response.on('end', () => done({ status: response.statusCode ?? 0, body: (response.headers['content-type'] ?? '').includes('json') ? JSON.parse(text) : { text }, headers: response.headers }));
+    });
+    sent.on('error', failed);
+    sent.end(body);
+  });
+}
+
+test('over HTTP, the API answers the page its server gave and nobody else, a run at a time; without it the explorer is read and runs nothing', async () => {
+  const options = optionsOf([root, '--name=boards']);
+  const server = serverOf(options, bench);
+  const reading = serverOf(options, null);
+  await Promise.all([server, reading].map((one) => new Promise<void>((listening) => one.listen(0, '127.0.0.1', listening))));
+  const [port, readingPort] = [server, reading].map((one) => (one.address() as AddressInfo).port) as [number, number];
+  const json = { 'content-type': 'application/json' };
+  try {
+    const page = await over(port, 'GET', '/');
+    assert.equal(page.status, 200);
+    assert.match(String(page.headers['content-security-policy']), /default-src 'none'.*connect-src 'self'/);
+    assert.match(page.body.text, /<section class="page" id="op-CreateBoard"/);
+    assert.equal((await over(port, 'GET', '/api/health')).body.target, keeper.origin);
+    assert.equal((await over(port, 'GET', '/api/health', { origin: `http://127.0.0.1:${port}` })).status, 200);
+    assert.equal((await over(port, 'GET', '/api/health', { origin: 'http://evil.example' })).status, 403);
+    assert.equal((await over(port, 'GET', '/api/health', { host: 'evil.example' })).status, 403);
+    assert.equal((await over(port, 'POST', '/api/run', { 'content-type': 'text/plain' }, '{"case":"case-CreateBoard-examples-1"}')).status, 400);
+    assert.equal((await over(port, 'POST', '/api/run', { ...json, origin: 'http://evil.example' }, '{"case":"case-CreateBoard-examples-1"}')).status, 403);
+    assert.equal((await over(port, 'DELETE', '/api/run')).status, 404);
+    const both = await Promise.all([1, 2].map(() => over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}')));
+    assert.deepEqual(both.map((one) => one.status).sort(), [200, 409]);
+    assert.equal((await over(port, 'POST', '/api/call', json, '{"operation":"op-CreateBoard","input":{"name":"Over HTTP"}}')).body.status, 201);
+    assert.equal((await over(port, 'PUT', '/api/review', { 'content-type': 'text/markdown' }, '# Specification review\n\nover HTTP\n')).body.path, join(root, 'review.md'));
+    assert.deepEqual(await over(readingPort, 'GET', '/api/health').then((one) => [one.status, /served to be read/.test(one.body.refused)]), [404, true]);
+    assert.equal((await over(readingPort, 'GET', '/')).status, 200);
+    assert.equal((await over(readingPort, 'POST', '/')).status, 405);
+    for (const one of both) everything.push(JSON.stringify(one.body));
+  } finally {
+    server.close();
+    reading.close();
+  }
+});
+
+test('nothing the API told holds what an actor signs in with', () => {
+  assert.ok(everything.length > 15);
+  assert.deepEqual(everything.filter((told) => told.includes('s3cret-of-member')), []);
+});

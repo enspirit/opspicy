@@ -1,31 +1,39 @@
-// node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080]
+// node src/explorer/serve.ts <suite> [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080] [--api]
 //
 // Serves the wiki of a suite, and of the report of its last run, over HTTP: the same document as
-// build.ts writes, read afresh on each request. Read-only: it answers GET and HEAD, and nothing
-// else, and needs no database nor stack. In a container, --host=0.0.0.0.
-import { createServer } from 'node:http';
-import { documentAt, optionsOf } from './site.ts';
+// build.ts writes, read afresh on each request. Read-only, and needing no database nor stack; in
+// a container, --host=0.0.0.0.
+//
+// With --api it also runs what its page asks (server.ts, api.ts): one case, a call as an actor of
+// the world, the review written beside the specification. It then meets the system as the runner
+// does, by the suite's config.ts, and is offered on this machine only.
+import { resolve } from 'node:path';
+import { NotConfigured, configurationOf } from '../configuration.ts';
+import type { Bench } from './api.ts';
+import { isLoopback, serverOf } from './server.ts';
+import { nameOf, optionsOf, reportAt } from './site.ts';
+import type { Options } from './site.ts';
+
+function stop(line: string): never {
+  console.error(line);
+  process.exit(2);
+}
+
+/** What the API runs on: the suite, how it meets its system, and the mode of its last run. */
+async function benchOf(options: Options): Promise<Bench> {
+  if (!isLoopback(options.host)) stop(`The API runs cases, which empties a database: it is offered on this machine only, not on ${options.host}.`);
+  const root = resolve(options.suite);
+  const config = await configurationOf(root).catch((error) => (error instanceof NotConfigured ? stop(error.message) : Promise.reject(error)));
+  const lastMode = (): 'fast' | 'complete' | null => {
+    const report = reportAt(options.report);
+    return report ? (report.fast ? 'fast' : 'complete') : null;
+  };
+  return { root, config, name: options.name ?? nameOf(options.suite), version: options.version, lastMode };
+}
 
 const options = optionsOf(process.argv.slice(2));
-const { suite, host, port } = options;
-
-const server = createServer((request, response) => {
-  const secured = { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https:", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { ...secured, allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' }).end('Read-only.\n');
-    return;
-  }
-  const path = (request.url ?? '/').split('?')[0];
-  if (path !== '/' && path !== '/index.html') {
-    response.writeHead(404, { ...secured, 'content-type': 'text/plain; charset=utf-8' }).end('Not found: the explorer is one page, at /.\n');
-    return;
-  }
-  try {
-    response.writeHead(200, { ...secured, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : documentAt(options));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    response.writeHead(500, { ...secured, 'content-type': 'text/plain; charset=utf-8' }).end('The specification could not be read: see the server log.\n');
-  }
+const bench = options.api ? await benchOf(options) : null;
+serverOf(options, bench).listen(options.port, options.host, () => {
+  console.log(`The explorer of ${options.suite} is at http://${options.host}:${options.port}/`);
+  if (bench) console.log(`It runs what its page asks, against ${bench.config.api}${bench.config.mayEmptyTheDatabase ? '' : ', whose database it does not empty: no case is run, and only what is entered by GET is called'}.`);
 });
-
-server.listen(port, host, () => console.log(`The explorer of ${suite} is at http://${host}:${port}/`));
