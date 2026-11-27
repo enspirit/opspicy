@@ -1,0 +1,114 @@
+# The explorer
+
+A wiki of a suite, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one).
+
+It relies on [the metamodel](suite.md#the-metamodel-citizens): every citizen is shown the same way, a row with its name and its description, and its formaldef in a row of its own under it, folded. A formaldef is opened by a click on its row, by the button on the heading of its table, by "Formal definitions" in the bar on top of every page for all of them (`d`, and it is remembered), or by the address of its citizen.
+
+Each row that has a formaldef ends with a button, ƒ, that opens it: the script adds that cell to every table when a page is first shown, so a page read without it has no button that does nothing. The buttons of a row come from `ROW_TOOLS`, a list the parts of the script add to; what a row is about is its `data-home`, its `data-case`, or its `id`. "Filter this page" in the bar on top (`f`, and `Esc` leaves it) hides the rows of the page that do not hold every word, in the row or in its formaldef, and says "14 of 119"; it is there on a page of six rows or more, and begins again when the page changes. A link to a citizen or to a page, hovered or reached by the keyboard, shows a card with its kind, its name, what it says and its formaldef, from the index and from the row it leads to; the card never takes the pointer, and closes on scroll.
+
+| Page | Shows |
+| --- | --- |
+| Overview | The areas, each with its description and what it holds. |
+| An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. |
+| An operation | What it is, who performs it, its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. |
+| Agents and actors | The agents, each with a page of its own (what it is, who of the actors is one, what it performs), and the actors. |
+| Words, Types | Every predicate, function, condition and type of the suite, by name: each leads to where it is at home. |
+| State and world | The state, the relations, the Backgrounds, and the names of what the world holds. |
+| Tests | The last run: what fails, then each area and each operation with its cases. |
+
+Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`, `#clause-CreateBoard-ReqPre-2`, `#case-CreateBoard-examples-1`), which the search finds: a sentence by its words, and any of them by what its formaldef holds. What the search finds takes the place of the page, by kind, the best first: several words must all be found, and a word is worth most in a name, least in a formaldef (`/` goes to the field, the arrows move through the results, and "ƒ in formaldefs" leaves the formaldefs out). Elo and JSON are highlighted, and in Elo a name of the suite leads to its citizen, as Elo's parser reads it: a predicate, a function, a state, a type, a relation after `db.`, an actor after `seenBy.`, and never a variable or a member of the same name.
+
+What the page's script would have to guess, the document says ([`src/explorer/index.ts`](../src/explorer/index.ts), [`src/explorer/html.ts`](../src/explorer/html.ts)):
+
+| | |
+| --- | --- |
+| `id` on every row of a citizen | Its address. A row that lists a citizen at home elsewhere (Words, Types, the operations of an area or of an agent) has one of its own, `words-predicate-seesBoard`, says its home as `data-home`, and shows the formaldef there too. A row of the tests has none: `data-case` names the case it tells the run of. |
+| `data-source` on every such row, and on the page of a citizen | Where the citizen is written: `boards/conditions.yml:12`, its file from the specification and its line. |
+| `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. A note reads three more, where they apply, to say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of a condition); `q`, its description as written. |
+| `data-request` on the row of a case | What the case sends, as JSON: `actor`, `background`, `method`, `path`, and its `input`, or `elo`, the expression that gives it, which only a run can tell the value of. |
+| `#calls` | How each operation is called, as JSON, by the anchor of its page: `method`, `path`, `route` (the parts of the path the input gives), `actors` (who of the world may perform it), and `input`: the name of its type and the declarations it needs, each before what uses it, as elo-form takes them. |
+| `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, the `runner` (the command that runs the suite, `--runner=`, `opspicy <suite>` otherwise), and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
+
+One HTML document, whether it is written to a file or served, that fetches nothing: its style ([`src/explorer/style.css`](../src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](../src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
+
+## Notes, and the review file
+
+A reader takes notes while reading: ✎ at the end of a row writes one on that row, "Note" in the bar (`n`) one on the page. A note is a comment, a question, an issue or a suggestion, written in place under what it is about and kept as it is typed. One taken on a row that lists a citizen, or that tells the run of a case, belongs to the citizen and to the case, and shows wherever they do.
+
+Notes are kept in the browser (`localStorage`), apart for each specification by the `name` of `#meta`, each with what its item was when it was written. The explorer writes nothing to the specification, which is edited where it is written.
+
+The Review page lists them in the order of the specification, each still editable and leading to its item, and makes one Markdown file of them, to copy or to save as `review.md`: a page that is served has the server write the file, and says where; one that is not, or that the server refuses, downloads it. A person reads it, and an AI agent maps it back to the specification without help: `ref` names the item, `source` opens its file at its line, `quote` confirms the text.
+
+````markdown
+# Specification review
+
+- specification: saras
+- version: 4f2c1ab
+- tests: 2026-11-27 09:54, fast run, 618 passed, 0 failed
+- exported: 2026-11-27T11:14:13Z
+- notes: 1 (1 question)
+
+Each note names its item three ways: `ref` is its anchor in explorer.html,
+`source` is the file and line that declare it, `quote` is its text as written.
+
+## 1. question · CreateBoard · ReqPre 2
+
+- ref: `clause-CreateBoard-ReqPre-2`
+- kind: clause (ReqPre 2)
+- operation: `CreateBoard`
+- area: `boards`
+- source: `boards/operations/CreateBoard.yml:16`
+- quote: "it has a name"
+- formaldef: `!isBlank(input.name | '')`
+
+Why only blank? What about a name of 300 characters?
+````
+
+One `##` section per note, numbered. The keys are always in this order, and one that does not apply is left out. A formaldef of one line is inline; a longer one is a block of `elo` under its key. The text of the note follows, as typed. A note whose item the specification no longer has is still told, last, under `## No longer in the specification`, as a `###` section that says what the item was.
+
+## Calling an operation
+
+The page of an operation has a fold, "Call it yourself", closed, built the first time it opens. A form for the input, beside the same input as JSON: each follows the other, and JSON that does not parse says so and is not sent. A case fills both with what it sends. The parts of the route are taken from the input, and the rest is the query of a `GET` or the body, as the runner does it ([`src/explorer/script/calling.js`](../src/explorer/script/calling.js), held against [`src/notation.ts`](../src/notation.ts)).
+
+The form is elo-form's, the contrib of Elo's repository, built from the type of the input and checked by Elo itself. The explorer carries it ([`src/explorer/elo-form/`](../src/explorer/elo-form/)) as a text of the document, read when a form is first asked for.
+
+"Send" calls the target straight from the page, and shows the status, the time and the body of the answer. Where the call goes and what it carries is the **Connection**, asked from the sidebar: a target, a token sent as a Bearer, and any other headers. A call that changes data on a host that is not this machine asks a second time, naming the host. A system that refuses calls from a page it did not serve does not answer: "Copy as curl" always works.
+
+| What is secret | Where it is, and is not |
+| --- | --- |
+| The token and the value of each header | Kept until the tab closes (`sessionStorage`), sent with a call, and nowhere else: a copied command says `$TOKEN`, and a variable named after each header. The target alone is kept in the browser. |
+| A field of the input named `password`, `passwd` or `secret` | A password field, as elo-form makes of those names. The JSON side is then not shown, and a copied command says `$PASSWORD`. A specification cannot say a field is secret otherwise yet. |
+
+A page that is served, and whose Connection names no target, sends the call through the server instead: "Send" says who calls (an actor of the suite that may perform the operation, chosen beside it, or none when the world has none) and the server signs them in and calls the system the suite runs against. The page says so, and the host it goes to; the Connection's token and headers are never sent to the server. Once the Connection names a target, calls go straight from the page. A call that changes data on another machine asks a second time here too.
+
+## Running a case
+
+A ▶ ends each row that is about a case: the examples and counterexamples of an operation's page, and the rows of the tests. It opens a panel under the row, and ▶ again closes it. The buttons of a row are ƒ, ▶ and ✎, in the order of the parts of the script that add them.
+
+A page that is not served (opened as a file) cannot run anything. The panel says so, and gives the command that runs this one case, to copy: `O=<operation> CASE='<when>' ROBUST=<no|only|generated> [FAST=yes] <runner>`. `ROBUST` is `no` for an example, `only` for a counterexample and `generated` for one a condition gives; `FAST=yes` is there when the last run was the fast one, or there has been none. The operation, the `when` and the kind come from the index, and the runner from `#meta`.
+
+A page that is served runs the case on the server. Before it does, the panel says which Background the run starts from, that the seed of that Background **replaces what the database holds**, and which mode runs. A system on another machine asks a second time, naming its host. The panel then tells the result (a glyph and a word: `✓ passed`, `✗ failed`, `✗ could not be run`) with its time and its mode, the status and the body of what the system answered, each clause that did not hold (a link to it, and what it says), and the whole log, folded. A refusal is shown as its sentence. One run at a time: while one is under way, another ▶ says so.
+
+## Served with `--api`
+
+A file cannot run a suite. Served with `--api`, the explorer is also the runner, asked from its page: it meets the system as [`config.ts`](suite.md#the-configuration-configts) says, and reads the suite afresh at each asking ([`src/explorer/api.ts`](../src/explorer/api.ts), [`src/explorer/server.ts`](../src/explorer/server.ts)).
+
+| Endpoint | Takes | Answers |
+| --- | --- | --- |
+| `GET /api/health` | nothing | `{name, version, target, protected, modes, mode}`: the specification, the origin of the system, whether its database is somebody's, the runs that can be made, and the one a run takes when none is asked: that of the last run, the fast one when there was none. |
+| `POST /api/run` | `{case, mode}`: the anchor of a case, `case-CreateBoard-examples-1`; `mode` may be left out | `{result, mode, seconds, background, request, answer, failed, log}`: `passed`, `failed` or `error`; the Background whose seed was installed; the call of the case and what it was answered; each thing that did not hold as `{ref, says}`, `ref` being the anchor of the clause it is said of, when it is said of one; and the whole log of the run, a line each, as the runner writes it at `LOG_LEVEL=TRACE`. |
+| `POST /api/call` | `{operation, input, actor}`: the anchor of an operation, `op-CreateBoard`; `actor` may be left out, and is then the first of the world who is its agent | `{status, seconds, body, actor}`: the operation called once, by that actor signed in, the route filled from the input. No Background is set. |
+| `PUT /api/review` | the review, as Markdown | `{path}`: the file written, `review.md` beside `specification/`, which holds nothing it does not read. |
+
+A refusal is `{refused}`, a sentence saying why, whatever its status.
+
+- **A run empties a database.** Running a case sets its Background. Where the configuration does not say the database may be emptied (`protected`), no case is run, and only what is entered by `GET` is called.
+- **On this machine, for its own page.** `--api` is refused with a `--host` that is not this machine. A request that names another host or comes from another origin is refused, and so is a body that is not JSON said as such: a page of another site cannot start a run.
+- **One run at a time.** A second one asked meanwhile is refused.
+- **Nothing told holds what an actor signs in with.** A sign-in is in the log as a line with its status, and nowhere else.
+
+What a page is told of what did not hold is the runner's sentence, and the clause it names: the values a formaldef compared are not told, since the runner does not keep them.
+
+What writes the explorer reads the suite's files and the report, and nothing else: no database, no stack, no front door. The page reaches a system only when its reader sends a call or runs a case. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
+
+The image runs the server as well, read-only: `docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy opspicy serve --host=0.0.0.0`, with the report mounted beside the suite. Not with `--api`, which is offered on the machine the server runs on, and a container is not that machine.

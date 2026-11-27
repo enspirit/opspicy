@@ -1,5 +1,7 @@
 # Brief for Claude Code: the next opspicy explorer
 
+> **A record, not a reference.** This is the brief the explorer was rebuilt from, kept as it was written, with the prototype it describes ([`explorer-next.html`](explorer-next.html), without the Reckless font its titles were drawn in). It was carried out. What the explorer does is in [`explorer.md`](explorer.md), which is right wherever the two differ: the shape of what `/api/run` answers, the name of the commands, where a suite's configuration is.
+
 Nov 27, 2026 · @Bernard
 
 ## Goal
