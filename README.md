@@ -131,9 +131,7 @@ A system that stops answering during the run is not that: each case then could n
 | Tag | Is |
 | --- | --- |
 | `0.1.0` | The version tagged `v0.1.0`: the image of that commit, as it was tested. Name one of these. |
-| `sha-<commit>` | One commit of the main branch. |
-
-A tag is given once, and stays what it was: there is no `latest` to follow, and the examples below name a version.
+| `latest`, `sha-<commit>` | The main branch, and one commit of it. |
 
 **As a tool**, on a suite that is mounted:
 
