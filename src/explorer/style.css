@@ -153,8 +153,9 @@ table.t td pre.elo{margin:0;padding:8px 12px;font-size:13px}
 .fd-toggle:hover{background:var(--hover)}
 .citizens.fd-open .fd-toggle,body.formal-all .fd-toggle{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 td.rt,th.rt{width:1%;white-space:nowrap;padding-left:8px!important;text-align:right}
-.rb{display:inline-grid;place-items:center;width:26px;height:26px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:13px;line-height:1;cursor:pointer;opacity:.45}
-tr:hover .rb,.rb:focus-visible,.rb[aria-expanded=true],.rb.on{opacity:1}
+.rb{display:inline-grid;place-items:center;width:26px;height:26px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:13px;line-height:1;cursor:pointer}
+/* At rest a button of a row is quiet by its colour, the muted one, which reads on every ground here; it is never dimmed, which would take it under what a glyph needs to be read. */
+tr:hover .rb,.rb:focus-visible,.rb[aria-expanded=true]{color:var(--ink)}
 .rb:hover{background:var(--hover);color:var(--ink)}
 .rb.fd{font:italic 400 17px/1 var(--sign)}
 .rb.fd[aria-expanded=true],body.formal-all .rb.fd,.citizens.fd-open .rb.fd{background:var(--ink);color:var(--bg);opacity:1}
@@ -167,7 +168,6 @@ tr.note-row td,tr.run-row td{padding:0 0 12px;border-bottom:1px solid var(--rule
 .note select{font-size:13px;border:0;background:transparent;padding:4px 2px;border-radius:6px;cursor:pointer}
 .note textarea{width:100%;min-height:34px;border:0;background:transparent;resize:vertical;font-size:14.5px;line-height:1.5;padding:4px 2px;field-sizing:content}
 .note textarea:focus{outline:none}
-.note .rb{opacity:.7}
 .pagenote{margin:16px 0 0;max-width:820px}
 #review-list{margin-top:28px}
 .review-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.review-bar .sp{flex:1}

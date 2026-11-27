@@ -58,6 +58,51 @@ test('no page raises an error in the console or in the page, whichever is visite
   assert.deepEqual(r.errors, []);
 });
 
+/**
+ * The contrast of what an element says against what is behind it, as it is painted: its colour
+ * with the opacity of all it is in, over the grounds of all it is in, from the page up. 4.5 is
+ * what a text needs to be read (WCAG 1.4.3), and a glyph on a button is one.
+ */
+const contrastOf = (r: Reader, selector: string): Promise<number> =>
+  r.page.evaluate((selector) => {
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const painted = (color: string): number[] => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
+      return [red, green, blue, alpha / 255];
+    };
+    const over = (top: number[], under: number[]): number[] => [0, 1, 2].map((at) => top[at]! * top[3]! + under[at]! * (1 - top[3]!)).concat(1);
+    const light = (colour: number[]): number => {
+      const [red, green, blue] = colour.slice(0, 3).map((value) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+    };
+    const inside: Element[] = [];
+    for (let one: Element | null = document.querySelector(selector); one; one = one.parentElement) inside.unshift(one);
+    const ground = inside.reduce((under, one) => over(painted(getComputedStyle(one).backgroundColor), under), [255, 255, 255, 1]);
+    const ink = painted(getComputedStyle(inside.at(-1)!).color);
+    const shown = over([...ink.slice(0, 3), ink[3]! * inside.reduce((opacity, one) => opacity * Number(getComputedStyle(one).opacity), 1)], ground);
+    const [more, less] = [light(shown), light(ground)].sort((a, b) => b - a);
+    return (more! + 0.05) / (less! + 0.05);
+  }, selector);
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the buttons of a row read at rest, in ${colorScheme}: nothing dims them under what a glyph needs`, async () => {
+    const r = await reader({ colorScheme });
+    await r.open('op-CreateBoard');
+    await r.page.locator('#clause-CreateBoard-ReqPre-2 .rb.nt').click();
+    await r.page.locator('#op-CreateBoard tr.note-row').first().waitFor();
+    // The pointer away, and the focus too: what is measured is a button nobody is on.
+    await r.page.mouse.move(0, 0);
+    await r.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (const selector of ['#case-CreateBoard-examples-1 .rb.fd', '#case-CreateBoard-examples-1 .rb.run', '#case-CreateBoard-examples-1 .rb.nt', '#op-CreateBoard .note .rb[data-del]']) {
+      const contrast = await contrastOf(r, selector);
+      assert.ok(contrast >= 4.5, `${selector}: ${contrast.toFixed(2)}`);
+    }
+  });
+}
+
 const background = (r: Reader): Promise<number[]> => r.page.evaluate(() => (getComputedStyle(document.body).backgroundColor.match(/\d+/g) ?? []).map(Number));
 const light = (rgb: number[]): boolean => (rgb[0]! + rgb[1]! + rgb[2]!) / 3 > 200;
 
