@@ -124,11 +124,11 @@ const running: Running = new Function(`${part('base')}\n${part('calling')}\n${pa
 test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
   const runner = 'emb run test:operations';
   const example = { ctx: 'CreateBoard', n: 'a member makes one', w: 'example 1' };
-  assert.equal(running.runCommand(example, runner, 'fast'), "O=CreateBoard CASE='a member makes one' ROBUST=no FAST=yes emb run test:operations");
-  assert.equal(running.runCommand(example, runner, null), "O=CreateBoard CASE='a member makes one' ROBUST=no FAST=yes emb run test:operations");
-  assert.equal(running.runCommand(example, runner, 'complete'), "O=CreateBoard CASE='a member makes one' ROBUST=no emb run test:operations");
-  assert.equal(running.runCommand({ ctx: 'EditBoard', n: "it's $HOME", w: 'counterexample 2' }, runner, 'complete'), "O=EditBoard CASE='it'\\''s $HOME' ROBUST=only emb run test:operations");
-  assert.equal(running.runCommand({ ctx: 'CreateBoard', n: 'called as visitor', w: 'counterexample, from a condition' }, 'opspicy suite', 'fast'), "O=CreateBoard CASE='called as visitor' ROBUST=generated FAST=yes opspicy suite");
+  assert.equal(running.runCommand(example, runner, 'fast'), "O='CreateBoard' CASE='a member makes one' ROBUST=no FAST=yes emb run test:operations");
+  assert.equal(running.runCommand(example, runner, null), "O='CreateBoard' CASE='a member makes one' ROBUST=no FAST=yes emb run test:operations");
+  assert.equal(running.runCommand(example, runner, 'complete'), "O='CreateBoard' CASE='a member makes one' ROBUST=no emb run test:operations");
+  assert.equal(running.runCommand({ ctx: 'EditBoard', n: "it's $HOME", w: 'counterexample 2' }, runner, 'complete'), "O='EditBoard' CASE='it'\\''s $HOME' ROBUST=only emb run test:operations");
+  assert.equal(running.runCommand({ ctx: 'CreateBoard', n: 'called as visitor', w: 'counterexample, from a condition' }, 'opspicy suite', 'fast'), "O='CreateBoard' CASE='called as visitor' ROBUST=generated FAST=yes opspicy suite");
 });
 
 test('a run is told in a glyph and a word, a time as it reads, a body indented', () => {

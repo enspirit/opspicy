@@ -11,11 +11,12 @@ function robustOf(entry) {
 /**
  * The command that runs one case, from the entry of the index that tells it (`ctx` is its
  * operation, `n` its `when`, `w` what it is), the `runner` of the document, and the mode of the
- * last run: the fast one is asked when it was the last, or when there has been none.
+ * last run: the fast one is asked when it was the last, or when there has been none. The name of
+ * an operation is a text of the specification as its `when` is, and is quoted as one.
  */
 function runCommand(entry, runner, lastMode) {
   const fast = lastMode === undefined || lastMode === null || lastMode === 'fast';
-  return [`O=${entry.ctx}`, `CASE=${plainWord(entry.n)}`, `ROBUST=${robustOf(entry)}`, ...(fast ? ['FAST=yes'] : []), runner].join(' ');
+  return [`O=${plainWord(entry.ctx)}`, `CASE=${plainWord(entry.n)}`, `ROBUST=${robustOf(entry)}`, ...(fast ? ['FAST=yes'] : []), runner].join(' ');
 }
 
 /** Why nothing can be run from this page, as one sentence: it was opened as a file, or it is not served. */

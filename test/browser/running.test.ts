@@ -47,9 +47,9 @@ test('the buttons of a row are ƒ, ▶, ✎, in that order', async () => {
 test('without a server, ▶ says why nothing is run and the command that runs the case: for an example, a counterexample and a generated one', async () => {
   await use().open('op-CreateBoard');
   const wanted: Record<string, string> = {
-    [EXAMPLE]: `O=CreateBoard CASE='a member makes one' ROBUST=no ${runner()}`,
-    [COUNTER]: `O=CreateBoard CASE='the name is empty' ROBUST=only ${runner()}`,
-    [GENERATED]: `O=CreateBoard CASE='called as visitor' ROBUST=generated ${runner()}`,
+    [EXAMPLE]: `O='CreateBoard' CASE='a member makes one' ROBUST=no ${runner()}`,
+    [COUNTER]: `O='CreateBoard' CASE='the name is empty' ROBUST=only ${runner()}`,
+    [GENERATED]: `O='CreateBoard' CASE='called as visitor' ROBUST=generated ${runner()}`,
   };
   for (const [row, command] of Object.entries(wanted)) {
     await use().page.locator(`#${row} .rb.run`).click();
@@ -69,7 +69,7 @@ test('Copy copies the command, and ▶ again closes the panel', async () => {
   });
   await use().page.locator(`#${EXAMPLE} .rb.run`).click();
   await panel(EXAMPLE).getByRole('button', { name: 'Copy' }).click();
-  assert.deepEqual(await use().page.evaluate(() => (window as unknown as { kept: string[] }).kept), [`O=CreateBoard CASE='a member makes one' ROBUST=no ${runner()}`]);
+  assert.deepEqual(await use().page.evaluate(() => (window as unknown as { kept: string[] }).kept), [`O='CreateBoard' CASE='a member makes one' ROBUST=no ${runner()}`]);
   await use().page.locator(`#${EXAMPLE} .rb.run`).click();
   assert.equal(await use().page.locator('tr.run-row').count(), 0);
   assert.equal(await use().page.locator(`#${EXAMPLE} .rb.run`).getAttribute('aria-expanded'), 'false');

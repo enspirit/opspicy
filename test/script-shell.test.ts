@@ -17,13 +17,21 @@ interface Connection {
 }
 interface Copied {
   curlOf(call: { method: string; path: string }, input: unknown, connection: Connection): string;
+  runCommand(entry: { ctx: string; n: string; w: string }, runner: string, lastMode?: string | null): string;
 }
 const copied: Copied = new Function(`${part('base')}\n${part('calling')}\n${part('running')}\nreturn { curlOf, runCommand };`)();
 
-/** A directory to put in front of the path, with stand-ins that write each word they are given, a NUL after each. */
+/**
+ * A directory to put in front of the path, with two stand-ins. `curl` writes each word it is
+ * given, a NUL after each; `runner` writes how the environment narrows it, then its words.
+ */
 const bin = mkdtempSync(join(tmpdir(), 'opspicy-bin-'));
-for (const name of ['curl']) {
-  writeFileSync(join(bin, name), '#!/bin/sh\nfor word in "$@"; do printf \'%s\\0\' "$word"; done\n');
+const STAND_INS = {
+  curl: 'for word in "$@"; do printf \'%s\\0\' "$word"; done',
+  runner: 'for word in "$O" "$CASE" "$ROBUST" "$FAST" "$@"; do printf \'%s\\0\' "$word"; done',
+};
+for (const [name, script] of Object.entries(STAND_INS)) {
+  writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`);
   chmodSync(join(bin, name), 0o755);
 }
 
@@ -67,4 +75,9 @@ test('a value that says what the command says a variable with is a text like any
   const words = wordsOf(curl, { HOME: '/home/reader', TOKEN: 'tok-123', PASSWORD: 'typed' });
   assert.equal(words[2], 'http://t/opspicy.3.HOME./api/opspicy.0.HOME.');
   assert.deepEqual(JSON.parse(words.at(-1)!), { note: input.note, password: 'typed' });
+});
+
+test('the command that runs one case gives the runner its operation and its when as they are written, whatever they hold', posix, () => {
+  const command = copied.runCommand({ ctx: 'Create Board; echo pwned $HOME `id`', n: "it's $HOME, \"quoted\"; echo $(id)", w: 'counterexample 2' }, 'runner suite --report=last.json', 'fast');
+  assert.deepEqual(wordsOf(command, { HOME: '/home/reader' }), ['Create Board; echo pwned $HOME `id`', "it's $HOME, \"quoted\"; echo $(id)", 'only', 'yes', 'suite', '--report=last.json']);
 });
