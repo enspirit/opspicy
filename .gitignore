@@ -1,1 +1,4 @@
 node_modules/
+# What `npm run build` and `npm pack` write: the package, which is published and not committed.
+dist/
+*.tgz

@@ -1,0 +1,10 @@
+{
+  // What the package declares to who imports it: the type a suite's config.ts is written with
+  // (src/configuration.ts), and nothing of what opspicy is made of.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true
+  },
+  "include": ["src/configuration.ts"]
+}

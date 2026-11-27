@@ -1,0 +1,14 @@
+{
+  // The JavaScript of the package on npm, and nothing a checkout or the image runs: Node refuses
+  // to strip the types of a file under a node_modules, so what is installed there is compiled.
+  // `npm run build` (build.ts) emits it, and what the explorer reads beside its code goes with it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    // The sources name each other as the files they are (./files.ts): dist/ says ./files.js.
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"]
+}

@@ -16,5 +16,5 @@
     "types": ["node"]
   },
   // example/suite is type-checked where a suite is: in the image (its own tsconfig.json).
-  "include": ["src", "test", "example/keeper.ts"]
+  "include": ["src", "test", "example/keeper.ts", "build.ts"]
 }
