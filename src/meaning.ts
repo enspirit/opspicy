@@ -60,11 +60,29 @@ export function meaningOf(types: string, names: Names = NOTHING_NAMED): Meaning 
 
 function misfit(expression: (source: string) => Compiled, types: string, type: string, value: unknown): string | null {
   try {
-    expression(`${types}\n_ |> ${type}`)(value);
-    return null;
+    return readFor(value, expression(`${types}\n_ |> ${type}`)(value));
   } catch (error) {
     return firstLine(error);
   }
+}
+
+const isData = (value: unknown): value is Record<string, unknown> => Array.isArray(value) || (Boolean(value) && Object.getPrototypeOf(value) === Object.prototype);
+
+/**
+ * The member where Elo read a text for what the type says, in a line as Elo says its own; nothing
+ * when it did not. Elo gives a value the type it is asked for where it can: right of a date,
+ * which JSON says as a text and no other way, and not of `"12"` where an Int is said, which is a
+ * text to whoever gets the answer. Where a type says a number or a text, in that order, a text
+ * that reads as a number is refused: `String|Int` says the same and takes both.
+ */
+function readFor(given: unknown, dressed: unknown, at = ''): string | null {
+  if (typeof given === 'string') return typeof dressed === 'number' || typeof dressed === 'boolean' ? `${at || '.'}: expected ${typeof dressed === 'number' ? 'a number' : 'true or false'}, got the text ${JSON.stringify(given)}` : null;
+  if (!isData(given) || !isData(dressed)) return null;
+  for (const [member, value] of Object.entries(given)) {
+    const found = readFor(value, (dressed as Record<string, unknown>)[member], `${at}.${member}`);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** A member that no type of the suite has: read, it would give `null` and say nothing. */

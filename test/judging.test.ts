@@ -33,6 +33,7 @@ test('what does not hold around an example is told', () => {
     [{ before: { me: null, boards: [] } }, /ReqPre "the requester is signed in" does not hold before the call/],
     [{ status: 200 }, /answered 200 where 201 is said/],
     [{ body: { id: 1 } }, /what is answered is not a Board/],
+    [{ body: { id: '1', name: 'x' } }, /what is answered is not a Board: \.id: expected a number, got the text "1"/],
     [{ after: { me, boards: [] } }, /DomPost "the member has one more board" does not hold after the call/],
   ];
   for (const [change, told] of cases) assert.match(judge(operation, example, { ...made, ...change }, meaning, refusal).join('\n'), told);
