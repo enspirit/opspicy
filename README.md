@@ -130,18 +130,18 @@ A system that stops answering during the run is not that: each case then could n
 
 | Tag | Is |
 | --- | --- |
-| `1.2.3` | The version tagged `v1.2.3`: the image of that commit, as it was tested. Name one of these. |
-| `latest`, `sha-<commit>` | The main branch, and one commit of it. |
+| `0.1.0` | The version tagged `v0.1.0`: the image of that commit, as it was tested. Name one of these. |
+| `sha-<commit>` | One commit of the main branch. |
 
-A tag is given once, and stays what it was: only `latest` moves.
+A tag is given once, and stays what it was: there is no `latest` to follow, and the examples below name a version.
 
 **As a tool**, on a suite that is mounted:
 
 ```sh
-docker run --rm -v "$PWD":/suite:ro enspirit/opspicy opspicy --check
-docker run --rm -v "$PWD":/suite:ro enspirit/opspicy tsc -p .          # type-checks its config.ts
-docker run --rm -v "$PWD":/suite enspirit/opspicy opspicy explorer --out=explorer.html
-docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy opspicy serve --host=0.0.0.0
+docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.1.0 opspicy --check
+docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.1.0 tsc -p .          # type-checks its config.ts
+docker run --rm -v "$PWD":/suite enspirit/opspicy:0.1.0 opspicy explorer --out=explorer.html
+docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy:0.1.0 opspicy serve --host=0.0.0.0
 ```
 
 The last one is read-only: `--api` is offered on the machine the server runs on, which a container is not.
@@ -149,7 +149,7 @@ The last one is read-only: `--api` is offered on the machine the server runs on,
 **As the base of a suite's image**, where the system is reached: on the network of its stack, say.
 
 ```dockerfile
-FROM enspirit/opspicy:1.2.3
+FROM enspirit/opspicy:0.1.0
 COPY . /suite
 CMD ["tail", "-f", "/dev/null"]   # it sleeps, and `opspicy` is run in it
 ```
@@ -220,7 +220,7 @@ npm run test:browser   # needs Chrome: the one installed, or the executable CHRO
 
 CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs all of it on Node 22.18 and 24, then pushes the image from the main branch and from a version tag.
 
-To release: the version in `package.json`, pushed to the main branch; then, once CI has pushed the image of that commit, a tag `v` + that version. CI refuses a tag that names another version, and gives the image of the commit its version: it is not built again.
+To release: the version in `package.json`, and in the examples of this document, pushed to the main branch; then, once CI has pushed the image of that commit, a tag `v` + that version. CI refuses a tag that names another version, and gives the image of the commit its version: it is not built again.
 
 ## Status
 

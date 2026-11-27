@@ -54,11 +54,13 @@ jobs:
             opspicy explorer /example/suite --report=/tmp/last.json --out=/tmp/explorer.html
             test "$status" -eq 1'
 
-  # The image on Docker Hub, once both jobs above are green. From main, enspirit/opspicy:latest
-  # and :sha-<commit>. From a version tag (v1.2.3), :1.2.3, which is the image of that commit as
-  # main pushed it, given one more name: a version is what was tested, not built again. A tag of
-  # the repository on Docker Hub is given once (only `latest` moves), so nothing here pushes a
-  # name twice. The only job that reads a secret, and no pull request reaches it.
+  # The image on Docker Hub, once both jobs above are green. From main, enspirit/opspicy
+  # :sha-<commit>. From a version tag (v1.2.3), :1.2.3, which is the image of that commit as main
+  # pushed it, given one more name: a version is what was tested, not built again.
+  #
+  # Every tag of the repository on Docker Hub is given once and cannot be given again: there is
+  # no `latest`, which would have to move, and nothing here pushes a name twice. The only job
+  # that reads a secret, and no pull request reaches it.
   publish:
     needs: [test, image]
     if: >-
@@ -94,11 +96,7 @@ jobs:
               fi
               ;;
             *)
-              # Run again for a commit it already pushed, it only says once more that it is the latest.
-              if docker buildx imagetools inspect "$commit" > /dev/null 2>&1; then
-                docker buildx imagetools create -t "$image:latest" "$commit"
-              else
-                build -t "$commit" -t "$image:latest"
-              fi
+              # Run again for a commit it already pushed, there is nothing left to push.
+              docker buildx imagetools inspect "$commit" > /dev/null 2>&1 || build -t "$commit"
               ;;
           esac
