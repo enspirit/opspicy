@@ -234,7 +234,7 @@ export default configure;
 
 > **In flight:** nothing.
 
-No suite uses it yet.
+One suite uses it: [`tests/operations`](../../tests/operations/).
 
 What the notation cannot say yet:
 
