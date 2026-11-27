@@ -81,6 +81,28 @@ test('the citizen whose formaldef it is does not lead to itself', () => {
   assert.equal(shown('Tree = { kids: [Tree], board: Board }', { self: 'type-Tree' }), 'Tree = { kids: [Tree], board: [Board](type-Board) }');
 });
 
+test('a function of Elo\'s own, called, is that function: never the state or the word a suite gave the same name, which is led to where it is not called', () => {
+  const state = (name: string) => ({ name, description: name, formaldef: `GET /${name}`, path: `/${name}` });
+  const named = refsOf({ ...model, state: [...model.state, state('count'), state('filter')], definitions: [...model.definitions, definition('function', 'first', ['these'])] });
+  const led = (text: string): string => unescape(eloHtml(text, named).replace(/<a class="ref" href="#([^"]*)">([^<]*)<\/a>/g, '[$2]($1)').replace(/<[^>]*>/g, ''));
+  const cases: [string, string][] = [
+    ['count(boards)', 'count([boards](state-boards))'],
+    ['count', '[count](state-count)'],
+    ['count(boards) + count', 'count([boards](state-boards)) + [count](state-count)'],
+    ['boards |> count', '[boards](state-boards) |> count'],
+    ['first(boards)', 'first([boards](state-boards))'],
+    ['boards |> first', '[boards](state-boards) |> first'],
+    ['filter(boards, b ~> b.id == count)', 'filter([boards](state-boards), b ~> b.id == [count](state-count))'],
+    ['filter.n + count(filter)', '[filter](state-filter).n + count([filter](state-filter))'],
+    ['old.count', 'old.[count](state-count)'],
+    ['old.first(boards)', 'old.[first](function-first)([boards](state-boards))'],
+    ['seenBy.admin.first(old.count)', 'seenBy.[admin](actor-admin).[first](function-first)(old.[count](state-count))'],
+    ['map(boards, count ~> count.id)', 'map([boards](state-boards), count ~> count.id)'],
+    ['seesBoard(count) && board(1)', '[seesBoard](predicate-seesBoard)([count](state-count)) && [board](function-board)(1)'],
+  ];
+  for (const [text, expected] of cases) assert.equal(led(text), expected, text);
+});
+
 test('a formaldef Elo cannot read is shown as it is, with no link', () => {
   for (const text of ['count(boards', 'boards ? me', 'Board = { id: Int,', '']) assert.equal(shown(text), text);
 });

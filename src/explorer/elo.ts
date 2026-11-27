@@ -97,7 +97,8 @@ export function eloHtml(text: string, refs?: Refs, about: About = {}): string {
   let at = 0;
   return tokens
     .map((token) => {
-      const html = linked(token.text, at, links);
+      // A function of Elo's own, called, is that function: never the state or the word a suite gave the same name.
+      const html = linked(token.text, at, token.kind === 'fn' ? links.filter((one) => !one.called) : links);
       at += token.text.length;
       return token.kind === 'text' ? html : `<span class="e-${token.kind}">${html}</span>`;
     })

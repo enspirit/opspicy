@@ -27,11 +27,12 @@ export interface About {
   given?: string[];
 }
 
-/** A name of the text that leads to a citizen: where it starts, how long it is, and its anchor. */
+/** A name of the text that leads to a citizen: where it starts, how long it is, and its anchor. Called, when it is what a call names: a function of Elo's own is then no citizen (elo.ts). */
 export interface Ref {
   at: number;
   length: number;
   anchor: string;
+  called?: boolean;
 }
 
 /** A word of the code, outside texts and comments, and where it starts. */
@@ -64,7 +65,7 @@ type Root = 'old' | 'seenBy' | 'view' | 'db' | null;
 /** What a walk through the tree finds: names where the tree says, types by their name, and where a type is declared. */
 interface Found {
   refs: Refs;
-  located: { loc: SourceLocation; name: string; anchor: string }[];
+  located: { loc: SourceLocation; name: string; anchor: string; called: boolean }[];
   types: Set<string>;
   declared: SourceLocation[];
 }
@@ -88,10 +89,10 @@ export function refsIn(text: string, words: Word[], refs: Refs, about: About = {
   walk(tree, new Set(about.given ?? []), found);
   const offset = offsetsOf(text);
   const declared = new Set(found.declared.map(offset));
-  const located = found.located.map(({ loc, name, anchor }) => ({ at: offset(loc), length: name.length, anchor, name })).filter((one) => isWordAt(text, one.name, one.at));
+  const located = found.located.map(({ loc, name, anchor, called }) => ({ at: offset(loc), length: name.length, anchor, name, called })).filter((one) => isWordAt(text, one.name, one.at));
   const typed = words.filter((word) => found.types.has(word.text) && !declared.has(word.at) && !/^\s*:/.test(text.slice(word.at + word.text.length)));
-  const all = [...located, ...typed.map((word) => ({ at: word.at, length: word.text.length, anchor: refs.types.get(word.text) ?? '' }))];
-  const once = [...new Map(all.filter((one) => one.anchor !== about.self).map(({ at, length, anchor }) => [at, { at, length, anchor }])).values()];
+  const all: Ref[] = [...located, ...typed.map((word) => ({ at: word.at, length: word.text.length, anchor: refs.types.get(word.text) ?? '' }))];
+  const once = [...new Map(all.filter((one) => one.anchor !== about.self).map(({ at, length, anchor, called }) => [at, { at, length, anchor, ...(called ? { called } : {}) }])).values()];
   return once.sort((a, b) => a.at - b.at);
 }
 
@@ -105,14 +106,14 @@ function offsetsOf(text: string): (loc: SourceLocation) => number {
 /** Whether the name the tree places is the whole word written there: a position that says otherwise links nothing. */
 const isWordAt = (text: string, name: string, at: number): boolean => text.startsWith(name, at) && !/\w/.test(text.charAt(at - 1)) && !/\w/.test(text.charAt(at + name.length));
 
-function note(found: Found, loc: SourceLocation | undefined, name: string, anchor: string | undefined): void {
-  if (loc && anchor) found.located.push({ loc, name, anchor });
+function note(found: Found, loc: SourceLocation | undefined, name: string, anchor: string | undefined, called = false): void {
+  if (loc && anchor) found.located.push({ loc, name, anchor, called });
 }
 
 function walk(node: Expr, scope: Scope, found: Found): void {
   const { refs } = found;
   if (node.type === 'variable' && !scope.has(node.name) && !UNLINKED.has(node.name)) note(found, node.loc, node.name, refs.names.get(node.name));
-  if (node.type === 'function_call' && !scope.has(node.name)) note(found, node.loc, node.name, refs.names.get(node.name) ?? refs.types.get(node.name));
+  if (node.type === 'function_call' && !scope.has(node.name)) note(found, node.loc, node.name, refs.names.get(node.name) ?? refs.types.get(node.name), true);
   if (node.type === 'member_access') member(node.object, node.property, node.loc, scope, found);
   if (node.type === 'lambda') return walk(node.body, bind(scope, node.params), found);
   if (node.type === 'let') return walkLet(node.bindings, node.body, scope, found);
