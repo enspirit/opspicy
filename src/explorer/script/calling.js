@@ -73,14 +73,17 @@ function asksTwice(method, target) {
 /** What keeps a call from being a call, wherever it would go, as a sentence: a part of the route given as `.` or `..`, which the runner refuses too; nothing otherwise. */
 const whyNoCall = (request) => (request.refused.length ? `The route cannot take "." or ".." for ${request.refused.join(', ')}: the call would go elsewhere.` : '');
 
-/** What keeps a call from being sent, as a sentence: a part of the route not given or refused, no target, a target that is no address; nothing when it may go. */
+/** What keeps a call from being sent, as a sentence: a part of the route not given or refused, no target, a target that is none; nothing when it may go. */
 function whyNotSent(request, target) {
   if (request.missing.length) return `The route takes ${request.missing.join(', ')} from the input: give it.`;
   if (whyNoCall(request)) return whyNoCall(request);
-  if (!target) return 'Say where calls go first: Connection.';
+  return target ? whyNoTarget(target) : 'Say where calls go first: Connection.';
+}
+
+/** Why a text is no target, as a sentence: it is no address, or one a page cannot call (`localhost:3000` is an address whose scheme is `localhost:`); nothing when it is one. */
+function whyNoTarget(text) {
   try {
-    new URL(target);
-    return '';
+    return ['http:', 'https:'].includes(new URL(text).protocol) ? '' : 'A target begins with http:// or https://.';
   } catch {
     return 'The target is not an address.';
   }

@@ -39,17 +39,19 @@ function openConnection() {
 }
 
 /**
- * Keeps what the dialog says, unless a line of its headers is none: then it says which, and stays
- * open. Save is the one button that submits, so Enter in a field saves; Cancel and Esc close and keep nothing.
+ * Keeps what the dialog says, unless a line of its headers is none or its target is: then it says
+ * which, and stays open. Save is the one button that submits, so Enter in a field saves; Cancel and Esc close and keep nothing.
  */
 function saveConnection(event) {
   const { headers, problems } = headersOf($('#c-headers').value);
-  if (problems.length) {
+  const target = $('#c-target').value.trim();
+  const problem = problems.length ? `Not a header, which is written "Name: value": ${problems[0]}` : target ? whyNoTarget(target) : '';
+  if (problem) {
     event.preventDefault();
-    $('#c-problem').textContent = `Not a header, which is written "Name: value": ${problems[0]}`;
+    $('#c-problem').textContent = problem;
     return;
   }
-  local.set(TARGET, $('#c-target').value.trim());
+  local.set(TARGET, target);
   session.set(TOKEN, $('#c-token').value);
   session.set(HEADERS, headers);
   sayConnection();

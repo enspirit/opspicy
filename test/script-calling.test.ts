@@ -30,9 +30,10 @@ interface Calling {
   asksTwice(method: string, target: string): boolean;
   whyNotSent(request: { missing: string[]; refused: string[] }, target: string): string;
   whyNoCall(request: { refused: string[] }): string;
+  whyNoTarget(text: string): string;
 }
 
-const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall };`)();
+const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall, whyNoTarget };`)();
 
 const calling: Calling = { ...loaded, hidden: (value) => JSON.parse(JSON.stringify(loaded.masked(value, '<')).replace(/<bare\.(\w+)\./g, '<$1 bare>').replace(/<(\w+)\./g, '<$1>')) };
 
@@ -161,6 +162,13 @@ test('a call asks twice when it changes data on another machine, and says what k
   assert.equal(calling.whyNotSent({ missing: [], refused: [] }, ''), 'Say where calls go first: Connection.');
   assert.equal(calling.whyNotSent({ missing: [], refused: [] }, 'nowhere'), 'The target is not an address.');
   assert.equal(calling.whyNotSent({ missing: [], refused: [] }, 'http://localhost:7230'), '');
+});
+
+test('a target is an address a page can call: one that begins with http:// or https://', () => {
+  assert.deepEqual(['http://localhost:7230', 'https://boards.example/api', 'HTTP://LOCALHOST'].map(calling.whyNoTarget), ['', '', '']);
+  for (const text of ['localhost:3000', 'localhost:3000/api', 'file:///etc/hosts', 'javascript:alert(1)', 'ftp://boards.example', 'data:text/plain,x']) assert.equal(calling.whyNoTarget(text), 'A target begins with http:// or https://.', text);
+  for (const text of ['nowhere', '//boards.example', 'http://']) assert.equal(calling.whyNoTarget(text), 'The target is not an address.', text);
+  assert.equal(calling.whyNotSent({ missing: [], refused: [] }, 'localhost:3000'), 'A target begins with http:// or https://.');
 });
 
 interface Running {

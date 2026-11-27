@@ -118,6 +118,17 @@ test('Enter in a field of the connection saves it, as Save does; Cancel and Esc 
   assert.equal(await reader.page.innerText('#conf-state'), 'localhost:3000');
 });
 
+test('a target with no http:// or https:// is not kept: the connection says so, and stays open', async () => {
+  await calling('CreateBoard');
+  await reader.page.click('.side button[data-conf]');
+  await reader.page.fill('#c-target', 'localhost:3000');
+  await reader.page.click('#conf button[value=save]');
+  assert.deepEqual(await reader.page.evaluate(() => [(document.querySelector('#conf') as HTMLDialogElement).open, document.querySelector('#c-problem')!.textContent, localStorage.getItem('opspicy.target:boards')]), [true, 'A target begins with http:// or https://.', null]);
+  await reader.page.fill('#c-target', 'http://localhost:3000');
+  await reader.page.click('#conf button[value=save]');
+  assert.equal(await reader.stored('opspicy.target:boards'), '"http://localhost:3000"');
+});
+
 test('a call is sent straight to the target and its answer shown; the command copied says the same, with a variable for each secret', async () => {
   const panel = await calling('CreateBoard');
   await connect(keeper.origin, 'tok-123', 'X-Api-Key: key-456');
