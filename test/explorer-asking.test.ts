@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { callAsked, isTold, runAsked, stopping } from '../src/explorer/asking.ts';
 import type { Told } from '../src/explorer/asking.ts';
 import { readSuite } from '../src/files.ts';
-import type { Case, Suite } from '../src/suite.ts';
+import type { Suite } from '../src/suite.ts';
 import { boardsSuite } from './system.ts';
 
 const root = boardsSuite();
@@ -65,15 +65,11 @@ test('nothing is run of a suite that cannot be read, as the runner asked for tha
   assert.deepEqual(refusal(runAsked(withProblems(`${rename.file}: y`), { case: 'case-RenameBoard-examples-1' }, null)), [400, `The specification cannot be read, and nothing of it is run until it is: ${rename.file}: y`]);
 });
 
-test('an anchor that names two cases, or two operations, runs and calls neither: a name one gives itself may be another\'s', () => {
-  const named = (kase: Case, name: string): Case => ({ ...kase, name });
-  const twice: Suite = { ...suite, operations: suite.operations.map((one) => (one === create || one === rename ? { ...one, cases: [named(one.cases[0]!, 'happy path'), ...one.cases.slice(1)] } : one)) };
-  assert.deepEqual(refusal(runAsked(twice, { case: 'case-happy-path' }, null)), [409, `The specification has 2 cases at "case-happy-path", in ${create.file} and ${rename.file}: a name one gives itself is its own.`]);
-  const once: Suite = { ...suite, operations: suite.operations.map((one) => (one === create ? { ...one, cases: [named(one.cases[0]!, 'happy path'), ...one.cases.slice(1)] } : one)) };
-  const found = runAsked(once, { case: 'case-happy-path' }, null);
-  assert.deepEqual(isTold(found) ? found : [found.operation.name, found.kase.description], ['CreateBoard', 'a member makes a board']);
-  const alike: Suite = { ...suite, operations: [...suite.operations, { ...create, name: 'Create Board', file: 'boards/operations/Other.yml' }, { ...create, name: 'Create/Board', file: 'boards/operations/Third.yml' }] };
-  assert.deepEqual(refusal(callAsked(alike, { operation: 'op-Create-Board', input: {} })), [409, 'The specification has 2 operations at "op-Create-Board", in boards/operations/Other.yml and boards/operations/Third.yml: a name one gives itself is its own.']);
+test('an anchor that names two operations calls neither: of one name, or of names that differ by what an anchor cannot hold', () => {
+  const alike: Suite = { ...suite, operations: [...suite.operations, { ...create, name: 'Create Board', file: 'boards/operations/Other.yml' }, { ...create, name: 'Create/Board', file: 'boards/operations/Third.yml' }, { ...rename, file: 'boards/operations/Again.yml' }] };
+  assert.deepEqual(refusal(callAsked(alike, { operation: 'op-Create-Board', input: {} })), [409, 'The specification has 2 operations at "op-Create-Board", in boards/operations/Other.yml and boards/operations/Third.yml: name one otherwise.']);
+  assert.deepEqual(refusal(callAsked(alike, { operation: 'op-RenameBoard', input: { id: 1 } })), [409, 'The specification has 2 operations at "op-RenameBoard", in boards/operations/RenameBoard.yml and boards/operations/Again.yml: name one otherwise.']);
+  assert.equal(isTold(callAsked(alike, { operation: 'op-CreateBoard', input: {} })), false);
 });
 
 test('a call is asked by the anchor of an operation, with an input, as somebody of the world: the first who is its agent when nobody is named', () => {

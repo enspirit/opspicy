@@ -27,10 +27,14 @@ export interface RunAsked {
   mode: Mode;
 }
 
-/** The cases an anchor names: one, unless two cases were given names that make the same anchor. */
-function casesAt(suite: Suite, ref: string, mode: Mode): { operation: Operation; kase: Case }[] {
+/**
+ * The case an anchor names, with its operation as the mode of a run checks it. A suite where two
+ * cases are at one address cannot be read (addresses.ts), and so is not run: the first is enough
+ * to say whose file it is.
+ */
+function caseAt(suite: Suite, ref: string, mode: Mode): { operation: Operation; kase: Case } | undefined {
   const checked = suite.operations.map((written) => (mode === 'fast' ? mustOnly(written) : written));
-  return checked.flatMap((operation) => casesOf(operation, suite.model).filter((kase) => idOf('case', kase.name) === ref).map((kase) => ({ operation, kase })));
+  return checked.flatMap((operation) => casesOf(operation, suite.model).filter((kase) => idOf('case', kase.name) === ref).map((kase) => ({ operation, kase })))[0];
 }
 
 /**
@@ -40,16 +44,13 @@ function casesAt(suite: Suite, ref: string, mode: Mode): { operation: Operation;
  */
 export const stopping = (suite: Suite, operation: Operation): string[] => problemsAsked(suite.problems, suite.operations, askedOf({ O: operation.file }).asked);
 
-const several = (what: string, ref: string, files: string[]): Told => refused(409, `The specification has ${files.length} ${what} at "${ref}", in ${files.join(' and ')}: a name one gives itself is its own.`);
-
 /** The run a page asks for, `{ case, mode }`, or why it is not made: the mode of the last run when none is asked, the fast one when there was none. */
 export function runAsked(suite: Suite, asked: unknown, lastMode: Mode | null): RunAsked | Told {
   const { case: ref, mode: wanted } = record(asked);
   const mode = wanted ?? lastMode ?? 'fast';
   if (typeof ref !== 'string' || (mode !== 'fast' && mode !== 'complete')) return refused(400, 'A run is asked as { case, mode }: the anchor of a case, and "fast" or "complete".');
-  const [found, ...others] = casesAt(suite, ref, mode);
+  const found = caseAt(suite, ref, mode);
   if (!found) return refused(404, `The specification has no case at "${ref}".`);
-  if (others.length) return several('cases', ref, [found, ...others].map((one) => one.operation.file));
   const unread = stopping(suite, found.operation);
   if (unread.length) return refused(400, `The specification cannot be read, and nothing of it is run until it is: ${unread[0]}${unread.length > 1 ? ` (and ${unread.length - 1} more)` : ''}`);
   return { ...found, mode };
@@ -68,7 +69,9 @@ export function callAsked(suite: Suite, asked: unknown): CallAsked | Told {
   const { operation: ref, input = null, actor: wanted } = record(asked);
   const [operation, ...others] = suite.operations.filter((one) => idOf('op', one.name) === ref);
   if (!operation) return refused(404, `The specification has no operation at "${String(ref)}".`);
-  if (others.length) return several('operations', String(ref), [operation, ...others].map((one) => one.file));
+  // Two operations may still be at one anchor: of one name, or of names that differ by what an
+  // anchor cannot hold. A call asks nothing of whether the suite reads, so it is refused here.
+  if (others.length) return refused(409, `The specification has ${others.length + 1} operations at "${String(ref)}", in ${[operation, ...others].map((one) => one.file).join(' and ')}: name one otherwise.`);
   const actor = typeof wanted === 'string' ? wanted : suite.model.actors.find((one) => isA(suite.model.agents, one.is, operation.agent))?.name;
   if (actor === undefined) return refused(400, `Nobody of the world is ${operation.agent}: say who calls.`);
   const held = credentialsOf(suite.model);

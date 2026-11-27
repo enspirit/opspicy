@@ -185,14 +185,17 @@ test('nothing is run from the page of a suite that cannot be read, as the runner
   assert.equal(keeper.seeded(), seeded + 1);
 });
 
-test('an anchor that two cases were named to is not run: neither of them', async () => {
+test('two cases named to one address are run from the page no more than by the runner, neither of them; two operations at one are not called', async () => {
   const other = boardsSuite();
-  const named = (file: string): void => writeFileSync(join(other, 'specification', file), readFileSync(join(other, 'specification', file), 'utf8').replace(/^( +)- when: (a member .*)$/m, '$1- name: happy path\n$1  when: $2'));
-  for (const file of ['boards/operations/CreateBoard.yml', 'boards/operations/RenameBoard.yml']) named(file);
+  const at = (file: string): string => join(other, 'specification', file);
+  for (const file of ['boards/operations/CreateBoard.yml', 'boards/operations/RenameBoard.yml']) writeFileSync(at(file), readFileSync(at(file), 'utf8').replace(/^( +)- when: (a member .*)$/m, '$1- name: happy path\n$1  when: $2'));
   const seeded = keeper.seeded();
   const told = await asked(run({ ...bench, root: other }, { case: 'case-happy-path' }));
-  assert.deepEqual([told.status, /^The specification has 2 cases at "case-happy-path", in boards\/operations\/CreateBoard\.yml and boards\/operations\/RenameBoard\.yml/.test(told.body.refused)], [409, true]);
-  assert.equal(keeper.seeded(), seeded);
+  assert.deepEqual([told.status, /^The specification cannot be read, and nothing of it is run until it is: the cases "happy path" .* are at the same address/.test(told.body.refused), keeper.seeded()], [400, true, seeded]);
+  writeFileSync(at('boards/operations/Again.yml'), readFileSync(at('boards/observations/ListBoards.yml'), 'utf8').replace('name: ListBoards', 'name: List Boards'));
+  writeFileSync(at('boards/observations/ListBoards.yml'), readFileSync(at('boards/observations/ListBoards.yml'), 'utf8').replace('name: ListBoards', 'name: List/Boards'));
+  const called = await asked(call({ ...bench, root: other }, { operation: 'op-List-Boards' }));
+  assert.deepEqual([called.status, /^The specification has 2 operations at "op-List-Boards"/.test(called.body.refused)], [409, true]);
 });
 
 test('the database may be emptied where the configuration says so in so many words, and nowhere it only seems to', async () => {
