@@ -16,7 +16,7 @@ const SAYS_ITSELF = 'tr.citizen, .nav, .crumb, .tools, #results';
 
 /** The entry a link leads to, and the formaldef of its row; nothing for a link that is not to be shown. */
 function peekTarget(link) {
-  const element = document.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+  const element = elementAt(link.getAttribute('href'));
   if (!element) return null;
   if (element.matches('.page')) return link.closest(SAYS_ITSELF) ? null : { entry: byAnchor.get(element.id), formal: null };
   if (!element.matches('tr.citizen')) return null;

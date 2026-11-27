@@ -71,11 +71,18 @@ async function copy(text, said = 'Copied') {
   }
 }
 
-/** What the address names: a page, or a row of one. */
-const target = () => {
-  const id = decodeURIComponent(location.hash.slice(1));
-  return id ? document.getElementById(id) : null;
+/** What an address names (`#type-Board`): a page, or a row of one. One that cannot be read (`#%`) names nothing, as one nothing has. */
+const elementAt = (hash) => {
+  try {
+    const id = decodeURIComponent(hash.slice(1));
+    return id ? document.getElementById(id) : null;
+  } catch {
+    return null;
+  }
 };
+
+/** What the address of the page names. */
+const target = () => elementAt(location.hash);
 
 /** The page shown: the one the address names or holds, the overview when it names none. */
 const currentPage = () => {
