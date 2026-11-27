@@ -17,7 +17,7 @@ import { failed, operationLines, summaryLines } from './report.ts';
 import type { Ran } from './report.ts';
 import { runCase } from './running.ts';
 import type { Outcome } from './running.ts';
-import { askedOf, casesAsked, commandOf, narrowed, operationAsked, toldWithNoCase } from './selecting.ts';
+import { askedOf, casesAsked, commandOf, narrowed, operationAsked, problemsAsked, toldWithNoCase } from './selecting.ts';
 import { NotStarted, answering, reachOf, why, writable } from './starting.ts';
 import type { Case, Operation, Suite } from './suite.ts';
 import type { Reach } from './world.ts';
@@ -75,16 +75,10 @@ async function run(suite: Suite, where: Reach, plan: Planned[]): Promise<{ ran: 
   return { ran, stopped: false };
 }
 
-/** What cannot be read, of what is run: a run narrowed to some operations is not stopped by the file of another. */
-function problemsOf(suite: Suite): string[] {
-  const others = suite.operations.filter((operation) => !operationAsked(operation, asked)).map((operation) => `${operation.file}:`);
-  return suite.problems.filter((problem) => !others.some((file) => problem.includes(file)));
-}
-
 /** The suite, as it reads: what cannot be read of what is run is told, and nothing is run. Asked to check only, that is all. */
 function read(): Suite {
   const suite = readSuite(root);
-  const problems = problemsOf(suite);
+  const problems = problemsAsked(suite.problems, suite.operations, asked);
   if (problems.length) stop(['The specifications cannot be read:', ...problems.map((problem) => `  ${problem}`)], 2);
   if (!command.check) return suite;
   console.log(`${suite.operations.length} specifications read, ${suite.model.conditions.length} conditions, ${suite.model.definitions.length} predicates and functions`);

@@ -84,7 +84,7 @@ test('what cannot be read is told with where it is', () => {
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/predicates.yml': `${SUITE['boards/predicates.yml']}${said('nameOf(id)', 'Its name.', '  formaldef: board(id).name\n')}` }, /predicate "nameOf": it gives something else than true or false: it is a function, said in functions\.yml/],
     [{ 'boards/conditions.yml': '- description: it is a board the member sees\n  formaldef: seesBoard(output.id)\n' }, /boards\/operations\/ReadBoard.yml: "it is a board the member sees": Undefined variable: 'output'/],
     [{ 'boards/types.elo': '# A board.\nBoard = { id: Int }\n' }, /boards\/operations\/ReadBoard.yml: "BoardNamed" is not a type of the suite/],
-    [{ 'boards/operations/ReadBoard.yml': 'name: [\n' }, /ReadBoard.yml: /],
+    [{ 'boards/operations/ReadBoard.yml': 'name: [\n' }, /^boards\/operations\/ReadBoard\.yml: Flow sequence/m],
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Bords') }, /state\.yml: state "boards": "Bords" is not a type of the suite/],
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(boards, b ~> b.idd == id)\n') }, /function "board": "idd" is not a member of what it is read of, which has: id, name/],
     [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}DomPost:\n  - (x) it is told: output.nam == 'x'\n` }, /ReadBoard.yml: "it is told": "nam" is not a member of what it is read of, which has: id, name/],

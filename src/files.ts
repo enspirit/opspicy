@@ -29,13 +29,13 @@ import { NOTHING_SAID, isPre } from './suite.ts';
 import type { Definition, Model, Operation, Suite } from './suite.ts';
 import type { AreaSaid } from './words.ts';
 
-/** A YAML file as it was written, and where each thing is in it. What cannot be read is told, and is nothing. */
-function written(path: string, problems: string[]): { data: unknown; lines?: Lines } {
+/** A YAML file as it was written, and where each thing is in it. What cannot be read is told, under the name the file is told by, and is nothing. */
+function written(path: string, problems: string[], as = path): { data: unknown; lines?: Lines } {
   try {
     const text = readFileSync(path, 'utf8');
     return { data: parse(text), lines: linesOf(text) };
   } catch (error) {
-    problems.push(`${path}: ${String(error instanceof Error ? error.message : error).split('\n')[0]}`);
+    problems.push(`${as}: ${String(error instanceof Error ? error.message : error).split('\n')[0]}`);
     return { data: {} };
   }
 }
@@ -162,7 +162,8 @@ export function readSuite(suite: string): Suite {
   const typesProblem = meaning.unreadable(`${types}\ntrue`);
   const files = specified(root, areas);
   const read = files.map((file) => {
-    const { data, lines } = written(join(root, file), problems);
+    // Every problem of an operation begins with its file, from the specification: a run narrowed to others is told apart by it.
+    const { data, lines } = written(join(root, file), problems, file);
     return operationOf(file, data, model, observes(file), lines);
   });
   const operations = read.map(({ operation }) => operation);

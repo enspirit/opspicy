@@ -85,6 +85,16 @@ const holds = (text: string, part: string): boolean => text.toLowerCase().includ
 export const operationAsked = (operation: Operation, asked: Asked): boolean =>
   holds(`${operation.file} ${operation.name} ${operation.entry.path}`, asked.operation) && (!asked.method || operation.entry.method === asked.method);
 
+/**
+ * What cannot be read, of what is run: a run narrowed to some operations is not stopped by the
+ * file of another. A problem is that of the file it begins with, whole: what
+ * `boards/operations/Read.yml` cannot say is not what `keyboards/operations/Read.yml` cannot.
+ */
+export function problemsAsked(problems: string[], operations: Operation[], asked: Asked): string[] {
+  const others = operations.filter((operation) => !operationAsked(operation, asked)).map((operation) => `${operation.file}: `);
+  return problems.filter((problem) => !others.some((file) => problem.startsWith(file)));
+}
+
 const KINDS: Record<Asked['robust'], (kase: Case) => boolean> = {
   all: () => true,
   no: (kase) => kase.kind === 'example',

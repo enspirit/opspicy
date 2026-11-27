@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { casesOf } from '../src/planning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { askedOf, casesAsked, commandOf, narrowed, operationAsked, toldWithNoCase } from '../src/selecting.ts';
+import { askedOf, casesAsked, commandOf, narrowed, operationAsked, problemsAsked, toldWithNoCase } from '../src/selecting.ts';
 import { SAID } from './said.ts';
 
 const { model } = modelOf({ ...SAID, words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
@@ -89,4 +89,12 @@ test('an operation with no case at all is told, unless the run was narrowed to s
   const cases: [Record<string, string>, boolean][] = [[{}, true], [{ O: 'boards', METHOD: 'POST', FAILFAST: 'yes', FAST: 'yes' }, true], [{ CASE: 'blank' }, false], [{ ROBUST: 'no' }, false], [{ ROBUST: 'generated' }, false]];
   for (const [env, expected] of cases) assert.equal(toldWithNoCase([], asking(env)), expected, JSON.stringify(env));
   assert.equal(toldWithNoCase(all, asking({})), false);
+});
+
+test('a run narrowed to some operations is stopped by what cannot be read of them, and of the suite, and by no file of another', () => {
+  const twin = written('keyboards/operations/CreateBoard.yml', 'TypeBoard', 'POST /api/keys');
+  const problems = ['boards/operations/CreateBoard.yml: entry: expected a method and a path', 'keyboards/operations/CreateBoard.yml: "Membre" is not an agent of agents.yml', 'prompts/operations/DeletePrompt.yml: line 12: an empty line sets a case apart', 'state.yml: state "boards": the name is taken', 'two files specify the operation "CreateBoard"'];
+  const kept = (env: Record<string, string>): number[] => problemsAsked(problems, [...operations, twin], asking(env)).map((problem) => problems.indexOf(problem));
+  const cases: [Record<string, string>, number[]][] = [[{}, [0, 1, 2, 3, 4]], [{ O: 'TypeBoard' }, [1, 3, 4]], [{ O: 'boards/operations/CreateBoard' }, [0, 1, 3, 4]], [{ O: '/api/boards', METHOD: 'POST' }, [0, 3, 4]], [{ METHOD: 'DELETE' }, [2, 3, 4]]];
+  for (const [env, expected] of cases) assert.deepEqual(kept(env), expected, JSON.stringify(env));
 });
