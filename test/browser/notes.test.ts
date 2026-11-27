@@ -80,6 +80,30 @@ test('a note taken on a listing is under the row of its item at once, on a page 
   assert.equal(await box('type-Board').locator('textarea').inputValue(), 'Say what shared is, and to whom.');
 });
 
+test('the ✎ of a row says whether its note is open as a button that is pressed, and a note that is deleted gives the focus back to what opened it', async () => {
+  await use().open('op-CreateBoard');
+  const pencil = use().page.locator(`#${CLAUSE} .rb.nt`);
+  const focused = (): Promise<string> => use().page.evaluate(() => `${document.activeElement?.closest('tr')?.id ?? ''} ${document.activeElement?.id || document.activeElement?.className || document.activeElement?.tagName}`);
+  assert.equal(await pencil.getAttribute('aria-pressed'), 'false');
+  await noteOnRow(CLAUSE, 'Why only blank?');
+  assert.equal(await pencil.getAttribute('aria-pressed'), 'true');
+  await use().page.reload();
+  assert.equal(await pencil.getAttribute('aria-pressed'), 'true');
+  assert.equal(await use().page.locator(`#${CASE} .rb.nt`).getAttribute('aria-pressed'), 'false');
+  await box(CLAUSE).locator('[data-del]').click();
+  assert.deepEqual([await pencil.getAttribute('aria-pressed'), await focused()], ['false', `${CLAUSE} rb nt`]);
+  // Opened and closed with nothing written, the same.
+  await pencil.click();
+  assert.equal(await pencil.getAttribute('aria-pressed'), 'true');
+  await pencil.click();
+  assert.equal(await pencil.getAttribute('aria-pressed'), 'false');
+  // The note of a page was opened from "Note" in the bar.
+  await use().press('n');
+  await use().page.keyboard.type('A note on the page.');
+  await use().page.locator('#op-CreateBoard > .pagenote [data-del]').click();
+  assert.equal(await focused(), ' pnote');
+});
+
 test('the notes are there after a reload: counted, and written under their rows', async () => {
   await use().open('op-CreateBoard');
   await noteOnRow(CLAUSE, 'Why only blank?');

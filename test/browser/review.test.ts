@@ -151,6 +151,23 @@ test('a note deleted on the Review page is deleted everywhere', async () => {
   assert.equal(await use().page.locator('#area-boards .note').count(), 0);
 });
 
+test('the focus stays in the Review page when a note is deleted from it: on the note that takes its place, and on the title when none is left', async () => {
+  await takeNotes();
+  await use().go('review');
+  const focused = (): Promise<string> => use().page.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.closest<HTMLElement>('.note')?.dataset.ref ?? ''}`);
+  await use().page.locator('#review .review-item [data-del]').first().click();
+  assert.equal(await focused(), 'TEXTAREA clause-CreateBoard-ReqPre-2');
+  await use().page.locator('#review .review-item [data-del]').last().click();
+  assert.equal(await focused(), 'TEXTAREA clause-CreateBoard-ReqPre-2');
+  await use().page.locator('#review .review-item [data-del]').click();
+  assert.equal(await focused(), 'H1 ');
+  await takeNotes();
+  await use().go('review');
+  await use().page.locator('#clear-notes').click();
+  await use().page.locator('#clear-notes').click();
+  assert.equal(await focused(), 'H1 ');
+});
+
 test('"Delete every note" asks twice, and then there is no note left', async () => {
   await takeNotes();
   await use().go('review');

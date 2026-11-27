@@ -43,8 +43,20 @@ function reviewItem(note) {
   return element;
 }
 
-/** Writes the Review page from the notes as they are now. */
-function renderReview() {
+/**
+ * The focus, when the Review page was written again from under it: on the note that now stands
+ * at that place, on the last one when none does, and on the title of the page when no note is
+ * left. What had it (a button of a note, "Delete every note") is no longer there to have it.
+ */
+function focusInReview(place) {
+  const fields = $$('#review-list textarea');
+  const to = fields[Math.min(place, fields.length - 1)] || $('#review h1');
+  if (!fields.length) to.tabIndex = -1;
+  to.focus();
+}
+
+/** Writes the Review page from the notes as they are now; `place` is given by who had the focus in it, and says where it goes. */
+function renderReview(place = -1) {
   const all = notesInOrder();
   $('#review-empty').hidden = all.length > 0;
   $('#review-export').hidden = all.length === 0;
@@ -53,6 +65,7 @@ function renderReview() {
   const clear = $('#clear-notes');
   clear.textContent = 'Delete every note';
   delete clear.dataset.sure;
+  if (place >= 0) focusInReview(place);
 }
 
 /** Saves the review as a file the browser downloads. */
@@ -97,8 +110,8 @@ function clearNotes(button) {
   noteCount();
   for (const row of $$('tr.note-row')) row.remove();
   for (const box of $$('.pagenote')) box.remove();
-  for (const mark of $$('.rb.nt.on')) mark.classList.remove('on');
-  renderReview();
+  for (const mark of $$('.rb.nt.on')) sayNoted(mark, false);
+  renderReview(0);
 }
 
 $('#copy-md').addEventListener('click', () => copy(reviewText(), 'Review copied as Markdown'));
@@ -107,6 +120,7 @@ $('#clear-notes').addEventListener('click', (event) => clearNotes(event.currentT
 $('#review-list').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-now]');
   if (!button) return;
-  noteAboutNow($('.note', button.closest('.review-item')).dataset.ref);
-  renderReview();
+  const item = button.closest('.review-item');
+  noteAboutNow($('.note', item).dataset.ref);
+  renderReview($$('#review-list .review-item').indexOf(item));
 });

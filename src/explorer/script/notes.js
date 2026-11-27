@@ -87,17 +87,23 @@ function addNoteRow(row) {
   return noteRow;
 }
 
+/** The ✎ of a row says whether the row has its note open: by its disc to the eye, and as a button that is pressed to who does not see it. */
+function sayNoted(button, on) {
+  button.classList.toggle('on', on);
+  button.setAttribute('aria-pressed', String(on));
+}
+
 /** Opens the note of a row, to write in it when asked; asked again of one that says nothing, closes it. */
 function noteOn(row, focus) {
   let noteRow = noteRowOf(row);
   const button = $('.rb.nt', row);
   if (noteRow && focus && !$('textarea', noteRow).value.trim()) {
     noteRow.remove();
-    button.classList.remove('on');
+    sayNoted(button, false);
     return;
   }
   if (!noteRow) noteRow = addNoteRow(row);
-  button.classList.add('on');
+  sayNoted(button, true);
   if (focus) $('textarea', noteRow).focus();
 }
 
@@ -124,20 +130,35 @@ function showNotes(page) {
   for (const row of $$('tr.citizen', page)) if (notes[aboutOf(row)] && !noteRowOf(row)) noteOn(row);
 }
 
-/** Deletes a note, from wherever its field is: under a row, under a page, or in the review. */
+/** What the field of a note was opened from: the ✎ of its row, or "Note" in the bar for the note of a page. */
+function openerOf(box) {
+  let row = box.closest('tr.note-row');
+  while (row && row.matches(SECONDARY)) row = row.previousElementSibling;
+  return row ? $('.rb.nt', row) : $('#pnote');
+}
+
+/**
+ * Deletes a note, from wherever its field is: under a row, under a page, or in the review. The
+ * focus was on the button that goes with the field: it is given to what the field was opened
+ * from, or in the review to the note that takes its place, and never left nowhere.
+ */
 function deleteNote(box) {
   const ref = box.dataset.ref;
+  const item = box.closest('.review-item');
+  const opener = item ? null : openerOf(box);
+  const place = item ? $$('#review-list .review-item').indexOf(item) : -1;
   saveNote(ref, '', '');
   for (const other of $$('.note')) {
     if (other.dataset.ref !== ref) continue;
     const noteRow = other.closest('tr.note-row');
-    if (noteRow) $$('.rb.nt', noteRow.parentElement).filter((button) => noteRowOf(button.closest('tr')) === noteRow).forEach((button) => button.classList.remove('on'));
+    if (noteRow) sayNoted(openerOf(other), false);
     (noteRow || other.closest('.pagenote, .review-item') || other).remove();
   }
-  if (currentPage().id === 'review') renderReview();
+  if (currentPage().id === 'review') renderReview(place);
+  else if (opener) opener.focus();
 }
 
-ROW_TOOLS.push((row, about) => (about ? '<button type="button" class="rb nt" title="Write a note on it" aria-label="Write a note on it">✎</button>' : ''));
+ROW_TOOLS.push((row, about) => (about ? '<button type="button" class="rb nt" title="Write a note on it" aria-label="Write a note on it" aria-pressed="false">✎</button>' : ''));
 
 document.addEventListener('input', (event) => {
   const box = event.target.closest('.note');
