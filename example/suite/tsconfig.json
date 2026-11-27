@@ -1,7 +1,7 @@
 {
   // What of the suite is code: how it meets the keeper. Node runs the file as it is, so nothing
   // is emitted: this only type-checks it, in opspicy's image, with the compiler and the types it has:
-  //   docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.1.0 tsc -p .
+  //   docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.2.0 tsc -p .
   "compilerOptions": {
     "target": "ES2023",
     "module": "NodeNext",
