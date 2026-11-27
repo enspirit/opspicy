@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { call, health, review, run } from './api.ts';
 import type { Bench, Told } from './api.ts';
+import { ownPage } from './machine.ts';
 import { documentAt } from './site.ts';
 import type { Options } from './site.ts';
 
@@ -24,16 +25,6 @@ const SECURED = {
 const TEXT = { ...SECURED, 'content-type': 'text/plain; charset=utf-8' };
 const LIMIT = 1_000_000;
 const refused = (status: number, why: string): Told => ({ status, body: { refused: why } });
-
-/** A host that is this machine, as a request names it. */
-export const isLoopback = (host: string): boolean => /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(host.replace(/:\d+$/, ''));
-
-/** Whether a request is the page's own: it names this machine, and comes from nowhere else. */
-function ownPage(request: IncomingMessage): boolean {
-  const host = request.headers.host ?? '';
-  const origin = request.headers.origin;
-  return isLoopback(host) && (origin === undefined || origin === `http://${host}`);
-}
 
 function bodyOf(request: IncomingMessage): Promise<string | null> {
   return new Promise((resolve) => {
@@ -71,7 +62,7 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
     }
   };
   return async (request, path) => {
-    if (!ownPage(request)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
+    if (!ownPage(request.headers.host, request.headers.origin)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
     const asked = `${request.method} ${path}`;
     if (asked === 'GET /api/health') return health(bench);
     if (asked === 'PUT /api/review') return review(bench, (await bodyOf(request)) ?? '');

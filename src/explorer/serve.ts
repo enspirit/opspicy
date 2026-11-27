@@ -10,7 +10,9 @@
 import { resolve } from 'node:path';
 import { NotConfigured, configurationOf } from '../configuration.ts';
 import type { Bench } from './api.ts';
-import { isLoopback, serverOf } from './server.ts';
+import type { AddressInfo } from 'node:net';
+import { addressOf, isLoopback } from './machine.ts';
+import { serverOf } from './server.ts';
 import { nameOf, optionsOf, reportAt } from './site.ts';
 import type { Options } from './site.ts';
 
@@ -32,8 +34,10 @@ async function benchOf(options: Options): Promise<Bench> {
 }
 
 const options = optionsOf(process.argv.slice(2));
+if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) stop(`--port says where the explorer is served, a number: got ${process.argv.find((arg) => arg.startsWith('--port='))}.`);
 const bench = options.api ? await benchOf(options) : null;
-serverOf(options, bench).listen(options.port, options.host, () => {
-  console.log(`The explorer of ${options.suite} is at http://${options.host}:${options.port}/`);
+const server = serverOf(options, bench).listen(options.port, options.host, () => {
+  // The port it has, which is not the one asked for when none was (`--port=0`).
+  console.log(`The explorer of ${options.suite} is at ${addressOf(options.host, (server.address() as AddressInfo).port)}`);
   if (bench) console.log(`It runs what its page asks, against ${bench.config.api}${bench.config.mayEmptyTheDatabase ? '' : ', whose database it does not empty: no case is run, and only what is entered by GET is called'}.`);
 });
