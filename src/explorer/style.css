@@ -123,13 +123,15 @@ h2.group{margin-top:44px}
 h3.group{font:600 13px/1.4 var(--sans);font-variation-settings:var(--opsz);letter-spacing:.08em;text-transform:uppercase}
 .group .m.s{text-align:right;font:400 13px/1.4 var(--sans);font-variation-settings:var(--opsz);letter-spacing:0;text-transform:none}
 .citizens.none{display:none}
-.scroll{overflow-x:auto}
+/* A table reaches a little past its text on both sides: the tint of a row, hovered or named by the address, has air around what it holds, and the text stays in line with what is above it. */
+.scroll{--bleed:10px;overflow-x:auto;margin:0 calc(-1*var(--bleed))}
 table.t{width:100%;font-size:14.5px;line-height:1.45;border-collapse:collapse}
 table.t th{font-size:12px;font-weight:600;color:var(--muted);padding:6px 14px 6px 0;white-space:nowrap;border-bottom:1px solid var(--rule);text-align:left;vertical-align:bottom}
 table.t td{padding:8px 14px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:break-word}
 table.t td:has(.j-p){overflow-wrap:anywhere}
 table.t td .m.s{white-space:nowrap}
-table.t th:last-child,table.t td:last-child{padding-right:0}
+table.t th:first-child,table.t td:first-child{padding-left:var(--bleed)}
+table.t th:last-child,table.t td:last-child{padding-right:var(--bleed)}
 table.t tr.has-fd{cursor:pointer}
 table.t tr.has-fd:hover>td{background:var(--hover)}
 .mk{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10.5px;line-height:1;cursor:help;color:var(--on-accent);background:var(--green)}
