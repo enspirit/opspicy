@@ -72,8 +72,8 @@ bin/opspicy serve example/suite --report=last.json --api        # http://127.0.0
 | | The state is observed: `_.before`. |
 | **When** | The operation is called once, through the front door, with the input. What it started and did not wait for is waited for. |
 | **Then** | The state is observed again: `_.after`. |
-| an example | Every precondition held before the call · the answer has the status said, and is of the type said · every postcondition holds · an observation, and any route entered by `GET`, changed nothing. |
-| a counterexample | The precondition it is `for` did not hold, and every other did · it is refused with the status and the code said, as the type refusals have · **nothing changed**: every route of the state and every relation is as it was. |
+| an example | Every precondition held before the call · the answer has the status said, and is of the type said, when the operation names one: a text is not a number there, nor true or false · every postcondition holds · an observation, and any route entered by `GET`, changed nothing. |
+| a counterexample | The precondition it is `for` did not hold, and every other did (one that a condition gives is not asked the second: who violates a condition, somebody not signed in say, violates more) · it is refused with the status and the code said, as the type refusals have · **nothing changed**: every route of the state and every relation is as it was. |
 
 Nothing is instrumented: a precondition is never *made* to hold. A case chooses its Background, and what is checked is that the preconditions are what the case says they are.
 
@@ -82,7 +82,7 @@ Nothing is instrumented: a precondition is never *made* to hold. A case chooses 
 | | Checks | Reads |
 | --- | --- | --- |
 | **complete** | Every clause that has a formaldef. | The routes of the state, and the relations of the database. |
-| **fast** (`--fast`) | What must hold: every clause but those marked `(+)`, which it tells. | The routes of the state, and nothing behind the front door. "Nothing changed" is then said of the routes alone. |
+| **fast** (`--fast`) | What must hold: every clause but those marked `(+)`, which it tells. | The routes of the state, and no relation. "Nothing changed" is then said of the routes alone. What the configuration's `atRest` asks of the database is still asked. |
 
 The fast run is the system as a black box: it passes whatever the schema is, so it is the one that must stay as it is when the system is rebuilt inside. A clause that reads the database is checked in the complete run only, and [says so](doc/suite.md#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it).
 
@@ -116,11 +116,13 @@ What of the suite is run, and how much of it is told, is asked through the envir
 | `ROBUST=no\|only\|generated` | Only the examples; only the counterexamples; only those the conditions give. |
 | `FAILFAST=yes` | Stops at the first case that fails. |
 | `FAST=yes` | [The fast run](#two-runs); `--fast` says the same. |
-| `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest, who signed in, and what each route of the state told whom, before and after. Each of these lines begins with how long that step took: putting the database in the seed, a wait, a call. What is sent and answered to sign in is never shown. `WARN` tells only the cases that fail. |
+| `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest, who signed in, and what each route of the state told whom, before and after. Each of these lines begins with how long that step took: putting the database in the seed, a wait, a call. What the runner sends and is answered to sign an actor in is never shown; a case that is itself a sign-in is shown as any case is. `WARN` tells only the cases that fail. |
 
-They combine: `O=boards ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood (`ROBUST=maybe`) stops the run before anything is called, and so does asking for what no case is. A run that was narrowed says so in its last lines.
+They combine: `O=boards ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood stops the run before anything is called: `ROBUST=maybe`, a `LOG_LEVEL` that is none of `WARN`, `INFO`, `DEBUG` and `TRACE`, a flag the command does not have, a second directory. So does asking for what no case is. A run that was narrowed says so in its last lines.
 
-It answers 0 when every case that was run passes, 1 when one does not, 2 when the suite cannot be read or run.
+It answers 0 when every case that was run passes, 1 when one does not, and 2 when nothing could be run, with a sentence saying why and before any case is: the suite cannot be read; it has no `config.ts`, or one that fails; the configuration does not say the database may be emptied; the report cannot be written where it is asked; the database or the system does not answer. The system is asked once for that, `GET` on its front door, whatever it answers.
+
+A system that stops answering during the run is not that: each case then could not be run, which is a case that does not pass.
 
 ### The image
 
@@ -234,10 +236,22 @@ What the notation cannot say yet:
 - **What an area says is known to every area**: a condition by its sentence, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
 - **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it.
 - **An agent is who calls.** What performs an operation without being asked (the server on its clock, say) has no entry to call, and is not an agent of `agents.yml`.
-- **An operation with no example gets no counterexample from a condition.**
+- **An operation with no example gets no counterexample from a condition**, which gives its first example to who violates it. And one written by hand does not stand in for it: who is not signed in violates more than the one precondition a counterexample is `for`. So that such an operation refuses a visitor is shown by no case.
+- **`PATCH` is not a method an `entry` says.**
+- **A type that is one of several is tried in their order.** Under `Int|String`, `"12"` is refused as a text given for a number; under `String|Int` it is a text.
 - **Elo has no pattern**: "is an address" is approximated.
 - **A Background is a seed of the database.** What else the world holds (a mail server, say) is not put back between cases.
 - **`atRest` looks at the database.** Work a system starts without leaving a trace there is not waited for.
+
+What the runner does not do yet:
+
+- **"Nothing changed" is said of what was observed.** A requester whom every route of the state refuses is told nothing, before and after: where no relation is read (the fast run) and nobody looks on, a counterexample called by them shows that it is refused as said, and nothing of what the call left. A clause that names `seenBy.<actor>` has somebody look on.
+- **A call has no time limit of its own**, nor a question asked of the database: a system that hangs holds a case for as long as Node waits.
+- **An origin is a case's own within one run.** Given an `originHeader`, two runs may call from the same origins, and whoever looks on calls from the requester's.
+- **A cookie is kept until it is taken back by name**: when it expires is not read.
+- **`atRest` needs a `database`**, and is not waited for without one. It is waited for after any call that is not a `GET` and was not refused.
+- **Gaps are not told at `LOG_LEVEL=WARN`**, and asking for one operation that has no case answers that nothing was run, without its gap.
+- **At `TRACE`, the path of the call that signs somebody in is shown**: a configuration that signs in by an address holding a token shows it there.
 
 ## Licence
 
