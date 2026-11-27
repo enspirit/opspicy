@@ -4,12 +4,13 @@
 //
 // The API changes things: a run empties a database. So it is offered on this machine only, to
 // the page this server gave: a request that names another host, or comes from another origin, is
-// refused, and so is a body that is not what the page sends.
+// refused, and so is a body that is not what the page sends (machine.ts). The page itself is
+// refused to a host that is not this machine, wherever the server is offered on this machine only.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { call, health, review, run } from './api.ts';
 import type { Bench, Told } from './api.ts';
-import { ownPage } from './machine.ts';
+import { isLoopback, ownPage } from './machine.ts';
 import { documentAt } from './site.ts';
 import type { Options } from './site.ts';
 
@@ -73,6 +74,7 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
   };
 }
 
+const ELSEWHERE = 'This explorer is served on this machine, and read there by a name of it: localhost, 127.0.0.1, [::1].\n';
 const READ_ONLY = async (): Promise<Told> => refused(404, 'This explorer is served to be read: it runs nothing. Serve it with --api, on this machine.');
 
 function page(request: IncomingMessage, response: ServerResponse, path: string, options: Options): void {
@@ -97,12 +99,16 @@ function failing(response: ServerResponse, type: string, said: string): (error: 
 /** The server of an explorer: of its page, and of the API when a bench is given to run on. */
 export function serverOf(options: Options, bench: Bench | null): Server {
   const api = bench ? apiOf(bench) : READ_ONLY;
+  // Offered on this machine, it is read by a name of this machine: a name of another site that
+  // was made to lead here (DNS rebinding) would let a page of that site read the specification.
+  const here = isLoopback(options.host);
   return createServer((request, response) => {
     const path = (request.url ?? '/').split('?')[0] ?? '/';
     if (path.startsWith('/api/')) {
       const failed = failing(response, 'application/json', JSON.stringify({ refused: 'The server failed: see its log.' }));
       return void api(request, path).then(({ status, body }) => response.writeHead(status, { ...SECURED, 'content-type': 'application/json' }).end(JSON.stringify(body)), failed);
     }
+    if (here && !isLoopback(request.headers.host ?? '')) return void response.writeHead(403, TEXT).end(ELSEWHERE);
     try {
       page(request, response, path, options);
     } catch (error) {

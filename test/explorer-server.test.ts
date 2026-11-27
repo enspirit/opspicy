@@ -61,3 +61,22 @@ test('a document that cannot be written is answered as a failure, in a sentence,
     withReport.close();
   }
 });
+
+test('offered on this machine, the page is read by a name of this machine and by no other; offered everywhere, by any', async () => {
+  const everywhere = serverOf(optionsOf([root, '--host=0.0.0.0']), null);
+  const open = await listening(everywhere);
+  try {
+    for (const at of [port, readingPort]) {
+      for (const host of ['evil.example', `evil.example:${at}`, '127.0.0.1.evil.example', '0.0.0.0', '192.168.1.10:80']) {
+        const refused = await over(at, 'GET', '/', { host });
+        assert.deepEqual([refused.status, refused.headers['content-type']], [403, 'text/plain; charset=utf-8'], host);
+        assert.doesNotMatch(refused.body.text, /<section|op-CreateBoard/);
+        assert.equal((await over(at, 'HEAD', '/index.html', { host })).status, 403, host);
+      }
+      for (const host of [`127.0.0.1:${at}`, `localhost:${at}`, `LOCALHOST:${at}`, `[::1]:${at}`, 'localhost']) assert.equal((await over(at, 'GET', '/', { host })).status, 200, host);
+    }
+    assert.deepEqual(await Promise.all(['evil.example', 'boards.example:8080', `127.0.0.1:${open}`].map((host) => over(open, 'GET', '/', { host }).then((one) => one.status))), [200, 200, 200]);
+  } finally {
+    everywhere.close();
+  }
+});
