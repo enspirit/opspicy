@@ -1,13 +1,13 @@
-// `serve.ts` and `build.ts`, as they are run: what their arguments are read as, where the served
-// explorer is offered, and what refuses to start. The commands are processes of their own
-// (commands.ts), on a suite made on disk for the test.
+// `opspicy explorer` and `opspicy serve`, as they are run: what their arguments are read as, where
+// the served explorer is offered, and what refuses to start. The command is a process of its own
+// (command.ts), on a suite made on disk for the test.
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { optionsOf } from '../src/explorer/site.ts';
-import { command } from './commands.ts';
+import { opspicy, serving } from './command.ts';
 import { boardsSuite } from './system.ts';
 
 const root = boardsSuite();
@@ -22,20 +22,20 @@ test('the arguments are the suite, this directory when none is named, and what i
   assert.ok(Number.isNaN(optionsOf(['--port=web']).port));
 });
 
-test('build writes the one document where it is told, explorer.html when it is told nowhere, and says so', async () => {
+test('`explorer` writes the one document where it is told, explorer.html when it is told nowhere, and says so', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'opspicy-out-'));
-  const named = await command('build', [root, `--out=${join(cwd, 'boards.html')}`, '--name=boards', '--version=4f2c1ab', '--runner=npm run it'], { cwd }).ended;
+  const named = await opspicy(['explorer', root, `--out=${join(cwd, 'boards.html')}`, '--name=boards', '--version=4f2c1ab', '--runner=npm run it'], {}, cwd);
   assert.deepEqual([named.code, named.err], [0, '']);
   assert.match(named.out, /^The explorer of \S+ is written to \S+boards\.html: \d+\.\d\d MB\n$/);
   const { generated, ...meta } = metaOf(readFileSync(join(cwd, 'boards.html'), 'utf8'));
   assert.deepEqual(meta, { name: 'boards', version: '4f2c1ab', runner: 'npm run it', run: null });
   assert.equal(new Date(String(generated)).toISOString(), generated);
-  assert.equal((await command('build', [root], { cwd }).ended).code, 0);
+  assert.equal((await opspicy(['explorer', root], {}, cwd)).code, 0);
   assert.equal(existsSync(join(cwd, 'explorer.html')), true);
 });
 
-test('serve says where it is, on this machine unless told otherwise, and what it serves is the document', async () => {
-  const served = command('serve', [root, '--port=0', '--name=boards']);
+test('`serve` says where it is, on this machine unless told otherwise, and what it serves is the document', async () => {
+  const served = serving([root, '--port=0', '--name=boards']);
   try {
     const address = await served.address;
     assert.match(String(address), /^http:\/\/127\.0\.0\.1:[1-9]\d*\/$/);
@@ -49,7 +49,7 @@ test('serve says where it is, on this machine unless told otherwise, and what it
 
 test('with --api it is offered on this machine only: a host that is every interface, or another machine, keeps it from starting', async () => {
   for (const host of ['0.0.0.0', '::', '192.168.1.10', 'evil.example', '']) {
-    const refused = await command('serve', [root, '--api', `--host=${host}`, '--port=0'], { env: SYSTEM }).ended;
+    const refused = await serving([root, '--api', `--host=${host}`, '--port=0'], SYSTEM).ended;
     assert.deepEqual([refused.code, refused.out], [2, ''], host);
     assert.match(refused.err, /^The API runs cases, which empties a database: it is offered on this machine only, not on /, host);
   }
@@ -62,7 +62,7 @@ test('with --api it starts on this machine by any of its names, and answers its 
       t.diagnostic('this machine has no ::1: --host=::1 is held by the table of machine.ts alone');
       continue;
     }
-    const served = command('serve', [root, '--api', `--host=${host}`, '--port=0'], { env: SYSTEM });
+    const served = serving([root, '--api', `--host=${host}`, '--port=0'], SYSTEM);
     try {
       const address = await served.address;
       assert.match(String(address), host === '::1' ? /^http:\/\/\[::1\]:\d+\/$/ : new RegExp(`^http://${host.replace(/\./g, '\\.')}:\\d+/$`), host);
@@ -76,7 +76,7 @@ test('with --api it starts on this machine by any of its names, and answers its 
 
 test('a port that is none keeps it from starting, with a sentence and no trace', async () => {
   for (const port of ['web', '70000', '-1', '80.5']) {
-    const refused = await command('serve', [root, `--port=${port}`]).ended;
+    const refused = await serving([root, `--port=${port}`]).ended;
     assert.deepEqual([refused.code, refused.err], [2, `--port says where the explorer is served, a number: got --port=${port}.\n`], port);
   }
 });
