@@ -18,8 +18,8 @@ interface Calling {
   addressedBy(path: string, input: unknown): { path: string; rest: Record<string, unknown> | null; missing: string[] };
   queryOf(rest: Record<string, unknown> | null): string;
   requestOf(call: { method: string; path: string }, input: unknown): Request;
-  holdsSecret(value: unknown): boolean;
-  masked(value: unknown): unknown;
+  variableOf(name: string): string;
+  masked(value: unknown, mark: string): unknown;
   curlOf(call: { method: string; path: string }, input: unknown, connection: { target: string; token: boolean; headers: string[] }): string;
   headersOf(text: string): { headers: Record<string, string>; problems: string[] };
   headersKept(value: unknown): Record<string, string>;
@@ -28,7 +28,7 @@ interface Calling {
   whyNotSent(request: { missing: string[] }, target: string): string;
 }
 
-const calling: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, holdsSecret, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent };`)();
+const calling: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent };`)();
 
 test('the page addresses a call as the runner does: the route filled from the input, the rest the query of a GET or the body', () => {
   const inputs: [string, unknown][] = [['/api/boards/:id', { id: 7, name: 'a b' }], ['/api/boards', { q: 'a&b', page: 2, none: null }], ['/api/a/:x/b/:y', { x: 'é/1', y: 2 }], ['/api/boards', null], ['/api/boards', {}]];
@@ -50,9 +50,7 @@ test('a part of the route the input does not give stays as written, and is told:
 
 test('a command that is copied holds nothing secret: a variable stands for the token, for each header and for each secret of the input', () => {
   const input = { email: "o'neil@x.example", password: 'a-password', profile: { clientSecret: 's3', age: 3 }, tokens: [{ passwd: 'p' }] };
-  assert.equal(calling.holdsSecret(input), true);
-  assert.equal(calling.holdsSecret({ email: 'a', password: 3 }), false);
-  assert.deepEqual(calling.masked(input), { email: "o'neil@x.example", password: '$PASSWORD', profile: { clientSecret: '$CLIENTSECRET', age: 3 }, tokens: [{ passwd: '$PASSWD' }] });
+  assert.deepEqual(calling.masked(input, 'here.'), { email: "o'neil@x.example", password: 'here.PASSWORD.', profile: { clientSecret: 'here.CLIENTSECRET.', age: 3 }, tokens: [{ passwd: 'here.PASSWD.' }] });
   const curl = calling.curlOf({ method: 'POST', path: '/api/auth/login' }, input, { target: 'https://saras.example', token: true, headers: ['X-Api-Key'] });
   assert.equal(
     curl,
@@ -67,6 +65,12 @@ test('a command that is copied holds nothing secret: a variable stands for the t
   );
   assert.doesNotMatch(curl, /a-password|s3"/);
   assert.equal(calling.curlOf({ method: 'GET', path: '/api/reset/:secret' }, { secret: 'abc', q: 1 }, { target: '', token: false, headers: [] }), `curl -X GET "$TARGET"'/api/reset/'"$SECRET"'?q=1' \\\n  -H 'Accept: application/json'`);
+});
+
+test('a variable is named after what it stands for, as a shell reads a name: a letter or "_" first, then letters, digits and "_"', () => {
+  const names = ['password', 'X-Api-Key', 'clientSecret', '_secret', '9-lives', '2secret', 'pass word!', '$FOO', '--', ''];
+  assert.deepEqual(names.map(calling.variableOf), ['PASSWORD', 'X_API_KEY', 'CLIENTSECRET', '_SECRET', '_9_LIVES', '_2SECRET', 'PASS_WORD_', '_FOO', 'VALUE', 'VALUE']);
+  for (const name of names) assert.match(calling.variableOf(name), /^[A-Z_][A-Z0-9_]*$/);
 });
 
 test('the headers of a connection are a line each, and a line that is none is told', () => {
