@@ -97,6 +97,9 @@ export const placeholders = (path: string): string[] => [...path.matchAll(/:(\w+
 /** Data that has names: what a route takes its parts from, and what a query is made of. A list or a text has none. */
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
+/** A part that is no name: left as it is when the route is encoded, and followed when it is called, `/api/nothing/../boards` is `/api/boards`. */
+const LEADS_ELSEWHERE = ['.', '..'];
+
 /**
  * The path with its parts filled from the input, and what is left of the input to send. An input
  * that is no record (a list, a text, a number) fills no part and is left whole. A part is one the
@@ -106,9 +109,10 @@ export function addressed(path: string, input: unknown): { path: string; rest: u
   const given: Record<string, unknown> = isRecord(input) ? { ...input } : {};
   const filled = path.replace(/:(\w+)/g, (_all, name: string) => {
     if (!Object.hasOwn(given, name) || given[name] === undefined || given[name] === null) throw new Error(`the input gives no "${name}" for ${path}`);
-    const part = encodeURIComponent(String(given[name]));
+    const part = String(given[name]);
+    if (LEADS_ELSEWHERE.includes(part)) throw new Error(`the input gives "${part}" as "${name}" for ${path}: it would lead to another route`);
     delete given[name];
-    return part;
+    return encodeURIComponent(part);
   });
   return { path: filled, rest: isRecord(input) ? given : input ?? null };
 }

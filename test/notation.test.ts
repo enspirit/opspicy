@@ -76,6 +76,11 @@ test('a part of the route is one the input itself gives, and not what every reco
   assert.deepEqual(addressed('/api/boards/:constructor', { constructor: 'x' }), { path: '/api/boards/x', rest: {} });
 });
 
+test('a part of the route that would lead to another route is refused, and nothing is called', () => {
+  for (const part of ['.', '..']) assert.throws(() => addressed('/api/boards/:id/emails', { id: part }), new RegExp(`the input gives "${part.replaceAll('.', '\\.')}" as "id" for /api/boards/:id/emails: it would lead to another route`), part);
+  assert.deepEqual([addressed('/api/boards/:id', { id: '...' }).path, addressed('/api/boards/:id', { id: '../x' }).path, addressed('/api/boards/:id', { id: '%2e%2e' }).path], ['/api/boards/...', '/api/boards/..%2Fx', '/api/boards/%252e%252e']);
+});
+
 test('what is left of the input of a route that reads is its query', () => {
   assert.equal(queryOf({ box: 'todo', search: 'a b' }), '?box=todo&search=a%20b');
   assert.equal(queryOf({ box: null }), '');
