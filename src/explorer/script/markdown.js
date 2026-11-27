@@ -4,6 +4,11 @@
 //
 // Each note names its item three ways: `ref`, its anchor in the explorer; `source`, the file and
 // the line that declare it; `quote`, its text as written. Nothing of a connection is ever here.
+//
+// The file has a structure its readers rely on: a `##` section per note, then its keys, then its
+// text. Nothing a note, a sentence or a formaldef says can be taken for that structure: a value
+// is on one line, code is between more backticks than it holds, and a note with a line that
+// reads as a heading, a fence or a key is written as a block quote.
 
 /** What a note is. */
 const NOTE_KINDS = ['comment', 'question', 'issue', 'suggestion'];
@@ -51,30 +56,63 @@ function countLine(notes) {
   return `${notes.length}${said ? ` (${said})` : ''}`;
 }
 
-/** A formaldef of one line is inline; a longer one is a block of Elo, under its key. */
-const formaldefLine = (formaldef) => (formaldef.includes('\n') ? `- formaldef:\n\n  \`\`\`elo\n${formaldef.replace(/^/gm, '  ')}\n  \`\`\`` : `- formaldef: \`${formaldef}\``);
+/** The longest row of backticks a text holds. */
+const backticks = (text) => Math.max(0, ...(text.match(/`+/g) || []).map((row) => row.length));
+
+/** A text as code on a line: between more backticks than it holds in a row, and set apart from them when it begins or ends with one. */
+function code(text) {
+  const said = oneLine(text);
+  const fence = '`'.repeat(backticks(said) + 1);
+  const apart = /^`|`$/.test(said) ? ' ' : '';
+  return `${fence}${apart}${said}${apart}${fence}`;
+}
+
+/** A formaldef of one line is inline; a longer one is a block of Elo, under its key, in a fence longer than any row of backticks it holds. */
+function formaldefLine(formaldef) {
+  if (!formaldef.includes('\n')) return `- formaldef: ${code(formaldef)}`;
+  const fence = '`'.repeat(Math.max(3, backticks(formaldef) + 1));
+  return `- formaldef:\n\n  ${fence}elo\n${formaldef.replace(/^/gm, '  ')}\n  ${fence}`;
+}
+
+/** The keys of a section, by their name. */
+const KEYS = ['ref', 'kind', 'operation', 'area', 'source', 'quote', 'formaldef', 'changed'];
 
 /**
  * The keys of an item, always in this order; one that does not apply is left out, never written
  * empty. `changed` is last, and there when the item at this `ref` no longer says what it said
  * when the note was taken: it names which of `quote` and `formaldef` the specification says
- * otherwise now, and the item is then told as it was.
+ * otherwise now, and the item is then told as it was. A quote is between `"`, with `\` before
+ * each `"` and each `\` of its own.
  */
 function keysOf(item, changed = []) {
   return [
-    `- ref: \`${item.ref}\``,
-    `- kind: ${item.kind}${item.where ? ` (${item.where})` : ''}`,
-    item.operation && `- operation: \`${item.operation}\``,
-    item.area && `- area: \`${item.area}\``,
-    item.source && `- source: \`${item.source}\``,
-    item.quote && `- quote: "${item.quote.replace(/"/g, '\\"')}"`,
+    `- ref: ${code(item.ref)}`,
+    `- kind: ${oneLine(item.kind)}${item.where ? ` (${oneLine(item.where)})` : ''}`,
+    item.operation && `- operation: ${code(item.operation)}`,
+    item.area && `- area: ${code(item.area)}`,
+    item.source && `- source: ${code(item.source)}`,
+    item.quote && `- quote: "${oneLine(item.quote).replace(/[\\"]/g, '\\$&')}"`,
     item.formaldef && formaldefLine(item.formaldef),
     changed.length && `- changed: ${changed.join(', ')}`,
   ].filter(Boolean);
 }
 
-/** One note, as a section: its number, its kind and what it is about, the keys of its item, then its text as typed. */
-const sectionOf = (note, number, level) => [`${level} ${number}. ${note.kind} · ${note.item.title}`, '', ...keysOf(note.item, note.changed), '', note.text.trim(), ''];
+/** A line of a note that could be taken for the structure of the file: a heading, a quote, a fence, a rule, a key of a section. */
+const STRUCTURE = new RegExp(`^\\s*(#|>|\`\`\`|~~~|([-=*_])\\2{2,}\\s*$|- (${KEYS.join('|')}):)`);
+
+/**
+ * The text of a note, as lines: as typed. One that holds a line that could be taken for the
+ * structure of the file is a block quote instead, `> ` before each of its lines: it reads the
+ * same, and no line of it begins a section, a key or a fence. Take `> ` off each line, and it
+ * is the note as typed.
+ */
+function textOf(text) {
+  const lines = text.trim().split('\n');
+  return lines.some((line) => STRUCTURE.test(line)) ? lines.map((line) => (line ? `> ${line}` : '>')) : lines;
+}
+
+/** One note, as a section: its number, its kind and what it is about, the keys of its item, then its text. */
+const sectionOf = (note, number, level) => [`${level} ${number}. ${note.kind} · ${oneLine(note.item.title)}`, '', ...keysOf(note.item, note.changed), '', ...textOf(note.text), ''];
 
 const GONE = ['## No longer in the specification', '', 'The specification this explorer was written from has none of these items any more. Each is told', 'as it was when its note was taken.', ''];
 
@@ -89,8 +127,8 @@ function reviewOf({ meta, exported, notes }) {
   const head = [
     '# Specification review',
     '',
-    `- specification: ${meta.name}`,
-    meta.version ? `- version: ${meta.version}` : null,
+    `- specification: ${oneLine(meta.name)}`,
+    meta.version ? `- version: ${oneLine(meta.version)}` : null,
     `- tests: ${runLine(meta.run)}`,
     `- exported: ${exported.toISOString().replace(/\.\d+Z$/, 'Z')}`,
     `- notes: ${countLine(notes)}`,
