@@ -104,10 +104,12 @@ test('a filter keeps what holds every word, wherever, whatever the case', () => 
   assert.equal(ranking.holdsAll('anything', []), true);
 });
 
-test('the card says kind, name, what is said and the formaldef without its ids, and goes under the link, over it, or inside the window', () => {
+test('the card says kind, name, what is said and the formaldef as its row shows it, and goes under the link, over it, or inside the window', () => {
   const entry = { h: 'condition-x', k: 'Condition', n: 'x', x: 'A <b> thing.' };
   assert.equal(peeking.peekHtml(entry, ''), '<span class="k">Condition</span><b>x</b><p>A &lt;b&gt; thing.</p>');
-  assert.equal(peeking.peekHtml({ ...entry, x: '' }, '<a id="n" href="#a">a</a>'), '<span class="k">Condition</span><b>x</b><pre class="elo"><a href="#a">a</a></pre>');
+  // What a formaldef says is not rewritten: one that speaks of ` id="…"`, in a text of its own, keeps it and the link after it.
+  const formal = `attr == ' id="' + <a class="ref" href="#function-board">board</a>(1) + '"'`;
+  assert.equal(peeking.peekHtml({ ...entry, x: '' }, formal), `<span class="k">Condition</span><b>x</b><pre class="elo">${formal}</pre>`);
   const view = { width: 1000, height: 600 };
   const card = { width: 300, height: 100 };
   assert.deepEqual(peeking.peekPlace({ left: 50, top: 100, bottom: 120 }, card, view), { left: 50, top: 128 });

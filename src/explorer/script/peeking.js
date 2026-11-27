@@ -1,10 +1,10 @@
 // What the card of a link says and where it goes. Pure: the entry and the rectangles are given,
 // nothing of the page is read, so a table of cases holds it outside a browser.
 
-/** The card of an entry: its kind, its name, what it says, and its formaldef when it has one (already HTML). */
+/** The card of an entry: its kind, its name, what it says, and its formaldef when it has one (already HTML, as its own row shows it: a formaldef holds no id, and nothing of it is rewritten here). */
 function peekHtml(entry, formalHtml) {
   const said = entry.x ? `<p>${esc(entry.x)}</p>` : '';
-  const formal = formalHtml ? `<pre class="elo">${formalHtml.replace(/ id="[^"]*"/g, '')}</pre>` : '';
+  const formal = formalHtml ? `<pre class="elo">${formalHtml}</pre>` : '';
   return `<span class="k">${esc(entry.k)}</span><b>${esc(entry.n)}</b>${said}${formal}`;
 }
 
