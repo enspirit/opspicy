@@ -1,0 +1,98 @@
+// What a page asks of the served explorer, found in the suite: tables of what is asked, and of
+// what is found or refused. Pure: the suite of the example is read once, and given.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { callAsked, isTold, runAsked, stopping } from '../src/explorer/asking.ts';
+import type { Told } from '../src/explorer/asking.ts';
+import { readSuite } from '../src/files.ts';
+import type { Suite } from '../src/suite.ts';
+import { boardsSuite } from './system.ts';
+
+const root = boardsSuite();
+const suite = readSuite(root);
+const [create, enter, rename] = ['CreateBoard', 'Enter', 'RenameBoard'].map((name) => suite.operations.find((one) => one.name === name)!);
+const refusal = (found: object): [number, string] | null => (isTold(found) ? [found.status, (found.body as { refused: string }).refused] : null);
+const withProblems = (...problems: string[]): Suite => ({ ...suite, problems });
+
+test('the suite these tables are said of reads', () => assert.deepEqual([suite.problems, suite.operations.length], [[], 4]));
+
+test('a run is asked by the anchor of a case, in a mode: the one asked, that of the last run, the fast one', () => {
+  const cases: [unknown, 'fast' | 'complete' | null, [string, string, string]][] = [
+    [{ case: 'case-CreateBoard-examples-1' }, null, ['CreateBoard', 'a member makes a board', 'fast']],
+    [{ case: 'case-CreateBoard-examples-1' }, 'complete', ['CreateBoard', 'a member makes a board', 'complete']],
+    [{ case: 'case-CreateBoard-examples-1', mode: 'fast' }, 'complete', ['CreateBoard', 'a member makes a board', 'fast']],
+    [{ case: 'case-CreateBoard-examples-1', mode: null }, 'complete', ['CreateBoard', 'a member makes a board', 'complete']],
+    [{ case: 'case-CreateBoard-ReqPre-1-violated', mode: 'complete' }, null, ['CreateBoard', 'called as visitor', 'complete']],
+    [{ case: 'case-ListBoards-examples-1' }, null, ['ListBoards', 'a member reads the boards of the seed', 'fast']],
+  ];
+  for (const [asked, last, expected] of cases) {
+    const found = runAsked(suite, root, asked, last);
+    assert.deepEqual(isTold(found) ? found : [found.operation.name, found.kase.description, found.mode], expected, JSON.stringify(asked));
+  }
+});
+
+test('what is not asked as a run, or names no case, is refused with why', () => {
+  const HOW = 'A run is asked as { case, mode }: the anchor of a case, and "fast" or "complete".';
+  const cases: [unknown, [number, string]][] = [
+    [{ case: 'case-Nothing-examples-1' }, [404, 'The specification has no case at "case-Nothing-examples-1".']],
+    [{ case: '__proto__' }, [404, 'The specification has no case at "__proto__".']],
+    [{ case: 'op-CreateBoard' }, [404, 'The specification has no case at "op-CreateBoard".']],
+    [{ case: 'case-CreateBoard-examples-1', mode: 'thorough' }, [400, HOW]],
+    [{ case: 'case-CreateBoard-examples-1', mode: ['fast'] }, [400, HOW]],
+    [{ case: 7 }, [400, HOW]],
+    [{}, [400, HOW]],
+    ['case-CreateBoard-examples-1', [400, HOW]],
+    [['case-CreateBoard-examples-1'], [400, HOW]],
+    [null, [400, HOW]],
+  ];
+  for (const [asked, expected] of cases) assert.deepEqual(refusal(runAsked(suite, root, asked, null)), expected, JSON.stringify(asked));
+});
+
+test('nothing is run of a suite that cannot be read, as the runner runs nothing of it: any problem stops a case, but one of the file of another operation', () => {
+  const parsed = `${join(root, 'specification', rename.file)}: Nested mappings are not allowed in compact mappings at line 3, column 14`;
+  const cases: [string, string[], string[]][] = [
+    ['none', [], []],
+    ['of its own file', [`${create.file}: "entry" is missing`], [`${create.file}: "entry" is missing`]],
+    ['of its own file, which could not be parsed', [parsed.replace(rename.file, create.file)], [parsed.replace(rename.file, create.file)]],
+    ['of the file of another operation', [`${rename.file}: "entry" is missing`, `${enter.file}: line 9: an empty line sets a case apart from the one before`, parsed], []],
+    ['of a file whose name ends as its own does', [`x${create.file}: "entry" is missing`, `other/${create.file}: x`], [`x${create.file}: "entry" is missing`, `other/${create.file}: x`]],
+    ['that names the file of another inside its sentence', [`world.yml: actor "x" says ${rename.file}: nothing`], [`world.yml: actor "x" says ${rename.file}: nothing`]],
+    ['of what the suite says of itself', ['world.yml: actor "member" says the agent they are: "is"', 'areas.yml: boards/ is not an area it describes'], ['world.yml: actor "member" says the agent they are: "is"', 'areas.yml: boards/ is not an area it describes']],
+    ['of the words, the types, and two files of one name', ['function "board": it is true or false', 'the types: x', 'two files specify the operation "RenameBoard"'], ['function "board": it is true or false', 'the types: x', 'two files specify the operation "RenameBoard"']],
+  ];
+  for (const [what, problems, expected] of cases) assert.deepEqual(stopping(withProblems(...problems), create, root), expected, what);
+  const stopped = runAsked(withProblems('notes.txt is not read: a specification holds its areas', 'the types: x', `${rename.file}: y`), root, { case: 'case-CreateBoard-examples-1' }, null);
+  assert.deepEqual(refusal(stopped), [400, 'The specification cannot be read, and nothing of it is run until it is: notes.txt is not read: a specification holds its areas (and 1 more)']);
+  assert.equal(isTold(runAsked(withProblems(`${rename.file}: y`), root, { case: 'case-CreateBoard-examples-1' }, null)), false);
+  assert.deepEqual(refusal(runAsked(withProblems(`${rename.file}: y`), root, { case: 'case-RenameBoard-examples-1' }, null)), [400, `The specification cannot be read, and nothing of it is run until it is: ${rename.file}: y`]);
+});
+
+test('a call is asked by the anchor of an operation, with an input, as somebody of the world: the first who is its agent when nobody is named', () => {
+  const cases: [unknown, [string, string, unknown, unknown] | Told][] = [
+    [{ operation: 'op-CreateBoard', input: { name: 'x' } }, ['CreateBoard', 'member', { name: 'member', pass: 's3cret-of-member' }, { name: 'x' }]],
+    [{ operation: 'op-CreateBoard', input: { name: 'x' }, actor: 'visitor' }, ['CreateBoard', 'visitor', null, { name: 'x' }]],
+    [{ operation: 'op-Enter', input: 'text' }, ['Enter', 'member', { name: 'member', pass: 's3cret-of-member' }, 'text']],
+    [{ operation: 'op-ListBoards' }, ['ListBoards', 'member', { name: 'member', pass: 's3cret-of-member' }, null]],
+    [{ operation: 'op-ListBoards', actor: 7 }, ['ListBoards', 'member', { name: 'member', pass: 's3cret-of-member' }, null]],
+  ];
+  for (const [asked, expected] of cases) {
+    const found = callAsked(suite, asked);
+    assert.deepEqual(isTold(found) ? found : [found.operation.name, found.actor, found.held, found.input], expected, JSON.stringify(asked));
+  }
+});
+
+test('what names no operation, or nobody of the world, is not called, with why', () => {
+  const nobody: Suite = { ...suite, model: { ...suite.model, actors: [] } };
+  const cases: [Suite, unknown, [number, string]][] = [
+    [suite, { operation: 'op-Nothing', input: {} }, [404, 'The specification has no operation at "op-Nothing".']],
+    [suite, { operation: null }, [404, 'The specification has no operation at "null".']],
+    [suite, {}, [404, 'The specification has no operation at "undefined".']],
+    [suite, [], [404, 'The specification has no operation at "undefined".']],
+    [suite, { operation: 'op-CreateBoard', actor: 'nobody' }, [400, 'Nobody is called "nobody" in the world.']],
+    [suite, { operation: 'op-CreateBoard', actor: 'constructor' }, [400, 'Nobody is called "constructor" in the world.']],
+    [suite, { operation: 'op-CreateBoard', actor: '__proto__' }, [400, 'Nobody is called "__proto__" in the world.']],
+    [nobody, { operation: 'op-CreateBoard' }, [400, 'Nobody of the world is Member: say who calls.']],
+  ];
+  for (const [given, asked, expected] of cases) assert.deepEqual(refusal(callAsked(given, asked)), expected, JSON.stringify(asked));
+});

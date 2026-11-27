@@ -131,6 +131,24 @@ test('an operation is called once as an actor of the world, the route filled fro
   assert.equal((await asked(call(bench, { operation: 'op-Nothing', input: {} }))).status, 404);
 });
 
+test('nothing is run from the page of a suite that cannot be read, as the runner runs nothing of it; the file of another operation does not stop a case', async () => {
+  const other = boardsSuite();
+  const there: Bench = { ...bench, root: other };
+  const [notes, renaming, entering] = ['notes.txt', 'boards/operations/RenameBoard.yml', 'boards/operations/Enter.yml'].map((file) => join(other, 'specification', file)) as [string, string, string];
+  const seeded = keeper.seeded();
+  writeFileSync(notes, 'What the suite does not read.');
+  const unread = await asked(run(there, { case: 'case-CreateBoard-examples-1' }));
+  assert.deepEqual([unread.status, /^The specification cannot be read, and nothing of it is run until it is: notes\.txt is not read/.test(unread.body.refused), keeper.seeded()], [400, true, seeded]);
+  rmSync(notes);
+  writeFileSync(renaming, `${readFileSync(renaming, 'utf8')}nonsense: true\n`);
+  writeFileSync(entering, 'name: [Enter\n');
+  assert.deepEqual([readSuite(other).problems.some((problem) => problem.startsWith(`${entering}: `)), readSuite(other).problems.some((problem) => problem.startsWith('boards/operations/Enter.yml: '))], [true, true]);
+  const own = await asked(run(there, { case: 'case-RenameBoard-examples-1' }));
+  assert.deepEqual([own.status, /RenameBoard\.yml: the operation: "nonsense" is not something a specification says/.test(own.body.refused), keeper.seeded()], [400, true, seeded]);
+  assert.deepEqual((await asked(run(there, { case: 'case-CreateBoard-examples-1' }))).body.result, 'passed');
+  assert.equal(keeper.seeded(), seeded + 1);
+});
+
 test('the database may be emptied where the configuration says so in so many words, and nowhere it only seems to', async () => {
   const seeded = keeper.seeded();
   for (const said of ['yes', 'true', 1, {}, undefined, null]) {
