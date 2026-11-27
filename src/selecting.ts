@@ -9,6 +9,8 @@
 //   FAST=yes            the fast run: (+) clauses are told, nothing is read behind the front door
 //   LOG_LEVEL=DEBUG     also tells what each case sent and was answered · TRACE: every call, the
 //                       sign-ins and the observations too · WARN: only what fails
+//
+// And what the command is given: one suite, --check, --fast, --report=<file>.
 import type { Case, Operation } from './suite.ts';
 
 export const ROBUST = ['all', 'no', 'only', 'generated'] as const;
@@ -47,6 +49,34 @@ export function askedOf(env: Environment, flags: string[] = []): { asked: Asked;
   if (method && !METHODS.includes(method)) problems.push(`METHOD=${said('METHOD')}: one of ${METHODS.join(', ')}`);
   const asked: Asked = { operation: said('O'), method, kase: said('CASE'), robust: among('ROBUST', ROBUST, 'all'), failfast: yes('FAILFAST'), fast: yes('FAST') || flags.includes('--fast'), log: among('LOG_LEVEL', LEVELS, 'info') };
   return { asked, problems };
+}
+
+/** What the command is given beside the environment: the suite, and what to do of it. */
+export interface Command {
+  /** The suite, a directory: this one when none is named. */
+  suite: string;
+  check: boolean;
+  /** The file the report is written to, when one is asked. */
+  report?: string;
+}
+
+const FLAGS = ['--check', '--fast'];
+const REPORT = '--report=';
+
+/**
+ * What the command is given, and what of it cannot be understood. A flag is held to what the
+ * environment is: one misspelt (`--chek`) would otherwise be a run where a reading was asked.
+ */
+export function commandOf(args: string[]): { command: Command; problems: string[] } {
+  const flags = args.filter((one) => one.startsWith('-'));
+  const suites = args.filter((one) => !one.startsWith('-'));
+  const reports = flags.filter((flag) => flag.startsWith(REPORT)).map((flag) => flag.slice(REPORT.length));
+  const problems = [
+    ...flags.filter((flag) => !FLAGS.includes(flag) && !flag.startsWith(REPORT)).map((flag) => `${flag}: one of ${FLAGS.join(', ')}, ${REPORT}<file>`),
+    ...(reports.some((file) => !file) ? [`${REPORT}: the file the report is written to`] : []),
+    ...(suites.length > 1 ? [`${suites.join(' ')}: one suite, a directory`] : []),
+  ];
+  return { command: { suite: suites[0] ?? '.', check: flags.includes('--check'), ...(reports.at(-1) ? { report: reports.at(-1) } : {}) }, problems };
 }
 
 const holds = (text: string, part: string): boolean => text.toLowerCase().includes(part.toLowerCase());

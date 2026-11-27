@@ -38,12 +38,14 @@ test('a case that does not pass: 1, with what did not hold', async () => {
 
 test('what is asked and not understood, or names no case, stops before anything is called: 2', async () => {
   const seeded = keeper.seeded();
-  const cases: [Record<string, string>, RegExp][] = [
-    [{ ROBUST: 'maybe' }, /What is asked of the run is not understood:\n {2}ROBUST=maybe: one of no, only, generated/],
-    [{ O: 'Nothing' }, /Nothing of the suite is what was asked for: no case was run\./],
+  const cases: [Record<string, string>, string[], RegExp][] = [
+    [{ ROBUST: 'maybe' }, [], /What is asked of the run is not understood:\n {2}ROBUST=maybe: one of no, only, generated/],
+    [{ O: 'Nothing' }, [], /Nothing of the suite is what was asked for: no case was run\./],
+    [{}, ['--chek'], /What is asked of the run is not understood:\n {2}--chek: one of --check, --fast, --report=<file>/],
+    [{}, ['--report', 'last.json'], /--report: one of --check, --fast, --report=<file>/],
   ];
-  for (const [asked, told] of cases) {
-    const { code, err } = await opspicy([root], { ...env, ...asked });
+  for (const [asked, flags, told] of cases) {
+    const { code, err } = await opspicy([...flags, root], { ...env, ...asked });
     assert.deepEqual([code, told.test(err)], [2, true], err);
   }
   assert.equal(keeper.seeded(), seeded);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { casesOf } from '../src/planning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { askedOf, casesAsked, narrowed, operationAsked } from '../src/selecting.ts';
+import { askedOf, casesAsked, commandOf, narrowed, operationAsked } from '../src/selecting.ts';
 import { SAID } from './said.ts';
 
 const { model } = modelOf({ ...SAID, words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
@@ -68,4 +68,18 @@ test('what is asked is understood, or nothing is run', () => {
     [{ LOG_LEVEL: 'loud' }, /LOG_LEVEL=loud: one of warn, debug, trace/],
   ];
   for (const [env, told] of cases) assert.match(askedOf(env).problems.join('\n'), told);
+});
+
+test('the command is given one suite, and the flags it knows: any other is told, and nothing is run on a guess', () => {
+  assert.deepEqual(commandOf([]), { command: { suite: '.', check: false }, problems: [] });
+  assert.deepEqual(commandOf(['a/suite', '--check', '--fast', '--report=out/last.json']), { command: { suite: 'a/suite', check: true, report: 'out/last.json' }, problems: [] });
+  assert.deepEqual(commandOf(['--report=one.json', 'a/suite']).command, { suite: 'a/suite', check: false, report: 'one.json' });
+  const cases: [string[], RegExp][] = [
+    [['a/suite', '--chek'], /^--chek: one of --check, --fast, --report=<file>$/],
+    [['--report', 'out.json', 'a/suite'], /^--report: one of --check, --fast, --report=<file>\nout\.json a\/suite: one suite, a directory$/],
+    [['a/suite', '--report='], /^--report=: the file the report is written to$/],
+    [['a/suite', '-h'], /^-h: one of/],
+    [['a/suite', 'another'], /^a\/suite another: one suite, a directory$/],
+  ];
+  for (const [args, told] of cases) assert.match(commandOf(args).problems.join('\n'), told, args.join(' '));
 });

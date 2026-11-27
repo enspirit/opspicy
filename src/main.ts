@@ -15,13 +15,14 @@ import { reportOf } from './report-file.ts';
 import { failed, operationLines, summaryLines } from './report.ts';
 import type { Ran } from './report.ts';
 import { runCase } from './running.ts';
-import { askedOf, casesAsked, narrowed, operationAsked } from './selecting.ts';
+import { askedOf, casesAsked, commandOf, narrowed, operationAsked } from './selecting.ts';
 import type { Suite } from './suite.ts';
 import { reader } from './world.ts';
 import type { Reach } from './world.ts';
 
-const root = resolve(process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? '.');
-const reportFile = process.argv.find((argument) => argument.startsWith('--report='))?.slice('--report='.length);
+const { command, problems: misgiven } = commandOf(process.argv.slice(2));
+const root = resolve(command.suite);
+const reportFile = command.report;
 
 function stop(lines: string[], code: number): never {
   for (const line of lines) console.error(line);
@@ -29,7 +30,7 @@ function stop(lines: string[], code: number): never {
 }
 
 const { asked, problems: misasked } = askedOf(process.env, process.argv);
-if (misasked.length) stop(['What is asked of the run is not understood:', ...misasked.map((problem) => `  ${problem}`)], 2);
+if (misasked.length || misgiven.length) stop(['What is asked of the run is not understood:', ...[...misgiven, ...misasked].map((problem) => `  ${problem}`)], 2);
 
 /** Setting a Background empties the database: only a stack that says its database may be emptied is run against. Said as `true` and nothing else: a text, "no" among them, is not a yes. */
 function mayEmptyOrStop(config: Configuration): void {
@@ -81,7 +82,7 @@ function problemsOf(suite: Suite): string[] {
 const suite = readSuite(root);
 const problems = problemsOf(suite);
 if (problems.length) stop(['The specifications cannot be read:', ...problems.map((problem) => `  ${problem}`)], 2);
-if (process.argv.includes('--check')) {
+if (command.check) {
   console.log(`${suite.operations.length} specifications read, ${suite.model.conditions.length} conditions, ${suite.model.definitions.length} predicates and functions`);
   process.exit(0);
 }
