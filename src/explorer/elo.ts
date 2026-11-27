@@ -1,7 +1,12 @@
 // Elo, highlighted. The token rules are those of the highlight.js grammar of Elo
 // (~/Work/elo/contrib/highlightjs-elo/elo.js), ported so the explorer needs no library and works
 // offline. Pure: text in, tokens out, and the tokens say the whole text, every character once.
+import { refsIn } from './elo-refs.ts';
+import type { About, Ref, Refs, Word } from './elo-refs.ts';
 import { esc } from './html.ts';
+
+export { refsOf } from './elo-refs.ts';
+export type { About, Refs } from './elo-refs.ts';
 
 export type Kind =
   | 'comment'
@@ -80,9 +85,43 @@ function matchAt(text: string, at: number): [Kind, string] {
   return ['text', text.charAt(at)];
 }
 
-/** The text, highlighted: each kind of token is a span of its own class, the others are plain. */
-export function eloHtml(text: string): string {
-  return tokensOf(text)
-    .map((token) => (token.kind === 'text' ? esc(token.text) : `<span class="e-${token.kind}">${esc(token.text)}</span>`))
+/** The words of the code, where they start: those of the plain tokens, never of a text, a comment or a member. */
+function wordsOf(tokens: Token[]): Word[] {
+  const words: Word[] = [];
+  let at = 0;
+  for (const token of tokens) {
+    if (token.kind === 'text') for (const found of token.text.matchAll(/[A-Za-z_]\w*/g)) words.push({ at: at + found.index, text: found[0] });
+    at += token.text.length;
+  }
+  return words;
+}
+
+/** What a token says, with the names in it that lead to a citizen as links. */
+function linked(text: string, at: number, refs: Ref[]): string {
+  let html = '';
+  let from = 0;
+  for (const ref of refs.filter((one) => one.at >= at && one.at + one.length <= at + text.length)) {
+    const start = ref.at - at;
+    html += `${esc(text.slice(from, start))}<a class="ref" href="${esc(`#${ref.anchor}`)}">${esc(text.slice(start, start + ref.length))}</a>`;
+    from = start + ref.length;
+  }
+  return html + esc(text.slice(from));
+}
+
+/**
+ * The text, highlighted: each kind of token is a span of its own class, the others are plain.
+ * Given what the suite names, a name that Elo's parser reads as a citizen leads to it (elo-refs.ts):
+ * about the citizen whose formaldef this is, which is not linked, and the parameters it is given.
+ */
+export function eloHtml(text: string, refs?: Refs, about: About = {}): string {
+  const tokens = tokensOf(text);
+  const links = refs ? refsIn(text, wordsOf(tokens), refs, about) : [];
+  let at = 0;
+  return tokens
+    .map((token) => {
+      const html = linked(token.text, at, links);
+      at += token.text.length;
+      return token.kind === 'text' ? html : `<span class="e-${token.kind}">${html}</span>`;
+    })
     .join('');
 }
