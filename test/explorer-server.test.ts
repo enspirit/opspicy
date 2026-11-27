@@ -111,3 +111,60 @@ test('the page is the same until a file of the suite changes, and shows what cha
     server.close();
   }
 });
+
+const OWN = 'The API answers the page this server gave, on this machine, and nobody else.';
+const JSON_SAID = { 'content-type': 'application/json' };
+/** What a request to the API is answered, in a word: refused as not the page's own, or let through to what it asks. */
+const through = async (method: string, path: string, headers: Record<string, string>, body?: string): Promise<'own' | 'refused'> => ((await over(port, method, path, headers, body)).body.refused === OWN ? 'refused' : 'own');
+
+test('the API answers a request that names this machine and comes from the same place, or says no origin: every other is refused before it is read', async () => {
+  const here = `127.0.0.1:${port}`;
+  const cases: [Record<string, string>, 'own' | 'refused'][] = [
+    [{}, 'own'],
+    [{ origin: `http://${here}` }, 'own'],
+    [{ host: `localhost:${port}`, origin: `http://localhost:${port}` }, 'own'],
+    [{ host: `LOCALHOST:${port}`, origin: `http://localhost:${port}` }, 'own'],
+    [{ host: `[::1]:${port}`, origin: `http://[::1]:${port}` }, 'own'],
+    [{ origin: 'null' }, 'refused'],
+    [{ origin: `http://127.0.0.1:${port + 1}` }, 'refused'],
+    [{ origin: `https://${here}` }, 'refused'],
+    [{ origin: `http://${here}/` }, 'refused'],
+    [{ origin: `http://localhost:${port}` }, 'refused'],
+    [{ origin: 'http://evil.example' }, 'refused'],
+    [{ origin: `http://${here}.evil.example` }, 'refused'],
+    [{ host: 'evil.example' }, 'refused'],
+    [{ host: `evil.example:${port}`, origin: `http://evil.example:${port}` }, 'refused'],
+    [{ host: '0.0.0.0', origin: 'http://0.0.0.0' }, 'refused'],
+  ];
+  for (const [headers, expected] of cases) {
+    assert.equal(await through('GET', '/api/health', headers), expected, JSON.stringify(headers));
+    assert.equal(await through('POST', '/api/run', { ...JSON_SAID, ...headers }, '{"case":"case-Nothing"}'), expected, JSON.stringify(headers));
+    assert.equal(await through('POST', '/api/call', { ...JSON_SAID, ...headers }, '{"operation":"op-Nothing"}'), expected, JSON.stringify(headers));
+  }
+});
+
+test('a page of another site writes no review and gets no leave to ask: what it is refused says nothing of who may', async () => {
+  const review = join(root, 'review.md');
+  rmSync(review, { force: true });
+  const foreign = { origin: 'http://evil.example' };
+  const written = await over(port, 'PUT', '/api/review', foreign, '# Specification review\n\nfrom elsewhere\n');
+  assert.deepEqual([written.status, written.body, existsSync(review)], [403, { refused: OWN }, false]);
+  const asking = await over(port, 'OPTIONS', '/api/run', { ...foreign, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' });
+  assert.deepEqual([asking.status, asking.body], [403, { refused: OWN }]);
+  for (const { headers } of [written, asking, await over(port, 'GET', '/api/health', foreign), await over(port, 'GET', '/api/health'), await over(port, 'GET', '/')]) {
+    assert.deepEqual(Object.keys(headers).filter((name) => name.startsWith('access-control-')), []);
+  }
+});
+
+test('what is asked of a run or a call is JSON said as such: a body a form of another site could send is not read as one', async () => {
+  const asked = '{"case":"case-Nothing"}';
+  const NOT_JSON = { refused: 'What is asked is JSON, said as application/json.' };
+  for (const type of ['text/plain', 'text/plain;charset=UTF-8', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'APPLICATION/JSON', undefined]) {
+    const answer = await over(port, 'POST', '/api/run', type ? { 'content-type': type } : {}, asked);
+    assert.deepEqual([answer.status, answer.body], [400, NOT_JSON], String(type));
+    assert.deepEqual((await over(port, 'POST', '/api/call', type ? { 'content-type': type } : {}, '{"operation":"op-ListBoards"}')).body, NOT_JSON, String(type));
+  }
+  for (const type of ['application/json', 'application/json; charset=utf-8']) assert.deepEqual((await over(port, 'POST', '/api/run', { 'content-type': type }, asked)).body, { refused: 'The specification has no case at "case-Nothing".' }, type);
+  for (const body of ['', '{', 'not JSON']) assert.deepEqual((await over(port, 'POST', '/api/run', JSON_SAID, body)).body, NOT_JSON, body);
+  assert.deepEqual(await over(port, 'DELETE', '/api/run').then((one) => [one.status, one.body]), [404, { refused: 'The API has no DELETE /api/run.' }]);
+});
