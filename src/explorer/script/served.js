@@ -25,14 +25,11 @@ async function serverFetch(path, init) {
   }
 }
 
-/** Whether an answer is the one of a server of the explorer: 200 and a JSON record. */
-const isHealth = (answer) => Boolean(answer) && answer.status === 200 && Boolean(answer.data) && typeof answer.data === 'object' && !Array.isArray(answer.data);
-
 /** Asked once; settled when it is known whether the page is served, with the answer or with nothing. */
 const servedKnown = (async () => {
   if (!/^https?:$/.test(location.protocol)) return null;
   const answer = await serverFetch('/api/health');
-  health = isHealth(answer) ? answer.data : null;
+  health = healthOf(answer, META.name);
   document.dispatchEvent(new Event('opspicy:served'));
   return health;
 })();

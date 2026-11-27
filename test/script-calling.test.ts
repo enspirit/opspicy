@@ -188,9 +188,10 @@ interface Running {
   secondsText(seconds: unknown): string;
   bodyText(body: unknown): string;
   modeOfRun(health: { modes?: string[]; mode: string }, asked: string): string;
+  healthOf(answer: { status: number; data: unknown } | null, name: string): unknown;
 }
 
-const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun };`)();
+const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun, healthOf };`)();
 
 test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
   const runner = 'emb run test:operations';
@@ -216,4 +217,12 @@ test('a run is told in a glyph and a word, a time as it reads, a body indented',
   assert.match(running.whyNotServed('http:'), /not served/);
   assert.equal(running.modeOfRun({ modes: ['fast', 'complete'], mode: 'fast' }, 'complete'), 'complete');
   assert.equal(running.modeOfRun({ modes: ['fast'], mode: 'fast' }, 'complete'), 'fast');
+});
+
+test('a page is served by the explorer when /api/health says what the explorer says: this specification, a system, the runs it makes', () => {
+  const health = { name: 'boards', target: 'http://127.0.0.1:4000', protected: false, modes: ['fast', 'complete'], mode: 'fast' };
+  assert.equal(running.healthOf({ status: 200, data: health }, 'boards'), health);
+  const others: [number, unknown][] = [[200, { status: 'ok' }], [200, { ...health, name: 'another' }], [200, { ...health, target: undefined }], [200, { ...health, modes: 'fast' }], [200, { ...health, modes: [1] }], [200, [health]], [200, 'ok'], [200, null], [503, health]];
+  for (const [status, data] of others) assert.equal(running.healthOf({ status, data }, 'boards'), null, JSON.stringify(data));
+  assert.equal(running.healthOf(null, 'boards'), null);
 });

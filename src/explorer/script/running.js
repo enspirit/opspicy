@@ -1,6 +1,17 @@
 // What running one case is made of, apart from the page: the command that runs it in a terminal,
 // and how the answer of a run is told in words. Pure: nothing of the page is read, so the same
-// text is held by a table of cases outside a browser (it reads calling.js, for the shell).
+// text is held by a table of cases outside a browser (it reads copying.js, for the shell).
+
+/**
+ * What a server of the explorer says of itself, when an answer is that: a 200 whose record names
+ * this specification, the system as a text and the runs it makes as a list. Nothing otherwise:
+ * any host may answer 200 at `/api/health`, and a page published there is not served by the explorer.
+ */
+function healthOf(answer, name) {
+  const data = answer && answer.status === 200 ? answer.data : null;
+  const told = isRecord(data) && data.name === name && typeof data.target === 'string' && Array.isArray(data.modes) && data.modes.every((mode) => typeof mode === 'string');
+  return told ? data : null;
+}
 
 /** What a case is, as the runner is narrowed by `ROBUST=`: `no` for an example, `only` for a counterexample, `generated` for one a condition gives. */
 function robustOf(entry) {
