@@ -14,6 +14,8 @@ export interface Page {
   /** What kind of page, for the search. */
   kind: string;
   title: string;
+  /** The entry of the sidebar it is under, when it has none of its own: the page of its area, of the tests. */
+  nav?: string;
   body: string;
 }
 
@@ -113,5 +115,5 @@ export function operationPage(operation: OperationView, { types, conditions }: A
     ${fold('Clauses', SAID.map((group) => clauseGroup(operation, group, conditions)).join(''))}
     ${fold('Cases', `${casesShown(operation, 'example')}${casesShown(operation, 'counterexample')}`)}
     ${gaps}`;
-  return { id: idOf('op', operation.name), kind: operation.observes ? 'Observation' : 'Operation', title: operation.name, body };
+  return { id: idOf('op', operation.name), kind: operation.observes ? 'Observation' : 'Operation', title: operation.name, nav: idOf('area', operation.area), body };
 }

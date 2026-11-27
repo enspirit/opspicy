@@ -5,9 +5,25 @@ import { readSuite } from '../files.ts';
 import { parseReport } from '../report-file.ts';
 import type { Report } from '../report-file.ts';
 import { documentOf } from './document.ts';
+import type { Dress } from './document.ts';
 import { wikiOf } from './wiki.ts';
 
-const STYLE = new URL('./style.css', import.meta.url);
+const here = (path: string): URL => new URL(path, import.meta.url);
+
+/** The parts of the page's script, in the order they are read: a part names what those before it declare. */
+const PARTS = ['base', 'formaldef', 'ranking', 'search', 'main'];
+
+/** The style, with its one font inside it: the page fetches nothing. */
+const styleHere = (): string => {
+  const font = readFileSync(here('./fonts/dm-sans-latin.woff2')).toString('base64');
+  return `@font-face{font-family:"DM Sans";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 1000;font-style:normal;font-display:swap}\n${readFileSync(here('./style.css'), 'utf8')}`;
+};
+
+/** The script, its parts in one function: nothing of it is global. */
+const scriptHere = (): string => `(() => {\n'use strict';\n${PARTS.map((part) => readFileSync(here(`./script/${part}.js`), 'utf8')).join('\n')}})();`;
+
+/** What the document is dressed with, as this directory holds it. */
+export const dressHere = (): Dress => ({ css: styleHere(), script: scriptHere() });
 
 export interface Options {
   /** The directory of the suite. */
@@ -41,5 +57,5 @@ export function reportAt(file: string | undefined): Report | null {
 
 /** The whole wiki, as one HTML document. */
 export function documentAt(suite: string, report?: string): string {
-  return documentOf(wikiOf(readSuite(suite), reportAt(report)), readFileSync(STYLE, 'utf8'));
+  return documentOf(wikiOf(readSuite(suite), reportAt(report)), dressHere());
 }

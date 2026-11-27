@@ -58,6 +58,7 @@ const wire: Exchange[] = [
 const outcome = (kase: (typeof operation.cases)[number], findings: string[]): Outcome => ({ kase, findings, ms: 1200, wire });
 const ran = (findings: string[]): Ran[] => [{ operation, outcomes: [outcome(operation.cases[0]!, []), outcome(operation.cases[1]!, findings)], gaps: [] }];
 const facts = { when: '2026-11-27T07:30:00.000Z', narrowed: [], fast: false, stopped: false };
+const BARE = { css: '', script: '' };
 const page = (id: string): string => specPagesOf(wikiOf(suite, null)).find((one) => one.id === id)!.body;
 
 test('the suite the explorer is shown on reads', () => assert.deepEqual([inModel, inOperation], [[], []]));
@@ -111,16 +112,16 @@ test('an agent has a page: what it is, who of the Backgrounds is one, and what i
 test('a clause says how it is checked, and a precondition the counterexamples that refuse it, under their own header', () => {
   const body = page('op-CreateBoard');
   assert.match(body, /<h3 class="group"><span>DomPre <button[^>]*>formaldef<\/button><\/span><span class="m s">Before the call, of the domain<\/span><\/h3>[\s\S]*?<thead><tr><th><\/th><th><\/th><th>Refused when<\/th><\/tr><\/thead>/);
-  assert.match(body, /<tr id="clause-CreateBoard-DomPre-1" class="citizen"><td><span class="mk" title="Checked"[^>]*>✔<\/span><\/td><td>the name is not blank<\/td><td>the name is blank<\/td><\/tr>/);
+  assert.match(body, /<tr id="clause-CreateBoard-DomPre-1" class="citizen"><td><span class="mk checked" title="Checked"[^>]*>✔<\/span><\/td><td>the name is not blank<\/td><td>the name is blank<\/td><\/tr>/);
   assert.match(body, /the requester is signed in <a class="m s" href="#condition-_shared-conditions-1">condition<\/a><\/td><td>called as visitor<\/td>/);
-  assert.match(body, /title="Checked in the complete run only[^>]*>✚<\/span><\/td><td>it is in the database<\/td><\/tr>/);
-  assert.match(body, /<h3 class="group"><span>ReqTrig<\/span><span class="m s">When it is performed without being asked<\/span><\/h3>[\s\S]*?title="Told, not checked[^>]*>○<\/span><\/td><td>when a member asks<\/td>/);
+  assert.match(body, /class="mk complete" title="Checked in the complete run only[^>]*>✚<\/span><\/td><td>it is in the database<\/td><\/tr>/);
+  assert.match(body, /<h3 class="group"><span>ReqTrig<\/span><span class="m s">When it is performed without being asked<\/span><\/h3>[\s\S]*?class="mk told" title="Told, not checked[^>]*>○<\/span><\/td><td>when a member asks<\/td>/);
 });
 
 test('an example shows what it alone also shows, each sentence with what decides it', () => {
   const body = page('op-CreateBoard');
   assert.match(body, /<tr id="case-CreateBoard-examples-1" class="citizen"><td>a member makes one<\/td><td><a href="#actor-member">member<\/a><br><span class="m s"><a href="#background-test-base">test\/base<\/a><\/span><\/td>/);
-  assert.match(body, /<td><span class="mk" title="Checked"[^>]*>✔<\/span> it is theirs<\/td><\/tr><tr class="formal-row"><td colspan="5"><div class="formaldef"><p class="m s">it is theirs<\/p><pre class="elo">output/);
+  assert.match(body, /<td><span class="mk checked" title="Checked"[^>]*>✔<\/span> it is theirs<\/td><\/tr><tr class="formal-row"><td colspan="5"><div class="formaldef"><p class="m s">it is theirs<\/p><pre class="elo">output/);
   assert.match(body, /<tr id="case-CreateBoard-ReqPre-1-violated" class="citizen"><td>called as visitor<br><span class="m s">from a condition<\/span>/);
 });
 
@@ -132,7 +133,7 @@ test('a suite that cannot be read is said on the overview, and nothing hides the
 });
 
 test('the document escapes what the suite says, and has one section per page, the overview first', () => {
-  const html = documentOf(wikiOf(suite, reportOf(ran(['<script>x</script>']), facts)), 'body{}');
+  const html = documentOf(wikiOf(suite, reportOf(ran(['<script>x</script>']), facts)), { css: 'body{}', script: '' });
   assert.match(html, /Makes a &lt;board&gt; for the member\./);
   assert.doesNotMatch(html, /Makes a <board>|<member>/);
   assert.doesNotMatch(html, /<script>x<\/script>/);
@@ -144,17 +145,43 @@ test('the document escapes what the suite says, and has one section per page, th
 });
 
 test('the world is shown by its names only, and an actor without what they sign in with: a value of it can be a secret', () => {
-  const html = documentOf(wikiOf(suite, null), '');
+  const html = documentOf(wikiOf(suite, null), BARE);
   assert.match(html, /<span class="mono">token<\/span>/);
   assert.doesNotMatch(html, /planted-token|a-password|m@x\.example/);
 });
 
-test('the search finds every page and every citizen at its address, and cannot close its script', () => {
-  const html = documentOf(wikiOf(suite, null), '');
+test('the search finds every page and every citizen at its address, a condition by its sentence, and cannot close its script', () => {
+  const html = documentOf(wikiOf(suite, null), BARE);
   const index = html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">')));
   assert.doesNotMatch(index, /</);
-  const hits: { t: string; h: string; k: string }[] = JSON.parse(index);
-  for (const hit of [{ t: 'CreateBoard', h: '#op-CreateBoard', k: 'Operation' }, { t: 'seesBoard', h: '#predicate-seesBoard', k: 'Predicate' }, { t: 'the requester is signed in', h: '#condition-_shared-conditions-1', k: 'Condition' }, { t: 'Board', h: '#type-Board', k: 'Type' }, { t: 'Member', h: '#agent-Member', k: 'Agent' }, { t: 'test/base', h: '#background-test-base', k: 'Background' }]) assert.deepEqual(hits.find((one) => one.h === hit.h), hit);
+  const hits: { h: string; k: string; n: string; x: string }[] = JSON.parse(index);
+  const expected = [
+    { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: '' },
+    { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'What seesBoard(id) is.' },
+    { h: 'condition-_shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: '_shared/conditions/1' },
+    { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board, as a <member> sees it.' },
+    { h: 'agent-Member', k: 'Agent', n: 'Member', x: '' },
+    { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.' },
+  ];
+  for (const hit of expected) assert.deepEqual(hits.find((one) => one.h === hit.h), hit);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(hits.filter((hit) => !ids.includes(hit.h)), []);
+});
+
+test('the document has its chrome: the sidebar, the bar of tools, where the search shows, and a page says the entry it is under', () => {
+  const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), { css: 'body{}', script: 'route();' });
+  assert.match(html, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>opspicy explorer<\/a>/);
+  assert.match(html, /<input class="find" id="q" type="search"[^>]*aria-keyshortcuts="\/"/);
+  assert.match(html, /<a href="#area-boards">Boards<span>1<\/span><\/a>/);
+  assert.match(html, /<a href="#tests">Last run<span>✓ 2 cases<\/span><\/a>/);
+  assert.match(html, /<span class="mk checked" aria-hidden="true">✔<\/span> checked<\/span>[\s\S]*<span class="mk told" aria-hidden="true">○<\/span> told, not checked/);
+  assert.match(html, /<select id="thm" aria-label="Theme">/);
+  assert.match(html, /<main id="main">\s*<div class="tools" id="tools">[\s\S]*<button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d"[\s\S]*<section id="results" aria-live="polite"><\/section>\s*<section class="page" id="home"/);
+  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards">/);
+  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents">/);
+  assert.match(html, /<section class="page" id="test-CreateBoard" data-kind="Tests" data-nav="tests">/);
+  assert.match(html, /<script>document\.documentElement\.classList\.add\('js'\);[^<]*<\/script>\s*<\/head>/);
+  assert.match(html, /<script>route\(\);<\/script>\s*<\/body>/);
 });
 
 test('the specification says nothing of a run, and the tests say what happened', () => {

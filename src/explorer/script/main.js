@@ -1,0 +1,66 @@
+// The page shown, the theme, the clicks and the keys. Which page is shown is decided by the address alone,
+// through `:target` in the style: this part follows it, and never decides it.
+
+const theme = $('#thm');
+
+/** The theme: the system's, unless one is chosen, and then it is remembered. */
+function setTheme(name) {
+  if (name) document.documentElement.dataset.theme = name;
+  else delete document.documentElement.dataset.theme;
+  theme.value = name;
+  local.set('opspicy.theme', name);
+}
+
+/** Opens or closes every section of a page, from the button at its top. */
+function foldAll(button) {
+  const folds = $$('details.fold', button.closest('.page'));
+  const open = folds.every((fold) => !fold.open);
+  for (const fold of folds) fold.open = open;
+  button.textContent = open ? 'Collapse all' : 'Expand all';
+  button.setAttribute('aria-expanded', String(open));
+}
+
+/** The sidebar says where the page shown is: itself, or the entry it is under. */
+function sayWhere(page) {
+  const at = `#${page.dataset.nav || page.id}`;
+  for (const link of $$('.side .nav a')) {
+    if (link.getAttribute('href') === at) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  document.title = `${txt($('h1', page))} · opspicy explorer`;
+}
+
+/** What follows a change of address: the page it names is prepared, and a row it names shows its formaldef. */
+function route() {
+  leaveSearch();
+  const page = currentPage();
+  const named = target();
+  markRows(page);
+  if (named && named.matches('tr.has-fd')) toggleRow(named, true);
+  sayWhere(page);
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (button && button.matches('.fold-all')) foldAll(button);
+  else if (button && button.matches('.fd-toggle')) toggleTable(button);
+  const row = forItsFormaldef(event);
+  if (row) toggleRow(row);
+});
+
+const typing = (event) => /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || event.target.isContentEditable;
+
+document.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
+  if (event.key === '/') {
+    event.preventDefault();
+    q.focus();
+  } else if (event.key === 'd') formalButton.click();
+});
+
+theme.addEventListener('change', () => setTheme(theme.value));
+addEventListener('hashchange', route);
+
+setTheme(local.get('opspicy.theme', ''));
+setFormal(local.get('opspicy.formal', false));
+route();

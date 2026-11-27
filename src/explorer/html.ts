@@ -29,19 +29,21 @@ export const RESULT: Record<Result, string> = {
 
 type How = 'checked' | 'complete' | 'told';
 
-const HOW: Record<How, { mark: string; words: string }> = {
-  checked: { mark: '✔', words: 'Checked' },
-  complete: { mark: '✚', words: 'Checked in the complete run only, by reading the database' },
-  told: { mark: '○', words: 'Told, not checked: nothing decides it' },
+const HOW: Record<How, { mark: string; words: string; short: string }> = {
+  checked: { mark: '✔', words: 'Checked', short: 'checked' },
+  complete: { mark: '✚', words: 'Checked in the complete run only, by reading the database', short: 'checked in the complete run only' },
+  told: { mark: '○', words: 'Told, not checked: nothing decides it', short: 'told, not checked' },
 };
 
 /** How a clause is checked, as a mark with its words: by its formaldef, in the complete run only, or told. */
 export function markOf(clause: Clause): string {
-  const how = HOW[!clause.formaldef ? 'told' : clause.mark === 'complete' ? 'complete' : 'checked'];
-  return `<span class="mk" title="${esc(how.words)}" aria-label="${esc(how.words)}">${how.mark}</span>`;
+  const kind: How = !clause.formaldef ? 'told' : clause.mark === 'complete' ? 'complete' : 'checked';
+  const how = HOW[kind];
+  return `<span class="mk ${kind}" title="${esc(how.words)}" aria-label="${esc(how.words)}">${how.mark}</span>`;
 }
 
-export const LEGEND = '<p class="legend"><span>✔ checked</span><span>✚ checked in the complete run only</span><span>○ told, not checked</span></p>';
+/** What the marks mean: each as a clause shows it, a disc, beside its words. */
+export const LEGEND = `<p class="legend">${(Object.keys(HOW) as How[]).map((kind) => `<span><span class="mk ${kind}" aria-hidden="true">${HOW[kind].mark}</span> ${HOW[kind].short}</span>`).join('')}</p>`;
 
 /** A count, with the word for it, singular or plural. */
 export const plural = (count: number, word: string): string => `${count} ${count === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`}`;

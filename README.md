@@ -273,7 +273,7 @@ export default configure;
 
 A wiki of a suite, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one).
 
-It relies on [the metamodel](#the-metamodel-citizens): every citizen is shown the same way, a row with its name and its description, and its formaldef in a row of its own under it, folded. A formaldef is opened by the toggle on the heading of its table, by the switch of the sidebar for all of them, or by the address of its citizen.
+It relies on [the metamodel](#the-metamodel-citizens): every citizen is shown the same way, a row with its name and its description, and its formaldef in a row of its own under it, folded. A formaldef is opened by a click on its row, by the button on the heading of its table, by "Formal definitions" in the bar on top of every page for all of them (`d`, and it is remembered), or by the address of its citizen.
 
 | Page | Shows |
 | --- | --- |
@@ -285,7 +285,9 @@ It relies on [the metamodel](#the-metamodel-citizens): every citizen is shown th
 | State and world | The state, the relations, the Backgrounds, and the names of what the world holds. |
 | Tests | The last run: what fails, then each area and each operation with its cases. |
 
-Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`), which the search finds: a condition by its sentence. Elo and JSON are highlighted. One HTML document, whether it is written to a file or served, navigated by its address alone and searched by a small script.
+Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`), which the search finds: a condition by its sentence. What the search finds takes the place of the page, by kind, the best first: several words must all be found, and a word is worth most in a name (`/` goes to the field, the arrows move through the results). Elo and JSON are highlighted.
+
+One HTML document, whether it is written to a file or served, that fetches nothing: its style ([`src/explorer/style.css`](src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
 
 It reads the suite's files and the report, and nothing else: no database, no stack, no front door. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
 
@@ -313,7 +315,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 
 ## Harness
 
-`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
+`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
 
 ## Status
 

@@ -67,7 +67,7 @@ function operationPage(operation: OperationView): Page {
     <p class="lead">${esc(summary)} ${RESULT[operation.result]}</p>
     <p class="sub">${link(`#${idOf('op', operation.name)}`, 'Specification of this operation')}</p>
     <h2>Cases</h2>${casesOf(operation.cases)}`;
-  return { id: idOf('test', operation.name), kind: 'Tests', title: `${operation.name} · tests`, body };
+  return { id: idOf('test', operation.name), kind: 'Tests', title: `${operation.name} · tests`, nav: 'tests', body };
 }
 
 function areaPage(area: { name: string; operations: OperationView[] }): Page {
@@ -77,7 +77,7 @@ function areaPage(area: { name: string; operations: OperationView[] }): Page {
   });
   const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(areaTitle(area.name))}</h1>
     ${table(['Operation', 'Passed', 'Failed', 'Not run', 'Result'], rows)}`;
-  return { id: idOf('test-area', area.name), kind: 'Tests', title: `${areaTitle(area.name)} · tests`, body };
+  return { id: idOf('test-area', area.name), kind: 'Tests', title: `${areaTitle(area.name)} · tests`, nav: 'tests', body };
 }
 
 /** The areas that have something to run: one that holds words only has no test. */

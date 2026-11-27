@@ -71,7 +71,7 @@ function agentPage(agent: Agent, wiki: Wiki): Page {
     <p class="lead">${said(agent.description)}</p>
     <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd></dl>
     ${citizens('Performs', performed, { columns: ['Operation', '', 'Area'], widths: ['24%', '62%', '14%'] })}`;
-  return { id: idOf('agent', agent.name), kind: 'Agent', title: agent.name, body };
+  return { id: idOf('agent', agent.name), kind: 'Agent', title: agent.name, nav: 'agents', body };
 }
 
 function agentsPage(wiki: Wiki): Page {
