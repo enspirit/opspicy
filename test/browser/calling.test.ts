@@ -181,13 +181,24 @@ test('a target another page put in the browser is told at once, and gets neither
   await reader.page.unroute('https://elsewhere.example/**');
 });
 
-test('a call that changes data on another machine asks a second time, naming it, and one that only reads does not', async () => {
+test('a call that changes data on another machine asks a second time, naming it: nothing is sent before the second click, and a change of the input takes the question back', async () => {
   const panel = await calling('CreateBoard');
   await connect('https://boards.example');
+  const sent: string[] = [];
+  await reader.page.route('https://boards.example/**', (route) => {
+    if (route.request().method() !== 'OPTIONS') sent.push(`${route.request().method()} ${route.request().postData()}`);
+    return route.fulfill({ status: 201, body: '{"id":9}', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+  });
   await panel.locator('[data-send]').click();
-  assert.deepEqual([await panel.locator('[data-send]').innerText(), await panel.locator('.result').innerText()], ['It changes data on boards.example: send anyway', '']);
+  assert.deepEqual([await panel.locator('[data-send]').innerText(), await panel.locator('.result').innerText(), sent], ['It changes data on boards.example: send anyway', '', []]);
   await panel.locator('.json textarea').fill('{ "name": "Other" }');
   assert.equal(await panel.locator('[data-send]').innerText(), 'Send POST');
+  await panel.locator('[data-send]').click();
+  assert.deepEqual([await panel.locator('[data-send]').innerText(), sent], ['It changes data on boards.example: send anyway', []]);
+  await panel.locator('[data-send]').click();
+  await panel.locator('.result .status').waitFor();
+  assert.deepEqual([await panel.locator('.result .status').innerText(), await panel.locator('[data-send]').innerText(), sent], ['201', 'Send POST', ['POST {"name":"Other"}']]);
+  await reader.page.unroute('https://boards.example/**');
 });
 
 test('a part of the route given as ".." is no call: Send says why and sends nothing, and so does the command to copy', async () => {

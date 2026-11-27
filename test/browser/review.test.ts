@@ -182,15 +182,22 @@ test('"Delete every note" asks twice, and then there is no note left', async () 
   assert.equal(await use().page.locator('#review-empty').isVisible(), true);
 });
 
-test('nothing of the session storage reaches the review', async () => {
+test('nothing of the connection reaches the review, nor what is kept of the notes: not its target, not its token, not its headers', async () => {
   await takeNotes();
-  await use().page.evaluate(() => sessionStorage.setItem('opspicy.token', 'planted-token-4711'));
+  // A connection as a reader makes one, kept where the page keeps it: what is looked for below is really there.
+  await use().page.click('.side button[data-conf]');
+  await use().page.fill('#c-target', 'http://planted-target.example');
+  await use().page.fill('#c-token', 'planted-token-4711');
+  await use().page.fill('#c-headers', 'X-Planted-Header: planted-value-4712');
+  await use().page.click('#conf button[value=save]');
+  assert.equal(await use().stored(`opspicy.token:${NAME}`, 'sessionStorage'), '"planted-token-4711"');
+  assert.match((await use().stored(`opspicy.headers:${NAME}`, 'sessionStorage'))!, /planted-value-4712/);
   await use().go('review');
   await use().page.reload();
-  const text = await review();
-  assert.doesNotMatch(text, /planted-token-4711|opspicy\.token/);
-  assert.doesNotMatch((await use().stored(KEY)) ?? '', /planted-token-4711/);
-  assert.equal(await use().stored('opspicy.token', 'sessionStorage'), 'planted-token-4711');
+  assert.equal(await use().page.innerText('#conf-state'), 'planted-target.example');
+  assert.match(await review(), /^- notes: 3 /m);
+  assert.doesNotMatch(await review(), /planted/i);
+  assert.doesNotMatch((await use().stored(KEY))!, /planted/i);
 });
 
 test('nothing went wrong in the page', () => assert.deepEqual(use().errors, []));

@@ -55,4 +55,14 @@ test('what needs the script is not offered: the search, the bar of tools, the th
   assert.equal(await use().page.locator('.rb').count(), 0, 'no button of a row is made');
 });
 
-test('nothing went wrong in the page', () => assert.deepEqual(use().errors, []));
+test('the document asks for nothing but itself: its style and its font are inside it', async () => {
+  const asked: string[] = [];
+  const failed: string[] = [];
+  use().page.on('request', (request) => asked.push(request.url().replace(/#.*$/, '')));
+  use().page.on('requestfailed', (request) => failed.push(request.url()));
+  await use().open('area-boards');
+  assert.deepEqual([...new Set(asked.filter((url) => !/^(data|about):/.test(url)))], [built.url]);
+  assert.deepEqual(failed, []);
+  assert.equal(await use().page.evaluate(() => document.fonts.check('16px "DM Sans"')), true, 'the font the style names is the one it carries');
+  assert.deepEqual(use().errors, []);
+});
