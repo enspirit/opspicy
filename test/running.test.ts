@@ -45,3 +45,14 @@ test('who calls and whoever looks on are somebody of the world: a name it does n
   const outcome = await runCase({ config, database: null, relations: false }, model, meaningOf(''), operation, as('constructor', operation), { run: 1, n: 1 });
   assert.deepEqual([outcome.findings, asked], [['the case could not be run: nobody is called "constructor" in the world'], []]);
 });
+
+test('a sign-in that fails is told by who could not be signed in, and by nothing the configuration threw', async () => {
+  const { config } = counting(true);
+  const thrown = new Error('member@x.example cannot sign in with p4ssword: 401 {"token":"t0ken"}');
+  const failing: Configuration[] = [{ ...config, signIn: async () => Promise.reject(thrown) }, { ...config, signIn: () => { throw thrown; } }];
+  for (const one of failing) {
+    const outcome = await runCase({ config: one, database: null, relations: false }, model, meaningOf(''), operation, operation.cases[0]!, { run: 1, n: 1, listening: true });
+    assert.deepEqual(outcome.findings, ['the case could not be run: "member" could not be signed in']);
+    assert.doesNotMatch(JSON.stringify(outcome), /p4ssword|t0ken|cannot sign in/);
+  }
+});

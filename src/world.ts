@@ -68,8 +68,21 @@ export function browser({ api, originHeader }: Configuration, origin: string, he
 /** The browser of an actor: signed in when they have something to sign in with, as a visitor's otherwise. */
 export async function browserOf(config: Configuration, origin: string, name: string, actor: Credentials | null, hears?: Hears): Promise<Browser> {
   const theirs = browser(config, origin, hears);
-  if (actor) await config.signIn(theirs, actor, name);
+  if (actor) await signedIn(config, theirs, actor, name);
   return theirs;
+}
+
+/**
+ * Signs somebody in, as the configuration does it. What it throws when they cannot is not told:
+ * it was written for who wrote the configuration, and may hold what the actor signs in with or
+ * what the system answered. The call itself is on the wire, with its status, for who asks to see.
+ */
+async function signedIn(config: Configuration, theirs: Browser, actor: Credentials, name: string): Promise<void> {
+  try {
+    await config.signIn(theirs, actor, name);
+  } catch {
+    throw new Error(`"${name}" could not be signed in`);
+  }
 }
 
 /** The database, to read and nothing else. */
