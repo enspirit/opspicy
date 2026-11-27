@@ -3,8 +3,6 @@
 // is run as the runner runs it, over the wire.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { request as httpRequest } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { configurationOf } from '../src/configuration.ts';
@@ -14,6 +12,7 @@ import { serverOf } from '../src/explorer/server.ts';
 import { optionsOf } from '../src/explorer/site.ts';
 import { readSuite } from '../src/files.ts';
 import { boardKeeper, boardsSuite } from './system.ts';
+import { listening, over } from './wire.ts';
 
 type Body = Record<string, any>;
 
@@ -115,25 +114,11 @@ test('the review is written beside the specification, which still reads, and not
   assert.equal(existsSync(join(root, 'specification', 'review.md')), false);
 });
 
-/** A request to a server of this process, with the headers it is given: fetch does not let a page lie about its host. */
-function over(port: number, method: string, path: string, headers: Record<string, string> = {}, body?: string): Promise<{ status: number; body: Body; headers: Record<string, unknown> }> {
-  return new Promise((done, failed) => {
-    const sent = httpRequest({ host: '127.0.0.1', port, method, path, headers }, (response) => {
-      let text = '';
-      response.on('data', (chunk) => (text += chunk));
-      response.on('end', () => done({ status: response.statusCode ?? 0, body: (response.headers['content-type'] ?? '').includes('json') ? JSON.parse(text) : { text }, headers: response.headers }));
-    });
-    sent.on('error', failed);
-    sent.end(body);
-  });
-}
-
 test('over HTTP, the API answers the page its server gave and nobody else, a run at a time; without it the explorer is read and runs nothing', async () => {
   const options = optionsOf([root, '--name=boards']);
   const server = serverOf(options, bench);
   const reading = serverOf(options, null);
-  await Promise.all([server, reading].map((one) => new Promise<void>((listening) => one.listen(0, '127.0.0.1', listening))));
-  const [port, readingPort] = [server, reading].map((one) => (one.address() as AddressInfo).port) as [number, number];
+  const [port, readingPort] = [await listening(server), await listening(reading)];
   const json = { 'content-type': 'application/json' };
   try {
     const page = await over(port, 'GET', '/');

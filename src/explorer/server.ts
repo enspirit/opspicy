@@ -12,8 +12,11 @@ import type { Bench, Told } from './api.ts';
 import { documentAt } from './site.ts';
 import type { Options } from './site.ts';
 
+// Nothing served is shown inside another page: a page that frames this one could have its
+// reader click what runs a case, and that click would be the page's own.
 const SECURED = {
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https:",
+  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https:; frame-ancestors 'none'",
+  'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
