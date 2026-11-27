@@ -72,8 +72,18 @@ test('what a specification says wrong is told, with its file', () => {
     [{ entry: 'PUT /api/boards/:id' }, /takes id from the input/],
     [{ ReqTrig: [{ 'on the clock': 'true' }] }, /ReqTrig "on the clock" is told, and has no formaldef/],
     [{ ReqPost: [{ description: 'x', means: 'true' }] }, /ReqPost: "means" is not something it says in its long form/],
+    [{ ReqPre: { '(x) it has a name': 'true' } }, /f\.yml: "ReqPre" says a list, got \{"\(x\) it has a name":"true"\}/],
+    [{ DomPost: 'the member has one more board' }, /f\.yml: "DomPost" says a list, got "the member has one more board"/],
+    [{ examples: WRITTEN.examples[0] }, /f\.yml: "examples" says a list, got \{"when":"a member makes one"/],
+    [{ counterexamples: 'none' }, /f\.yml: "counterexamples" says a list, got "none"/],
+    [{ examples: [{ ...WRITTEN.examples[0], and: { 'it is kept': 'true' } }] }, /f\.yml: example "a member makes one": "and" says a list, got \{"it is kept":"true"\}/],
   ];
   for (const [change, told] of cases) assert.match(problemsOf(change).join('\n'), told);
+});
+
+test('a key that says nothing is an empty list, and so is one that is absent', () => {
+  const { operation, problems } = operationOf('f.yml', { ...WRITTEN, ReqPre: null, DomPost: [], ReqTrig: undefined, counterexamples: null, examples: [{ ...WRITTEN.examples[0], and: null }] }, model);
+  assert.deepEqual([problems, operation.clauses.filter((clause) => clause.kind !== 'ReqPost').length, operation.cases.length], [[], 0, 1]);
 });
 
 test('an example is called by somebody who is the agent of the operation, or one who is that too', () => {

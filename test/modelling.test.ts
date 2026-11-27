@@ -137,3 +137,10 @@ test('what is said of the state, of the world and in the words is told where it 
   ];
   for (const one of expected) assert.match(told, one);
 });
+
+test('a file of words says a list: one that says something else is told, and not read as one that says nothing', () => {
+  const areas = [{ name: 'boards', description: 'The boards.' }];
+  const told = modelOf({ ...SAID, areas, words: [{ area: 'boards', conditions: { 'the requester is signed in': 'me != null' }, predicates: { name: 'signedIn', description: 'x', formaldef: 'true' }, functions: 'none' }] }).problems;
+  assert.deepEqual(told, ['boards/conditions.yml: the file says a list, got {"the requester is signed in":"me != null"}', 'boards/predicates.yml: the file says a list, got {"name":"signedIn","description":"x","formaldef":"true"}', 'boards/functions.yml: the file says a list, got "none"']);
+  assert.deepEqual(modelOf({ ...SAID, areas, words: [{ area: 'boards', conditions: null, predicates: [], functions: undefined }] }).problems, []);
+});

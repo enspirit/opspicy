@@ -22,6 +22,15 @@ const LONG = ['name', 'description', 'formaldef'];
 const isRecord = (value: unknown): value is Raw => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 export const record = (value: unknown): Raw => (isRecord(value) ? value : {});
 export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+/**
+ * A list, as a file writes one under a key. A key that is absent or says nothing is an empty
+ * list. Anything else that is no list is told, and not read as an empty one: a dash forgotten
+ * would otherwise leave an operation with no clause, and nobody the wiser.
+ */
+export function listOf(what: string, value: unknown, problems: string[]): unknown[] {
+  if (value !== undefined && value !== null && !Array.isArray(value)) problems.push(`${what} says a list, got ${(JSON.stringify(value) ?? String(value)).slice(0, 80)}`);
+  return list(value);
+}
 export const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const told = (value: unknown): string => (value === undefined ? 'nothing' : JSON.stringify(value));
 /** A kind of citizen, as a sentence names one: `an agent`, `a predicate`. */

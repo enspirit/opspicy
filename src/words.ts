@@ -1,6 +1,6 @@
 // The words an area says, as they are written, become citizens: its predicates and functions,
 // its conditions, its types. Pure: what cannot be read is told as a problem, and never guessed.
-import { citizenOf, list, sentenceOf } from './citizens.ts';
+import { citizenOf, listOf, sentenceOf } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines } from './lines.ts';
 import { RESERVED, definitionsUsed } from './naming.ts';
@@ -41,7 +41,7 @@ export function definitionsOf(areas: AreaSaid[], states: string[], problems: Pro
   const read = (said: AreaSaid, kind: DefinitionKind): Definition[] => {
     const mine: Problems = [];
     const place = placeOf(`${said.area}/${FILES[kind]}.yml`, said.lines?.[FILES[kind]]);
-    const found = list(said[FILES[kind]]).map((item, at) => definitionOf(kind, item, said.area, mine, place(at))).filter((one) => one !== null);
+    const found = listOf('the file', said[FILES[kind]], mine).map((item, at) => definitionOf(kind, item, said.area, mine, place(at))).filter((one) => one !== null);
     problems.push(...under(`${said.area}/${FILES[kind]}.yml`, mine));
     return found;
   };
@@ -78,7 +78,7 @@ export function conditionsOf(areas: AreaSaid[], problems: Problems): Condition[]
   const all = areas.flatMap((said) => {
     const mine: Problems = [];
     const place = placeOf(`${said.area}/conditions.yml`, said.lines?.conditions);
-    const found = list(said.conditions).map((item, at) => conditionOf(item, said.area, at, mine, place(at))).filter((one) => one !== null);
+    const found = listOf('the file', said.conditions, mine).map((item, at) => conditionOf(item, said.area, at, mine, place(at))).filter((one) => one !== null);
     problems.push(...under(`${said.area}/conditions.yml`, mine));
     return found;
   });
