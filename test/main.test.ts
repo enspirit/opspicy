@@ -36,7 +36,7 @@ const sentence = (err: string): boolean => err.trim().split('\n').length === 1 &
 test('a suite that reads is told so, and nothing is called: 0', async () => {
   const seeded = keeper.seeded();
   const { code, out } = await opspicy([root, '--check']);
-  assert.deepEqual([code, out.trim()], [0, '3 specifications read, 1 conditions, 1 predicates and functions']);
+  assert.deepEqual([code, out.trim()], [0, '4 specifications read, 1 conditions, 1 predicates and functions']);
   assert.equal(keeper.seeded(), seeded);
 });
 
@@ -51,7 +51,9 @@ test('a case that does not pass: 1, with what did not hold', async () => {
   const { code, out } = await opspicy([root], env);
   assert.equal(code, 1, out);
   assert.match(out, /✗ example: a member renames a board\n +DomPost "the board has the name given" does not hold after the call/);
-  assert.match(out, /3 operations, 0 observations, 6 cases: 5 pass, 1 fail/);
+  assert.match(out, /3 operations, 1 observations, 9 cases: 8 pass, 1 fail/);
+  assert.match(out, /\n0 gaps: /);
+  assert.deepEqual(out.match(/^ {2}✗ .*$/gm), ['  ✗ example: a member renames a board']);
 });
 
 test('what is asked and not understood, or names no case, stops before anything is called: 2', async () => {
@@ -134,8 +136,9 @@ test('an operation that has no case is told, with what nothing shows of it, in t
   const { code, out } = await opspicy([suite, `--report=${file}`], env);
   assert.equal(code, 1, out);
   assert.match(out, /\nArchiveBoard — Member · POST \/api\/boards\/archive · boards\/operations\/ArchiveBoard\.yml\n {2}ReqPre  ✓ the requester is signed in\n {2}· no example shows it succeed\n {2}· no counterexample violates "the requester is signed in"\n/);
-  assert.match(out, /4 operations, 0 observations, 6 cases: 5 pass, 1 fail/);
-  assert.match(out, /3 gaps: /);
+  assert.match(out, /4 operations, 1 observations, 9 cases: 8 pass, 1 fail/);
+  // The gaps are those of the operation nothing shows: the example itself has none.
+  assert.match(out, /\n2 gaps: /);
   assert.deepEqual(parseReport(readFileSync(file, 'utf8'))?.operations.map((one) => [one.name, one.cases.length, one.gaps]).at(0), ['ArchiveBoard', 0, ['no example shows it succeed', 'no counterexample violates "the requester is signed in"']]);
   const narrowed = await opspicy([suite], { ...env, CASE: 'blank' });
   assert.deepEqual([narrowed.code, /ArchiveBoard/.test(narrowed.out)], [0, false], narrowed.out);
