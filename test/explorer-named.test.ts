@@ -3,6 +3,7 @@
 // suite is built from what it says.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { sharedAddresses } from '../src/addresses.ts';
 import { documentOf } from '../src/explorer/document.ts';
 import type { Entry } from '../src/explorer/index.ts';
 import { wikiOf } from '../src/explorer/wiki.ts';
@@ -31,7 +32,7 @@ const written = (name: string, entry: string, example: string, more: object = {}
       ReqPre: [{ name: `${name}: signed`, description: 'the requester is signed in' }, { name: `${name}.named`, description: 'it has a name', formaldef: 'true' }],
       ReqPost: [{ 'it is kept': 'true' }],
       examples: [{ name: example, when: 'a member does', given: 'test/base, as member', then: 200, and: [{ name: `${name} and more`, description: 'it also shows this', formaldef: 'true' }, { 'and that': 'true' }] }],
-      counterexamples: [{ name: `${name} unnamed`, when: 'it has no name', for: 'it has a name', given: 'test/base, as member', then: 400 }, { when: 'it has no name at all', for: 'it has a name', given: 'test/base, as member', then: 400 }],
+      counterexamples: [{ name: `${name} unnamed`, when: 'it has no name', for: 'it has a name', given: 'test/base, as member', then: '400 boards.nameRequired' }, { when: 'it has no name at all', for: 'it has a name', given: 'test/base, as member', then: '400 boards.nameRequired' }],
       ...more,
     },
     model,
@@ -43,7 +44,7 @@ const html = documentOf(wikiOf(suite, null), { css: '', script: '' }, { name: 'b
 const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]!);
 const index: Entry[] = JSON.parse(html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">'))));
 
-test('the suite whose sentences name themselves reads', () => assert.deepEqual([inModel, create.problems, rename.problems], [[], [], []]));
+test('the suite whose sentences name themselves reads, and no two of them are at one address', () => assert.deepEqual([inModel, create.problems, rename.problems, sharedAddresses(suite.operations, model)], [[], [], [], []]));
 
 test('a case, a clause and a condition that say their name are at the address made of it, and the others where they stand', () => {
   const expected = [
