@@ -10,6 +10,7 @@ const entries = searchable(JSON.parse($('#index').textContent));
 const SHOWN = 5;
 
 let scope = 'All';
+let inFormaldefs = true;
 const opened = new Set();
 
 const many = (kind) => (kind.endsWith('s') ? kind : `${kind}s`);
@@ -35,18 +36,19 @@ function scopesHtml(hits) {
     const count = scoped(hits, name).length;
     return `<button type="button" class="tb sm" data-scope="${name}" aria-pressed="${name === scope}"${count ? '' : ' disabled'}>${name} <span class="m">${count}</span></button>`;
   };
-  return `<div class="scopes">${Object.keys(SCOPES).map(button).join('')}</div>`;
+  const formaldefs = `<button type="button" class="tb sm" data-code aria-pressed="${inFormaldefs}" title="Also look inside the formaldefs"><b>ƒ</b> in formaldefs</button>`;
+  return `<div class="scopes">${Object.keys(SCOPES).map(button).join('')}${formaldefs}</div>`;
 }
 
 function search() {
   const words = wordsOf(q.value);
   document.body.classList.toggle('searching', words.length > 0);
   if (!words.length) return;
-  const hits = found(entries, words);
+  const hits = found(entries, words, inFormaldefs);
   if (!scoped(hits, scope).length) scope = 'All';
   const groups = grouped(scoped(hits, scope));
   const title = `${hits.length ? `${hits.length} result${hits.length > 1 ? 's' : ''}` : 'Nothing'} for “${esc(q.value.trim())}”`;
-  const nothing = hits.length ? '' : '<p class="empty">No page and no citizen has these words. Try fewer words, or a part of a name.</p>';
+  const nothing = hits.length ? '' : '<p class="empty">No page, row or formaldef has these words. Try fewer words, or a part of a name.</p>';
   results.innerHTML = `<h1>${title}</h1>${scopesHtml(hits)}${groups.map((group) => groupHtml(group, words, groups.length === 1)).join('')}${nothing}`;
   scrollTo(0, 0);
 }
@@ -92,9 +94,11 @@ results.addEventListener('click', (event) => {
   const narrowed = event.target.closest('[data-scope]');
   const more = event.target.closest('[data-more]');
   const hit = event.target.closest('a.hit');
+  const code = event.target.closest('[data-code]');
   if (narrowed) scope = narrowed.dataset.scope;
+  if (code) inFormaldefs = !inFormaldefs;
   if (more) opened.add(more.dataset.more);
-  if (narrowed || more) search();
+  if (narrowed || more || code) search();
   if (!hit) return;
   const same = hit.getAttribute('href') === location.hash;
   leaveSearch();

@@ -35,7 +35,9 @@ function route() {
   leaveSearch();
   const page = currentPage();
   const named = target();
-  markRows(page);
+  prepare(page);
+  resetFilter(page);
+  hidePeek();
   if (named && named.matches('tr.has-fd')) toggleRow(named, true);
   sayWhere(page);
 }
@@ -55,6 +57,9 @@ document.addEventListener('keydown', (event) => {
   if (event.key === '/') {
     event.preventDefault();
     q.focus();
+  } else if (event.key === 'f' && !filter.hidden) {
+    event.preventDefault();
+    filter.focus();
   } else if (event.key === 'd') formalButton.click();
 });
 

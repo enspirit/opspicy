@@ -22,6 +22,12 @@ const ORDER = ['Operation', 'Observation', 'Area', 'Type', 'Predicate', 'Functio
 /** The words of what was typed: all of them must be found. */
 const wordsOf = (text) => text.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
+/** Whether a text holds every one of the words, wherever: what a filter keeps. */
+const holdsAll = (text, words) => {
+  const lower = text.toLowerCase();
+  return words.every((word) => lower.includes(word));
+};
+
 /** The index, ready to be searched: each entry with its texts in lower case. */
 const searchable = (index) =>
   index.map((entry) => {

@@ -15,22 +15,17 @@ function setFormal(on) {
   local.set('opspicy.formal', on);
 }
 
-/** Shows or hides the formaldef of one row: `on` says which, and nothing toggles it. */
+/** Shows or hides the formaldef of one row, `on` saying which and nothing toggling it; the button of the row says which it is. */
 function toggleRow(row, on) {
-  row.classList.toggle('fd-on', on);
+  const open = row.classList.toggle('fd-on', on);
+  const button = $('.rb.fd', row);
+  if (button) button.setAttribute('aria-expanded', String(open));
 }
 
 /** Shows or hides the formaldefs of one table, from the button beside its title. */
 function toggleTable(button) {
   const open = button.closest('.citizens').classList.toggle('fd-open');
   button.setAttribute('aria-expanded', String(open));
-}
-
-/** The rows of a page that have a formaldef say so, once: a click anywhere on one shows it. */
-function markRows(page) {
-  if (page.dataset.marked) return;
-  page.dataset.marked = '1';
-  for (const row of $$('tr.citizen', page)) if (formalOf(row)) row.classList.add('has-fd');
 }
 
 /** A click on a row is for its formaldef, unless it is on something of its own: a link, a field, a text being selected. */

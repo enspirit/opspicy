@@ -53,6 +53,8 @@ const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
 
 /** The bar that stays on top of every page, and under it where the search shows what it finds, in place of the page. */
 const TOOLS = `<div class="tools" id="tools">
+  <input type="search" class="filter" id="filter" placeholder="Filter this page" aria-label="Filter this page" aria-keyshortcuts="f" autocomplete="off" hidden>
+  <span class="m s" id="fcount" aria-live="polite"></span>
   <span class="sp"></span>
   <button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d" title="Show or hide every formaldef, on every page"><b>ƒ</b> Formal definitions <kbd>d</kbd></button>
 </div>

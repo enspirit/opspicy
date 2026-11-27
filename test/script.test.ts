@@ -29,9 +29,15 @@ interface Ranking {
   grouped(hits: Found[]): { kind: string; hits: Found[] }[];
   marked(text: string, words: string[]): string;
   around(text: string, word: string): string;
+  holdsAll(text: string, words: string[]): boolean;
 }
 
-const ranking: Ranking = new Function(`${part('base')}\n${part('ranking')}\nreturn { wordsOf, searchable, found, scoped, grouped, marked, around };`)();
+const ranking: Ranking = new Function(`${part('base')}\n${part('ranking')}\nreturn { wordsOf, holdsAll, searchable, found, scoped, grouped, marked, around };`)();
+
+const peeking: {
+  peekHtml(entry: Entry, formalHtml: string): string;
+  peekPlace(link: { left: number; top: number; bottom: number }, card: { width: number; height: number }, view: { width: number; height: number }): { left: number; top: number };
+} = new Function(`${part('base')}\n${part('peeking')}\nreturn { peekHtml, peekPlace };`)();
 
 const INDEX: Entry[] = [
   { h: 'op-EditBoard', k: 'Operation', n: 'EditBoard', x: 'A member renames a board, or makes it shared.' },
@@ -88,6 +94,26 @@ test('what is found is marked in a text made safe, and a long formaldef is shown
   const long = `${'x'.repeat(100)} isBlank(input.name)`;
   assert.equal(ranking.around(long, 'isblank'), `…${'x'.repeat(39)} isBlank(input.name)`);
   assert.equal(ranking.around('short isBlank', 'isblank'), 'short isBlank');
+});
+
+test('a filter keeps what holds every word, wherever, whatever the case', () => {
+  const words = ranking.wordsOf('Can  manage');
+  assert.equal(ranking.holdsAll('Board = { canManage: Bool }', ranking.wordsOf('canmanage')), true);
+  assert.equal(ranking.holdsAll('can this member manage', words), true);
+  assert.equal(ranking.holdsAll('can this member', words), false);
+  assert.equal(ranking.holdsAll('anything', []), true);
+});
+
+test('the card says kind, name, what is said and the formaldef without its ids, and goes under the link, over it, or inside the window', () => {
+  const entry = { h: 'condition-x', k: 'Condition', n: 'x', x: 'A <b> thing.' };
+  assert.equal(peeking.peekHtml(entry, ''), '<span class="k">Condition</span><b>x</b><p>A &lt;b&gt; thing.</p>');
+  assert.equal(peeking.peekHtml({ ...entry, x: '' }, '<a id="n" href="#a">a</a>'), '<span class="k">Condition</span><b>x</b><pre class="elo"><a href="#a">a</a></pre>');
+  const view = { width: 1000, height: 600 };
+  const card = { width: 300, height: 100 };
+  assert.deepEqual(peeking.peekPlace({ left: 50, top: 100, bottom: 120 }, card, view), { left: 50, top: 128 });
+  assert.deepEqual(peeking.peekPlace({ left: 50, top: 500, bottom: 520 }, card, view), { left: 50, top: 392 });
+  assert.deepEqual(peeking.peekPlace({ left: 950, top: 10, bottom: 590 }, card, view), { left: 688, top: 598 });
+  assert.deepEqual(peeking.peekPlace({ left: -20, top: 10, bottom: 30 }, card, view), { left: 8, top: 38 });
 });
 
 test('the script is one the page can hold: it parses, closes no tag, and is one function', () => {
