@@ -2,6 +2,7 @@
 // and the server give. Reads afresh on each call, so an edited specification or a new run shows.
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readSuite } from '../files.ts';
 import { parseReport } from '../report-file.ts';
 import type { Report } from '../report-file.ts';
@@ -23,8 +24,13 @@ const styleHere = (): string => {
 /** The script, its parts in one function: nothing of it is global. */
 const scriptHere = (): string => `(() => {\n'use strict';\n${PARTS.map((part) => readFileSync(here(`./script/${part}.js`), 'utf8')).join('\n')}})();`;
 
-/** What builds the form an operation is called with: elo-form, as this directory carries it (elo-form/README.md). */
-const formHere = (): NonNullable<Dress['form']> => ({ css: readFileSync(here('./elo-form/elo-form.css'), 'utf8'), script: readFileSync(here('./elo-form/elo-form.standalone.js'), 'utf8') });
+/**
+ * What builds the form an operation is called with: elo-form, the contrib of Elo, as its package
+ * gives it. Its standalone script, which defines `EloForm` with Elo and Luxon inside, and its
+ * style: the explorer is one document that fetches nothing, so it carries both.
+ */
+const packaged = (file: string): string => readFileSync(fileURLToPath(import.meta.resolve(`@enspirit/elo-form/${file}`)), 'utf8');
+const formHere = (): NonNullable<Dress['form']> => ({ css: packaged('elo-form.css'), script: packaged('standalone') });
 
 /** What the document is dressed with, as this directory holds it. */
 export const dressHere = (): Dress => ({ css: styleHere(), script: scriptHere(), form: formHere() });

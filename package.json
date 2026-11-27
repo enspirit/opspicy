@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@enspirit/elo": "1.2.4",
+    "@enspirit/elo-form": "0.3.0",
     "@enspirit/highlightjs-elo": "1.0.0",
     "@types/node": "22.20.7",
     "highlight.js": "11.12.0",

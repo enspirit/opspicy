@@ -70,7 +70,7 @@ One `##` section per note, numbered. The keys are always in this order, and one 
 
 The page of an operation has a fold, "Call it yourself", closed, built the first time it opens. A form for the input, beside the same input as JSON: each follows the other, and JSON that does not parse says so and is not sent. A case fills both with what it sends. The parts of the route are taken from the input, and the rest is the query of a `GET` or the body, as the runner does it ([`src/explorer/script/calling.js`](../src/explorer/script/calling.js), held against [`src/notation.ts`](../src/notation.ts)).
 
-The form is elo-form's, the contrib of Elo's repository, built from the type of the input and checked by Elo itself. The explorer carries it ([`src/explorer/elo-form/`](../src/explorer/elo-form/)) as a text of the document, read when a form is first asked for.
+The form is elo-form's, the contrib of Elo's repository, built from the type of the input and checked by Elo itself. A document is written with it inside ([`@enspirit/elo-form`](https://www.npmjs.com/package/@enspirit/elo-form): its standalone script and its style), as a text the page reads when a form is first asked for.
 
 "Send" calls the target straight from the page, and shows the status, the time and the body of the answer. Where the call goes and what it carries is the **Connection**, asked from the sidebar: a target, a token sent as a Bearer, and any other headers. A call that changes data on a host that is not this machine asks a second time, naming the host. A system that refuses calls from a page it did not serve does not answer: "Copy as curl" always works.
 

@@ -181,7 +181,7 @@ A wiki of a suite, as one HTML document that fetches nothing: the specification,
 | Node.js 22.18 or later | It runs the TypeScript files directly: nothing is compiled. |
 | `@enspirit/elo`, `luxon` | What a formaldef is written in, and the types; the dates Elo computes with. |
 | `highlight.js`, `@enspirit/highlightjs-elo` | Elo as the explorer shows it: the grammar is Elo's own, applied when the document is written, so the page carries neither. |
-| elo-form | The form an operation is called with, in the explorer: carried as two files ([`src/explorer/elo-form/`](src/explorer/elo-form/)), not installed. |
+| `@enspirit/elo-form` | The form an operation is called with, in the explorer: Elo's own contrib, whose standalone script and style a document is written with. |
 | `yaml`, `pg` | Reading the files; reading the relations. |
 | `typescript`, `@types/node` | Type-checking: opspicy itself, and in the image a suite's `config.ts`. |
 | `playwright-core` (development) | Drives the installed Chrome in the browser tests; downloads no browser. |
@@ -220,7 +220,7 @@ To release: the version in `package.json`, a tag `v` + that version, pushed. CI 
 
 ## Status
 
-> **In flight:** elo-form is carried as a build, not installed: `@enspirit/elo-form` is not published yet.
+> **In flight:** nothing.
 
 One suite uses it: [the operations of saras](https://github.com/enspirit/saras/tree/main/tests/operations).
 
@@ -241,4 +241,4 @@ What the notation cannot say yet:
 
 ## Licence
 
-[MIT](LICENSE). The explorer carries DM Sans inside the documents it writes, under the [SIL Open Font License](src/explorer/fonts/OFL.txt), and elo-form, under [its own](src/explorer/elo-form/LICENSE), MIT.
+[MIT](LICENSE). A document the explorer writes has inside it DM Sans, under the [SIL Open Font License](src/explorer/fonts/OFL.txt), and elo-form with Elo and Luxon, each MIT.
