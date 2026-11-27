@@ -59,7 +59,8 @@ const typing = (event) => /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) || 
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && event.target.matches('.note textarea, .note select')) event.target.blur();
-  if (event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
+  // A dialog that is open has the keys: the page under it is not there to be noted, filtered or unfolded.
+  if (event.metaKey || event.ctrlKey || event.altKey || typing(event) || $('dialog[open]')) return;
   if (event.key === '/') {
     event.preventDefault();
     q.focus();

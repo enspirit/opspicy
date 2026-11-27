@@ -118,6 +118,19 @@ test('Enter in a field of the connection saves it, as Save does; Cancel and Esc 
   assert.equal(await reader.page.innerText('#conf-state'), 'localhost:3000');
 });
 
+test('the keys of the page do nothing while the connection is open over it', async () => {
+  await calling('CreateBoard');
+  const under = (): Promise<unknown[]> => reader.page.evaluate(() => [document.querySelectorAll('#op-CreateBoard > .pagenote').length, document.body.classList.contains('formal-all'), document.activeElement?.id === 'q']);
+  await reader.page.click('.side button[data-conf]');
+  await reader.page.focus('#conf button[value=cancel]');
+  for (const key of ['n', 'd', '/', 'f']) await reader.press(key);
+  assert.deepEqual(await under(), [0, false, false]);
+  await reader.press('Escape');
+  await reader.press('d');
+  await reader.press('n');
+  assert.deepEqual(await under(), [1, true, false]);
+});
+
 test('a target with no http:// or https:// is not kept: the connection says so, and stays open', async () => {
   await calling('CreateBoard');
   await reader.page.click('.side button[data-conf]');
