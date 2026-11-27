@@ -226,6 +226,13 @@ test('over HTTP, the API answers the page its server gave and nobody else, a run
     const both = await Promise.all([1, 2].map(() => over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}')));
     assert.deepEqual(both.map((one) => one.status).sort(), [200, 409]);
     assert.equal((await over(port, 'POST', '/api/call', json, '{"operation":"op-CreateBoard","input":{"name":"Over HTTP"}}')).body.status, 201);
+    const calling = '{"operation":"op-CreateBoard","input":{"name":"Meanwhile"}}';
+    const mixed = await Promise.all([over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}'), over(port, 'POST', '/api/call', json, calling)]);
+    assert.deepEqual(mixed.map((one) => one.status).sort(), [200, 409]);
+    assert.deepEqual(mixed.find((one) => one.status === 409)!.body, { refused: 'A case is being run, or an operation called: one at a time.' });
+    assert.deepEqual((await Promise.all([1, 2].map(() => over(port, 'POST', '/api/call', json, calling)))).map((one) => one.status).sort(), [200, 409]);
+    assert.equal((await over(port, 'POST', '/api/call', json, calling)).body.status, 201);
+    for (const one of mixed) everything.push(JSON.stringify(one.body));
     assert.equal((await over(port, 'PUT', '/api/review', { 'content-type': 'text/markdown' }, '# Specification review\n\nover HTTP\n')).body.path, join(root, 'review.md'));
     assert.deepEqual(await over(readingPort, 'GET', '/api/health').then((one) => [one.status, /served to be read/.test(one.body.refused)]), [404, true]);
     assert.equal((await over(readingPort, 'GET', '/')).status, 200);

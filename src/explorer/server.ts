@@ -60,16 +60,18 @@ async function jsonOf(request: IncomingMessage): Promise<{ asked: unknown } | To
   }
 }
 
-/** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs. */
+/** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs or an operation is called. */
 function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told> {
-  let running = false;
-  const alone = async (asked: unknown): Promise<Told> => {
-    if (running) return refused(409, 'A case is running: one run at a time.');
-    running = true;
+  let busy = false;
+  // A call changes the state a case is judged on, and a case puts back the state a call was made
+  // on: whatever reaches the system is alone to do so.
+  const alone = async (work: () => Promise<Told>): Promise<Told> => {
+    if (busy) return refused(409, 'A case is being run, or an operation called: one at a time.');
+    busy = true;
     try {
-      return await run(bench, asked);
+      return await work();
     } finally {
-      running = false;
+      busy = false;
     }
   };
   return async (request, path) => {
@@ -80,7 +82,7 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
     if (asked !== 'POST /api/run' && asked !== 'POST /api/call') return refused(404, `The API has no ${asked}.`);
     const body = await jsonOf(request);
     if (!('asked' in body)) return body;
-    return asked === 'POST /api/run' ? alone(body.asked) : call(bench, body.asked);
+    return alone(() => (asked === 'POST /api/run' ? run(bench, body.asked) : call(bench, body.asked)));
   };
 }
 
