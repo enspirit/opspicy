@@ -8,11 +8,19 @@ import type { Built } from './suite.ts';
 /** What is said when there is no Chrome to drive: a test run that did not look at the page is never green. */
 const NO_CHROME = 'The browser tests need Chrome: install Google Chrome, or set CHROME to the path of a Chrome or Chromium executable.';
 
-/** Starts the browser, or fails saying what to install or set. */
+/** How long a Chrome has to start: far more than it takes, far less than the three minutes Playwright would wait. */
+const STARTS_WITHIN = 30_000;
+
+/**
+ * Starts the browser, or fails saying what to install or set. The test files each start one, side
+ * by side, and a machine that starts a dozen at once sometimes leaves one waiting: a Chrome that
+ * did not start in time is started once more, where one that is not there fails at once.
+ */
 export async function launch(): Promise<Browser> {
   const executablePath = process.env.CHROME || undefined;
+  const start = (): Promise<Browser> => chromium.launch({ ...(executablePath ? { executablePath } : { channel: 'chrome' }), timeout: STARTS_WITHIN });
   try {
-    return await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
+    return await start().catch((error: unknown) => (/timeout/i.test(String(error)) ? start() : Promise.reject(error)));
   } catch (error) {
     throw new Error(`${NO_CHROME} (${String(error instanceof Error ? error.message : error).split('\n')[0]})`);
   }
