@@ -77,8 +77,9 @@ function clauseGroup(operation: OperationView, kind: ClauseKind, around: Around)
 /** A main section of a page: its title, and its content, which the toggle at the top of the page collapses. */
 const fold = (title: string, content: string): string => `<details class="fold" open><summary class="fold-title">${esc(title)}</summary>${content}</details>`;
 
-/** What one example alone also shows: each sentence with its mark, then with what decides it. */
-const alsoShown = (kase: CaseView): string => kase.and.map((clause) => `${markOf(clause)} ${said(clause.description)}`).join('<br>');
+/** What one example alone also shows: each sentence with its mark, at an address of its own as any clause has, then with what decides it. */
+const alsoShown = (kase: CaseView): string =>
+  kase.and.map((clause) => `<span class="also" id="${esc(idOf('clause', clause.name))}"${clause.source ? ` data-source="${esc(clause.source)}"` : ''}>${markOf(clause)} ${said(clause.description)}</span>`).join('<br>');
 const alsoDecided = (kase: CaseView, refs: Refs): string => kase.and.filter((clause) => clause.formaldef).map((clause) => `<p class="m s">${said(clause.description)}</p>${elo(clause.formaldef ?? '', refs)}`).join('');
 
 /** The columns of the examples and of the counterexamples: the same widths, so the two tables line up. */

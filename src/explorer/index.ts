@@ -3,7 +3,8 @@
 //
 // An entry is `{h, k, n, x, c, ctx}`: its anchor, its kind, its name or its sentence, what else
 // it says, its formaldef as text, and the title of the page it is on. A row that only lists a
-// citizen at home elsewhere is not one: a citizen is found once, where it is.
+// citizen at home elsewhere is not one: a citizen is found once, where it is. What an example
+// alone also shows is a clause, at an address in the row of its example.
 //
 // The search reads those six. A note taken on a citizen reads three more, where they apply, to
 // say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of
@@ -61,6 +62,12 @@ function kase(operation: OperationView, one: CaseView): Entry {
   return { h: idOf('case', one.name), k: 'Case', n: one.description, x, c: one.and.map((also) => also.formaldef ?? '').filter(Boolean).join('\n'), ctx: operation.name, a: operation.area, w };
 }
 
+/** What an example alone also shows is a clause too, found by its sentence: it stands in its example. */
+function also(operation: OperationView, one: CaseView): Entry[] {
+  const example = operation.cases.filter((other) => other.kind === one.kind).indexOf(one) + 1;
+  return one.and.map((clause, at) => ({ h: idOf('clause', clause.name), k: 'Clause', n: clause.description, x: told('and', `shown when ${one.description}`), c: clause.formaldef ?? '', ctx: operation.name, a: operation.area, w: `${one.kind} ${example}, and ${at + 1}` }));
+}
+
 /** A citizen that has no formaldef in Elo: found by its name, and by what it says. */
 const plain = (kind: string, label: string, ctx: string, one: Citizen, also = ''): Entry => ({ h: idOf(kind, one.name), k: label, n: one.name, x: told(one.description, also), c: '', ctx, q: one.description });
 
@@ -69,7 +76,7 @@ export function indexOf(wiki: Wiki, pages: Page[]): Entry[] {
   return [
     ...pages.map((page) => ({ h: page.id, k: page.kind, n: page.title, x: page.said ?? '', c: '', ctx: '', ...(page.area ? { a: page.area } : {}), ...(page.quote ? { q: page.quote } : {}) })),
     ...wiki.areas.flatMap(wordsOf),
-    ...wiki.operations.flatMap((operation) => [...operation.clauses.map((one) => clause(operation, one)), ...operation.cases.map((one) => kase(operation, one))]),
+    ...wiki.operations.flatMap((operation) => [...operation.clauses.map((one) => clause(operation, one)), ...operation.cases.flatMap((one) => [kase(operation, one), ...also(operation, one)])]),
     ...wiki.state.map((one) => plain('state', 'State', STATE, one, `GET ${one.path}`)),
     ...wiki.relations.map((one) => ({ h: idOf('relation', one.name), k: 'Relation', n: `db.${one.name}`, x: told(one.description, one.table, one.attributes.join(', ')), c: '', ctx: STATE, q: one.description })),
     ...wiki.backgrounds.map((one) => plain('background', 'Background', STATE, one)),

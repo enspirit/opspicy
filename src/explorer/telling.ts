@@ -3,7 +3,7 @@
 // of what the world keeps to itself comes out (masking.ts).
 import { operationLines } from '../report.ts';
 import type { Exchange, Outcome } from '../running.ts';
-import type { Operation } from '../suite.ts';
+import type { Clause, Operation } from '../suite.ts';
 import { hidden, maskedWire } from './masking.ts';
 import type { Secrets } from './masking.ts';
 import { idOf } from './wiki.ts';
@@ -26,10 +26,10 @@ export interface Ran {
 /** A line of the log as a page reads it: without what colours it on a terminal. */
 const plain = (line: string): string => line.replace(/\u001b\[\d+m/g, '');
 
-/** What did not hold, each with the anchor of the clause it is said of, when it is said of one. */
-function failures(operation: Operation, findings: string[]): Ran['failed'] {
+/** What did not hold, each with the anchor of the clause it is said of, when it is said of one: a clause of the operation, or what the example alone also shows. */
+function failures(clauses: Clause[], findings: string[]): Ran['failed'] {
   return findings.map((says) => {
-    const clause = operation.clauses.find((one) => says.startsWith(`${one.kind} "${one.description}"`));
+    const clause = clauses.find((one) => says.startsWith(`${one.kind} "${one.description}"`));
     return clause ? { ref: idOf('clause', clause.name), says } : { says };
   });
 }
@@ -43,5 +43,5 @@ export function ranOf(operation: Operation, outcome: Outcome, mode: Mode, secret
   const call = told.wire.filter((one): one is Exchange => one.doing === 'calls').at(-1);
   const request = call ? { actor: call.who, method: call.method, path: call.path, ...(call.sent === undefined ? {} : { sent: call.sent }) } : null;
   const log = operationLines({ operation, outcomes: [told], gaps: [] }, 'trace').map((line) => hidden(plain(line), secrets)).filter((line, at) => at > 0 || line !== '');
-  return { result: resultOf(findings), mode, seconds: outcome.ms / 1000, background: outcome.kase.given.seed, request, answer: call ? { status: call.status, body: call.body } : null, failed: failures(operation, findings), log };
+  return { result: resultOf(findings), mode, seconds: outcome.ms / 1000, background: outcome.kase.given.seed, request, answer: call ? { status: call.status, body: call.body } : null, failed: failures([...operation.clauses, ...outcome.kase.and], findings), log };
 }

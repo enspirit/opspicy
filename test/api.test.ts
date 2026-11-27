@@ -9,7 +9,7 @@ import { configurationOf } from '../src/configuration.ts';
 import { call, health, review, run } from '../src/explorer/api.ts';
 import type { Bench } from '../src/explorer/api.ts';
 import { serverOf } from '../src/explorer/server.ts';
-import { optionsOf } from '../src/explorer/site.ts';
+import { documentAt, optionsOf } from '../src/explorer/site.ts';
 import { readSuite } from '../src/files.ts';
 import { boardKeeper, boardsSuite } from './system.ts';
 import { listening, over } from './wire.ts';
@@ -74,6 +74,15 @@ test('a case that fails says what did not hold, with the clause it is said of', 
   assert.deepEqual(body.request, { actor: 'member', method: 'PUT', path: '/api/boards/1', sent: { name: 'Bills' } });
   assert.deepEqual(body.failed, [{ ref: 'clause-RenameBoard-DomPost-1', says: 'DomPost "the board has the name given" does not hold after the call' }]);
   assert.ok(body.log.some((line: string) => /✗ example: a member renames a board/.test(line)));
+});
+
+test('what an example alone also shows is a clause with an address: when it does not hold, the page is told where it is', async () => {
+  const other = boardsSuite();
+  const file = join(other, 'specification/boards/observations/ListBoards.yml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace("== 'Invoices'", "== 'Bills'"));
+  const { body } = await asked(run({ ...bench, root: other }, { case: 'case-ListBoards-examples-1' }));
+  assert.deepEqual([body.result, body.failed], ['failed', [{ ref: 'clause-ListBoards-examples-1-and-1', says: 'and "it is the one board of the seed" does not hold after the call' }]]);
+  assert.match(documentAt(optionsOf([other])), /<span class="also" id="clause-ListBoards-examples-1-and-1" data-source="boards\/observations\/ListBoards\.yml:\d+">/);
 });
 
 test('a case that sends what the world holds is told without it: what was sent, what was answered, and the log', async () => {

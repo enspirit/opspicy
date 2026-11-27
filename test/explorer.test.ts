@@ -136,7 +136,7 @@ test('a clause says how it is checked, and a precondition the counterexamples th
 test('an example shows what it alone also shows, each sentence with what decides it', () => {
   const body = page('op-CreateBoard');
   assert.match(body, /<tr id="case-CreateBoard-examples-1" class="citizen"[^>]*><td>a member makes one<\/td><td><a href="#actor-member">member<\/a><br><span class="m s"><a href="#background-test-base">test\/base<\/a><\/span><\/td>/);
-  assert.match(body, /<td><span class="mk checked" title="Checked"[^>]*>✔<\/span> it is theirs<\/td><\/tr><tr class="formal-row"><td colspan="5"><div class="formaldef"><p class="m s">it is theirs<\/p><pre class="elo">output/);
+  assert.match(body, /<td><span class="also" id="clause-CreateBoard-examples-1-and-1" data-source="boards\/operations\/CreateBoard\.yml"><span class="mk checked" title="Checked"[^>]*>✔<\/span> it is theirs<\/span><\/td><\/tr><tr class="formal-row"><td colspan="5"><div class="formaldef"><p class="m s">it is theirs<\/p><pre class="elo">output/);
   assert.match(body, /<tr id="case-CreateBoard-ReqPre-1-violated" class="citizen"[^>]*><td>called as visitor<br><span class="m s">from a condition<\/span>/);
 });
 
@@ -187,6 +187,7 @@ test('the search finds every page and every citizen at its address, clauses and 
   ];
   for (const hit of expected) assert.deepEqual(hits.find((one) => one.h === hit.h), hit);
   assert.equal(hits.find((one) => one.h === 'case-CreateBoard-ReqPre-1-violated')?.w, 'counterexample, from a condition');
+  assert.deepEqual(hits.find((one) => one.h === 'clause-CreateBoard-examples-1-and-1'), { h: 'clause-CreateBoard-examples-1-and-1', k: 'Clause', n: 'it is theirs', x: 'and · shown when a member makes one', c: 'output.id > 0', ctx: 'CreateBoard', a: 'boards', w: 'example 1, and 1' });
 });
 
 test('the search has one entry per page and per citizen at its address: a row that lists one at home elsewhere is none', () => {
@@ -194,7 +195,9 @@ test('the search has one entry per page and per citizen at its address: a row th
   const index: Entry[] = JSON.parse(html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">'))));
   const pages = [...html.matchAll(/<section class="page" id="([^"]+)" data-kind=/g)].map((match) => match[1]);
   const rows = [...html.matchAll(/<tr id="([^"]+)" class="citizen"(?! data-home)/g)].map((match) => match[1]);
-  assert.deepEqual(index.map((one) => one.h).sort(), [...pages, ...rows].sort());
+  const also = [...html.matchAll(/<span class="also" id="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(also, ['clause-CreateBoard-examples-1-and-1']);
+  assert.deepEqual(index.map((one) => one.h).sort(), [...pages, ...rows, ...also].sort());
   assert.equal(new Set(index.map((one) => one.h)).size, index.length);
 });
 
