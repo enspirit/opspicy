@@ -397,6 +397,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 | --- | --- |
 | Node.js 22.18 or later | It runs the TypeScript files directly: nothing is compiled. |
 | `@enspirit/elo` | What a formaldef is written in, and the types. |
+| `highlight.js`, `@enspirit/highlightjs-elo` | Elo as the explorer shows it: the grammar is Elo's own, applied when the document is written, so the page carries neither. |
 | elo-form | The form an operation is called with, in the explorer: carried as two files ([`src/explorer/elo-form/`](src/explorer/elo-form/)), not installed. |
 | `yaml`, `pg` | Reading the files; reading the relations. |
 | `playwright-core` (development) | Drives the installed Chrome in the browser tests; downloads no browser. |

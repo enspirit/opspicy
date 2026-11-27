@@ -102,7 +102,7 @@ h3{font-size:15px;font-weight:600;margin:28px 0 8px}
 pre.elo{margin:10px 0 0;padding:12px 16px;background:var(--code);border-radius:10px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 code.elo,code{background:var(--code);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .e-keyword{color:var(--t-key);font-weight:600}
-.e-literal,.e-number,.e-date,.e-duration{color:var(--t-num)}
+.e-literal,.e-number{color:var(--t-num)}
 .e-builtin{color:var(--t-type);font-style:italic}
 .e-type{color:var(--t-type);font-weight:600}
 .e-fn{color:var(--t-key)}
