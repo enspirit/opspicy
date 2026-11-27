@@ -91,15 +91,28 @@ async function call(api: Browser, operation: Operation, input: unknown): Promise
   return api.call(operation.entry.method, path, rest ?? {});
 }
 
-async function browsers(reach: Reach, model: Model, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<{ requester: Browser; witnesses: Record<string, Browser> }> {
+/** Somebody who is signed in for a case: their name, and what they sign in with. */
+type Caller = [name: string, held: Credentials | null];
+
+/**
+ * Who a case signs in: who calls, and whoever looks on. Each is somebody of the world. A name the
+ * world does not have is nobody, and so is one that every record has something under
+ * (`constructor`): asked before the Background is set, since such a case cannot run.
+ */
+export function callersOf(model: Model, operation: Operation, kase: Case): { requester: Caller; witnesses: Caller[] } {
+  const held = credentialsOf(model);
+  const caller = (name: string): Caller => {
+    if (!Object.hasOwn(held, name)) throw new Error(`nobody is called "${name}" in the world`);
+    return [name, held[name] ?? null];
+  };
+  return { requester: caller(kase.given.actor), witnesses: witnessesOf(operation, kase).map(caller) };
+}
+
+async function browsers(reach: Reach, callers: ReturnType<typeof callersOf>, origin: string, heard: Ears): Promise<{ requester: Browser; witnesses: Record<string, Browser> }> {
   const witnesses: Record<string, Browser> = {};
-  const held: Record<string, Credentials | null> = credentialsOf(model);
-  for (const name of witnessesOf(operation, kase)) {
-    if (!(name in held)) throw new Error(`nobody is called "${name}" in the world`);
-    witnesses[name] = await browserOf(reach.config, origin, name, held[name] ?? null, heard.of(name));
-  }
-  const { actor } = kase.given;
-  return { requester: await browserOf(reach.config, origin, actor, held[actor] ?? null, heard.of(actor)), witnesses };
+  for (const [name, held] of callers.witnesses) witnesses[name] = await browserOf(reach.config, origin, name, held, heard.of(name));
+  const [actor, held] = callers.requester;
+  return { requester: await browserOf(reach.config, origin, actor, held, heard.of(actor)), witnesses };
 }
 
 /** Setting a Background empties the database. Whoever runs a case asks before; it is asked again here, where it is done, so that no caller sets one by forgetting to. */
@@ -109,9 +122,10 @@ function mayEmpty(config: Reach['config']): void {
 
 async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<string[]> {
   mayEmpty(reach.config);
+  const callers = callersOf(model, operation, kase);
   await rested(reach, heard);
   await heard.step({ doing: 'sets the Background', seed: kase.given.seed }, () => reach.config.background(kase.given.seed));
-  const { requester, witnesses } = await browsers(reach, model, operation, kase, origin, heard);
+  const { requester, witnesses } = await browsers(reach, callers, origin, heard);
   const world = worldOf(model, kase);
   heard.doing('observes, before');
   const before = await observe(reach, model, requester, witnesses);

@@ -5,7 +5,7 @@ import type { Configuration } from '../src/configuration.ts';
 import { meaningOf } from '../src/meaning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { runCase, worldOf } from '../src/running.ts';
+import { callersOf, runCase, worldOf } from '../src/running.ts';
 import { BACKGROUNDS, AGENTS, SAID, actor } from './said.ts';
 
 const { model } = modelOf(SAID);
@@ -32,4 +32,16 @@ test('the world a formaldef reads names who calls by the name the world gives th
   const as = (name: string): unknown => worldOf(byName, { ...operation.cases[0]!, given: { seed: 'test/base', actor: name } });
   assert.deepEqual(as('member'), { token: 't', actors: { member: { name: 'milo', pass: 'p' }, visitor: null }, requester: { name: 'member', pass: 'p' } });
   assert.deepEqual((as('visitor') as { requester: unknown }).requester, { name: 'visitor' });
+});
+
+test('who calls and whoever looks on are somebody of the world: a name it does not have is nobody, whatever every record has under it', async () => {
+  const looking = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'others see it': 'seenBy.admin.boards != null && seenBy.visitor.boards == null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
+  const as = (actor: string, of = looking) => ({ ...of.cases[0]!, given: { seed: 'test/base', actor } });
+  assert.deepEqual(callersOf(model, looking, as('member')), { requester: ['member', { email: 'member@x.example', password: 'p' }], witnesses: [['admin', { email: 'admin@x.example', password: 'p' }], ['visitor', null]] });
+  for (const nobody of ['ghost', 'constructor', 'toString', '__proto__']) assert.throws(() => callersOf(model, looking, as(nobody)), new RegExp(`nobody is called "${nobody}" in the world`), nobody);
+  const eyes = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'others see it': 'seenBy.constructor.boards != null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
+  assert.throws(() => callersOf(model, eyes, as('member', eyes)), /nobody is called "constructor" in the world/);
+  const { config, asked } = counting(true);
+  const outcome = await runCase({ config, database: null, relations: false }, model, meaningOf(''), operation, as('constructor', operation), { run: 1, n: 1 });
+  assert.deepEqual([outcome.findings, asked], [['the case could not be run: nobody is called "constructor" in the world'], []]);
 });
