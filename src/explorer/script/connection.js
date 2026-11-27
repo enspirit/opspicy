@@ -23,9 +23,9 @@ const hostOf = (url) => {
   }
 };
 
-/** The sidebar says the host calls go to, and whoever shows the connection is told it changed. */
+/** The sidebar says the host calls go to: the Connection's target, or else the one the server of the page runs against; and whoever shows the connection is told it changed. */
 function sayConnection() {
-  $('#conf-state').textContent = hostOf(connection().target);
+  $('#conf-state').textContent = hostOf(connection().target) || servedHost();
   document.dispatchEvent(new Event('opspicy:connection'));
 }
 
@@ -60,3 +60,4 @@ document.addEventListener('click', (event) => {
 });
 
 sayConnection();
+document.addEventListener('opspicy:served', sayConnection);

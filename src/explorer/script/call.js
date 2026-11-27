@@ -36,7 +36,7 @@ function callHtml(call, cases) {
   const from = cases.length ? `<select aria-label="Start from a case"><option value="">Start from a case…</option>${cases.map((one, at) => `<option value="${at}">${esc(one.name)}</option>`).join('')}</select>` : '';
   return `<p class="conf"></p>
     <div class="grid"><div class="fields"></div><label class="json">The input, as JSON<textarea spellcheck="false">{}</textarea></label></div>
-    <div class="bar">${from}<button type="button" class="tb primary" data-send>Send ${esc(call.method)}</button><button type="button" class="tb" data-curl>Copy as curl</button><span class="err s" role="alert"></span></div>
+    <div class="bar">${from}<span class="actor"></span><button type="button" class="tb primary" data-send>Send ${esc(call.method)}</button><button type="button" class="tb" data-curl>Copy as curl</button><span class="err s" role="alert"></span></div>
     <div class="result" aria-live="polite"></div>`;
 }
 
@@ -53,39 +53,6 @@ function formOf(call, fields, onChange) {
   } catch {
     fields.innerHTML = '<p class="m s">This input cannot be shown as a form: write it as JSON.</p>';
     return null;
-  }
-}
-
-/** What the panel of a call says of the connection. */
-function connectionLine() {
-  const { target, token, headers } = connection();
-  const carried = [token && 'your token', Object.keys(headers).length && `${Object.keys(headers).length} header${Object.keys(headers).length > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
-  const where = target ? `Calls go to <b class="mono">${esc(target)}</b>, ${carried ? `with ${carried}` : 'with nothing to say who calls'}.` : 'No target yet: say where calls go.';
-  return `${where} <button type="button" class="tb sm" data-conf>Connection</button>`;
-}
-
-function answerHtml(response, text, ms) {
-  let shown = text;
-  try {
-    shown = JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    /* not JSON: shown as it came */
-  }
-  return `<p><span class="status">${response.status}</span> <span class="m">${esc(response.statusText)} · ${ms} ms</span></p><pre class="out">${shown ? esc(shown) : '<span class="m">No body.</span>'}</pre>`;
-}
-
-/** Sends a call from the page, and shows what is answered: its status, its time and its body. */
-async function sendCall(request, result) {
-  const { target, token, headers } = connection();
-  const url = `${target}${request.path}`;
-  const sent = { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers, ...(request.body ? { 'Content-Type': 'application/json' } : {}) };
-  const started = performance.now();
-  result.innerHTML = '<p class="m">Calling…</p>';
-  try {
-    const response = await fetch(url, { method: request.method, headers: sent, body: request.body ? JSON.stringify(request.body) : undefined });
-    result.innerHTML = answerHtml(response, await response.text(), Math.round(performance.now() - started));
-  } catch {
-    result.innerHTML = `<p class="err">No answer from <span class="mono">${esc(url)}</span>. The server may be down, or may refuse calls from this page. The command to copy still works.</p>`;
   }
 }
 
@@ -150,16 +117,17 @@ function trySend(panel) {
   const now = inputOf(panel);
   if (!now) return;
   const request = requestOf(panel.call, now.value);
-  const { target } = connection();
-  if (request.missing.length) panel.problem.textContent = `The route takes ${request.missing.join(', ')} from the input: give it.`;
-  else if (!target) panel.problem.textContent = 'Say where calls go first: Connection.';
-  else if (!hostOf(target)) panel.problem.textContent = 'The target is not an address.';
-  else if (panel.call.method !== 'GET' && !isLocal(new URL(target).hostname) && !panel.armed) {
+  const target = callTarget();
+  const problem = whyNotSent(request, target);
+  if (problem) panel.problem.textContent = problem;
+  else if (asksTwice(panel.call.method, target) && !panel.armed) {
     panel.armed = true;
-    panel.button.textContent = `It changes data on ${hostOf(target)}: send anyway`;
+    panel.button.textContent = `It changes data on ${new URL(target).host}: send anyway`;
   } else {
     disarm(panel);
-    sendCall(request, $('.result', panel.body));
+    const result = $('.result', panel.body);
+    if (throughServer()) sendThrough(panel, now.value, result);
+    else sendCall(request, result);
   }
 }
 
@@ -168,19 +136,21 @@ function buildCall(page, body) {
   const call = CALLS[page.id];
   const cases = casesOf(page);
   body.innerHTML = callHtml(call, cases);
-  const panel = { call, body, side: $('.json', body), json: $('.json textarea', body), problem: $('.err', body), button: $('[data-send]', body), armed: false, form: null };
+  const panel = { call, page: page.id, body, side: $('.json', body), json: $('.json textarea', body), problem: $('.err', body), button: $('[data-send]', body), armed: false, form: null };
   panel.form = formOf(call, $('.fields', body), (form) => followForm(panel, form));
   panel.side.hidden = !call.input;
   if (panel.form) followForm(panel, panel.form);
   const say = () => {
-    $('.conf', body).innerHTML = connectionLine();
+    $('.conf', body).innerHTML = connectionLine(call);
+    $('.actor', body).innerHTML = actorHtml(call);
     disarm(panel);
   };
   say();
   document.addEventListener('opspicy:connection', say);
+  document.addEventListener('opspicy:served', say);
   panel.json.addEventListener('input', () => followJson(panel));
   body.addEventListener('change', (event) => {
-    if (event.target.matches('.bar select') && event.target.value !== '') startFrom(panel, cases[event.target.value]);
+    if (event.target.matches('.bar select:not([data-actor])') && event.target.value !== '') startFrom(panel, cases[event.target.value]);
   });
   $('[data-curl]', body).addEventListener('click', () => copyCurl(panel));
   panel.button.addEventListener('click', () => trySend(panel));

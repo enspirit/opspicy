@@ -53,11 +53,14 @@ function masked(value) {
   return Object.fromEntries(Object.entries(value).map(([name, one]) => [name, SECRET.test(name) && typeof one === 'string' ? variableOf(name) : masked(one)]));
 }
 
+/** A text as one word of a shell that reads nothing in it: single quotes, and `'\''` for a quote inside. */
+const plainWord = (text) => `'${text.replace(/'/g, "'\\''")}'`;
+
 /** A text as one word of a shell, in which each `$NAME` is still read by the shell. */
 const shellWord = (text) =>
   text
     .split(/(\$[A-Z][A-Z0-9_]*)/)
-    .map((piece, at) => (at % 2 ? `"${piece}"` : piece ? `'${piece.replace(/'/g, "'\\''")}'` : ''))
+    .map((piece, at) => (at % 2 ? `"${piece}"` : piece ? plainWord(piece) : ''))
     .join('');
 
 /**
@@ -82,4 +85,25 @@ function headersOf(text) {
     else problems.push(line);
   }
   return { headers, problems };
+}
+
+/** Whether a call asks twice before it is sent: it changes data (it is not a GET) on a host that is not this machine. */
+function asksTwice(method, target) {
+  try {
+    return method !== 'GET' && !isLocal(new URL(target).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** What keeps a call from being sent, as a sentence: a part of the route not given, no target, a target that is no address; nothing when it may go. */
+function whyNotSent(request, target) {
+  if (request.missing.length) return `The route takes ${request.missing.join(', ')} from the input: give it.`;
+  if (!target) return 'Say where calls go first: Connection.';
+  try {
+    new URL(target);
+    return '';
+  } catch {
+    return 'The target is not an address.';
+  }
 }

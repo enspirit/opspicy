@@ -311,7 +311,7 @@ A reader takes notes while reading: ✎ at the end of a row writes one on that r
 
 Notes are kept in the browser (`localStorage`), apart for each specification by the `name` of `#meta`, each with what its item was when it was written. The explorer writes nothing to the specification, which is edited where it is written.
 
-The Review page lists them in the order of the specification, each still editable and leading to its item, and makes one Markdown file of them, to copy or to save as `review.md`. A person reads it, and an AI agent maps it back to the specification without help: `ref` names the item, `source` opens its file at its line, `quote` confirms the text.
+The Review page lists them in the order of the specification, each still editable and leading to its item, and makes one Markdown file of them, to copy or to save as `review.md`: a page that is served has the server write the file, and says where; one that is not, or that the server refuses, downloads it. A person reads it, and an AI agent maps it back to the specification without help: `ref` names the item, `source` opens its file at its line, `quote` confirms the text.
 
 ````markdown
 # Specification review
@@ -353,6 +353,16 @@ The form is elo-form's, the contrib of Elo's repository, built from the type of 
 | The token and the value of each header | Kept until the tab closes (`sessionStorage`), sent with a call, and nowhere else: a copied command says `$TOKEN`, and a variable named after each header. The target alone is kept in the browser. |
 | A field of the input named `password`, `passwd` or `secret` | A password field, as elo-form makes of those names. The JSON side is then not shown, and a copied command says `$PASSWORD`. A specification cannot say a field is secret otherwise yet. |
 
+A page that is served, and whose Connection names no target, sends the call through the server instead: "Send" says who calls (an actor of the suite that may perform the operation, chosen beside it, or none when the world has none) and the server signs them in and calls the system the suite runs against. The page says so, and the host it goes to; the Connection's token and headers are never sent to the server. Once the Connection names a target, calls go straight from the page. A call that changes data on another machine asks a second time here too.
+
+#### Running a case
+
+A ▶ ends each row that is about a case: the examples and counterexamples of an operation's page, and the rows of the tests. It opens a panel under the row, and ▶ again closes it. The buttons of a row are ƒ, ▶ and ✎, in the order of the parts of the script that add them.
+
+A page that is not served (opened as a file) cannot run anything. The panel says so, and gives the command that runs this one case, to copy: `O=<operation> CASE='<when>' ROBUST=<no|only|generated> [FAST=yes] <runner>`. `ROBUST` is `no` for an example, `only` for a counterexample and `generated` for one a condition gives; `FAST=yes` is there when the last run was the fast one, or there has been none. The operation, the `when` and the kind come from the index, and the runner from `#meta`.
+
+A page that is served runs the case on the server. Before it does, the panel says which Background the run starts from, that the seed of that Background **replaces what the database holds**, and which mode runs. A system on another machine asks a second time, naming its host. The panel then tells the result (a glyph and a word: `✓ passed`, `✗ failed`, `✗ could not be run`) with its time and its mode, the status and the body of what the system answered, each clause that did not hold (a link to it, and what it says), and the whole log, folded. A refusal is shown as its sentence. One run at a time: while one is under way, another ▶ says so.
+
 #### Served with `--api`
 
 A file cannot run a suite. Served with `--api`, the explorer is also the runner, asked from its page: it meets the system as [`config.ts`](#the-configuration-configts) says, and reads the suite afresh at each asking ([`src/explorer/api.ts`](src/explorer/api.ts), [`src/explorer/server.ts`](src/explorer/server.ts)).
@@ -373,7 +383,7 @@ A refusal is `{refused}`, a sentence saying why, whatever its status.
 
 What a page is told of what did not hold is the runner's sentence, and the clause it names: the values a formaldef compared are not told, since the runner does not keep them.
 
-What writes the explorer reads the suite's files and the report, and nothing else: no database, no stack, no front door. The page reaches a system only when its reader sends a call. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
+What writes the explorer reads the suite's files and the report, and nothing else: no database, no stack, no front door. The page reaches a system only when its reader sends a call or runs a case. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
 
 The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080 <image> node /opt/opspicy/src/explorer/serve.ts /suite --host=0.0.0.0`, with the report mounted beside it.
 

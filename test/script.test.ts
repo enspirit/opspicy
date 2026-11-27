@@ -153,9 +153,11 @@ interface Calling {
   curlOf(call: { method: string; path: string }, input: unknown, connection: { target: string; token: boolean; headers: string[] }): string;
   headersOf(text: string): { headers: Record<string, string>; problems: string[] };
   isLocal(host: string): boolean;
+  asksTwice(method: string, target: string): boolean;
+  whyNotSent(request: { missing: string[] }, target: string): string;
 }
 
-const calling: Calling = new Function(`${part('calling')}\nreturn { addressedBy, queryOf, requestOf, holdsSecret, masked, curlOf, headersOf, isLocal };`)();
+const calling: Calling = new Function(`${part('calling')}\nreturn { addressedBy, queryOf, requestOf, holdsSecret, masked, curlOf, headersOf, isLocal, asksTwice, whyNotSent };`)();
 
 test('the page addresses a call as the runner does: the route filled from the input, the rest the query of a GET or the body', () => {
   const inputs: [string, unknown][] = [['/api/boards/:id', { id: 7, name: 'a b' }], ['/api/boards', { q: 'a&b', page: 2, none: null }], ['/api/a/:x/b/:y', { x: 'é/1', y: 2 }], ['/api/boards', null], ['/api/boards', {}]];
@@ -203,4 +205,52 @@ test('the headers of a connection are a line each, and a line that is none is to
 
 test('a host is this machine, or it is asked twice before data is changed on it', () => {
   assert.deepEqual(['localhost', '127.0.0.1', '[::1]', 'saras.localhost', 'saras.example', 'localhost.example', '10.0.0.1'].map(calling.isLocal), [true, true, true, true, false, false, false]);
+});
+
+test('a call asks twice when it changes data on another machine, and says what keeps it from going', () => {
+  assert.deepEqual(
+    [['POST', 'http://localhost:7230'], ['GET', 'https://saras.example'], ['DELETE', 'https://saras.example'], ['PUT', 'not an address']].map(([method, target]) => calling.asksTwice(method!, target!)),
+    [false, false, true, false],
+  );
+  assert.equal(calling.whyNotSent({ missing: ['id'] }, 'http://x'), 'The route takes id from the input: give it.');
+  assert.equal(calling.whyNotSent({ missing: [] }, ''), 'Say where calls go first: Connection.');
+  assert.equal(calling.whyNotSent({ missing: [] }, 'nowhere'), 'The target is not an address.');
+  assert.equal(calling.whyNotSent({ missing: [] }, 'http://localhost:7230'), '');
+});
+
+interface Running {
+  runCommand(entry: { ctx: string; n: string; w: string }, runner: string, lastMode?: string | null): string;
+  whyNotServed(protocol: string): string;
+  verdictOf(result: string): { glyph: string; word: string; cls: string };
+  secondsText(seconds: unknown): string;
+  bodyText(body: unknown): string;
+  modeOfRun(health: { modes?: string[]; mode: string }, asked: string): string;
+}
+
+const running: Running = new Function(`${part('calling')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun };`)();
+
+test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
+  const runner = 'emb run test:operations';
+  const example = { ctx: 'CreateBoard', n: 'a member makes one', w: 'example 1' };
+  assert.equal(running.runCommand(example, runner, 'fast'), "O=CreateBoard CASE='a member makes one' ROBUST=no FAST=yes emb run test:operations");
+  assert.equal(running.runCommand(example, runner, null), "O=CreateBoard CASE='a member makes one' ROBUST=no FAST=yes emb run test:operations");
+  assert.equal(running.runCommand(example, runner, 'complete'), "O=CreateBoard CASE='a member makes one' ROBUST=no emb run test:operations");
+  assert.equal(running.runCommand({ ctx: 'EditBoard', n: "it's $HOME", w: 'counterexample 2' }, runner, 'complete'), "O=EditBoard CASE='it'\\''s $HOME' ROBUST=only emb run test:operations");
+  assert.equal(running.runCommand({ ctx: 'CreateBoard', n: 'called as visitor', w: 'counterexample, from a condition' }, 'opspicy suite', 'fast'), "O=CreateBoard CASE='called as visitor' ROBUST=generated FAST=yes opspicy suite");
+});
+
+test('a run is told in a glyph and a word, a time as it reads, a body indented', () => {
+  assert.deepEqual(['passed', 'failed', 'error'].map((result) => running.verdictOf(result)), [
+    { glyph: '✓', word: 'passed', cls: 'ok' },
+    { glyph: '✗', word: 'failed', cls: 'ko' },
+    { glyph: '✗', word: 'could not be run', cls: 'ko' },
+  ]);
+  assert.deepEqual([0.04, 1.234, 38.4, 'x'].map(running.secondsText), ['0.04 s', '1.2 s', '38 s', '']);
+  assert.equal(running.bodyText({ id: 1 }), '{\n  "id": 1\n}');
+  assert.equal(running.bodyText('{"id":1}'), '{\n  "id": 1\n}');
+  assert.deepEqual([running.bodyText('plain'), running.bodyText(null), running.bodyText('')], ['plain', '', '']);
+  assert.match(running.whyNotServed('file:'), /opened as a file/);
+  assert.match(running.whyNotServed('http:'), /not served/);
+  assert.equal(running.modeOfRun({ modes: ['fast', 'complete'], mode: 'fast' }, 'complete'), 'complete');
+  assert.equal(running.modeOfRun({ modes: ['fast'], mode: 'fast' }, 'complete'), 'fast');
 });

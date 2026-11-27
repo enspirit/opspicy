@@ -181,6 +181,7 @@ tr.note-row td,tr.run-row td{padding:0 0 12px;border-bottom:1px solid var(--rule
 .runbox,.callout{background:var(--run);border-radius:10px;padding:12px 14px;font-size:14px;display:grid;gap:8px}
 .runbox .line{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .runbox pre,.try pre.out{margin:0;padding:8px 12px;border-radius:8px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:320px;overflow:auto}
+.runbox .line pre{flex:1 1 20ch;min-width:0}.runbox ul{margin:0;padding-left:20px}.runbox details pre{margin-top:6px}
 .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:999px;background:var(--ink);color:var(--bg)}
 .try .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 28px;margin-top:6px}
 .try .json{display:grid;gap:4px;font-size:13px;color:var(--muted);align-content:start}
@@ -235,4 +236,5 @@ dialog .bar{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
   h1{font-size:32px}
   .io,.try .grid{grid-template-columns:minmax(0,1fr)}.io .arrow{display:none}
   .filter{width:160px}
+  tr.run-row .runbox{position:sticky;left:0;width:calc(100vw - 40px)}
 }

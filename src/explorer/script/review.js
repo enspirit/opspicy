@@ -39,7 +39,7 @@ function renderReview() {
 }
 
 /** Saves the review as a file the browser downloads. */
-function saveReview() {
+function downloadReview() {
   try {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([reviewText()], { type: 'text/markdown' }));
@@ -49,6 +49,23 @@ function saveReview() {
   } catch {
     toast('Saving was refused here: use Copy');
   }
+}
+
+/** Has the server write the review to its disk, and says where; false, after saying why, when it did not. */
+async function writeReview() {
+  const answer = await serverFetch('/api/review', { method: 'PUT', headers: { 'content-type': 'text/markdown' }, body: reviewText() });
+  const data = answer && answer.data;
+  if (answer && answer.status === 200 && data && data.path) {
+    toast(`Review written to ${data.path}`);
+    return true;
+  }
+  toast(`${(data && data.refused) || 'The server did not answer'}: the review is downloaded instead`);
+  return false;
+}
+
+/** Saves the review: on the server's disk when the page is served, and as a download when it is not or when the server did not. */
+async function saveReview() {
+  if (!served() || !(await writeReview())) downloadReview();
 }
 
 /** Deletes every note, when asked twice. */

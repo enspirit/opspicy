@@ -1,0 +1,51 @@
+// What running one case is made of, apart from the page: the command that runs it in a terminal,
+// and how the answer of a run is told in words. Pure: nothing of the page is read, so the same
+// text is held by a table of cases outside a browser (it reads calling.js, for the shell).
+
+/** What a case is, as the runner is narrowed by `ROBUST=`: `no` for an example, `only` for a counterexample, `generated` for one a condition gives. */
+function robustOf(entry) {
+  if (entry.w.startsWith('example')) return 'no';
+  return entry.w.includes('from a condition') ? 'generated' : 'only';
+}
+
+/**
+ * The command that runs one case, from the entry of the index that tells it (`ctx` is its
+ * operation, `n` its `when`, `w` what it is), the `runner` of the document, and the mode of the
+ * last run: the fast one is asked when it was the last, or when there has been none.
+ */
+function runCommand(entry, runner, lastMode) {
+  const fast = lastMode === undefined || lastMode === null || lastMode === 'fast';
+  return [`O=${entry.ctx}`, `CASE=${plainWord(entry.n)}`, `ROBUST=${robustOf(entry)}`, ...(fast ? ['FAST=yes'] : []), runner].join(' ');
+}
+
+/** Why nothing can be run from this page, as one sentence: it was opened as a file, or it is not served. */
+const whyNotServed = (protocol) => (protocol === 'file:' ? 'This page was opened as a file: nothing can be run from it. From a terminal:' : 'This page is not served by the explorer, so nothing can be run from it. From a terminal:');
+
+/** The result of a run, in a glyph and a word, so that colour is never the only thing that says it. */
+function verdictOf(result) {
+  if (result === 'passed') return { glyph: '✓', word: 'passed', cls: 'ok' };
+  if (result === 'failed') return { glyph: '✗', word: 'failed', cls: 'ko' };
+  return { glyph: '✗', word: 'could not be run', cls: 'ko' };
+}
+
+/** A time of a run, in seconds, as it reads: `0.04 s`, `1.2 s`, `38 s`. */
+function secondsText(seconds) {
+  const value = Number(seconds);
+  if (!Number.isFinite(value)) return '';
+  if (value < 0.1) return `${Math.round(value * 100) / 100} s`;
+  return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)} s`;
+}
+
+/** A body of an answer, as text to read: JSON indented, a text as it is, nothing as nothing. */
+function bodyText(body) {
+  if (body === null || body === undefined || body === '') return '';
+  if (typeof body !== 'string') return JSON.stringify(body, null, 2);
+  try {
+    return JSON.stringify(JSON.parse(body), null, 2);
+  } catch {
+    return body;
+  }
+}
+
+/** The mode a run takes: the one asked when the server runs it, else the one it takes when none is asked. */
+const modeOfRun = (health, asked) => (health.modes && health.modes.includes(asked) ? asked : health.mode);
