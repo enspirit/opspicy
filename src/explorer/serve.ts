@@ -9,6 +9,7 @@
 // does, by the suite's config.ts, and is offered on this machine only.
 import { resolve } from 'node:path';
 import { NotConfigured, configurationOf } from '../configuration.ts';
+import { isProtected } from './api.ts';
 import type { Bench } from './api.ts';
 import type { AddressInfo } from 'node:net';
 import { addressOf, isLoopback } from './machine.ts';
@@ -39,5 +40,5 @@ const bench = options.api ? await benchOf(options) : null;
 const server = serverOf(options, bench).listen(options.port, options.host, () => {
   // The port it has, which is not the one asked for when none was (`--port=0`).
   console.log(`The explorer of ${options.suite} is at ${addressOf(options.host, (server.address() as AddressInfo).port)}`);
-  if (bench) console.log(`It runs what its page asks, against ${bench.config.api}${bench.config.mayEmptyTheDatabase ? '' : ', whose database it does not empty: no case is run, and only what is entered by GET is called'}.`);
+  if (bench) console.log(`It runs what its page asks, against ${bench.config.api}${isProtected(bench.config) ? ', whose database it does not empty: no case is run, and only what is entered by GET is called' : ''}.`);
 });

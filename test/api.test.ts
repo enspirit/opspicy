@@ -131,6 +131,17 @@ test('an operation is called once as an actor of the world, the route filled fro
   assert.equal((await asked(call(bench, { operation: 'op-Nothing', input: {} }))).status, 404);
 });
 
+test('the database may be emptied where the configuration says so in so many words, and nowhere it only seems to', async () => {
+  const seeded = keeper.seeded();
+  for (const said of ['yes', 'true', 1, {}, undefined, null]) {
+    const seeming: Bench = { ...bench, config: { ...bench.config, mayEmptyTheDatabase: said as unknown as boolean } };
+    assert.equal((await asked(health(seeming))).body.protected, true, String(said));
+    assert.equal((await asked(run(seeming, { case: 'case-CreateBoard-examples-1' }))).status, 403, String(said));
+    assert.equal((await asked(call(seeming, { operation: 'op-CreateBoard', input: { name: 'x' } }))).status, 403, String(said));
+  }
+  assert.equal(keeper.seeded(), seeded);
+});
+
 test('who calls is somebody of the world, by their name: what every record has is nobody, and nothing is called', async () => {
   const boards = async (): Promise<number> => (await call(bench, { operation: 'op-ListBoards' }).then((told) => told.body as Body)).body.length;
   const before = await boards();
