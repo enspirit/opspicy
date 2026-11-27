@@ -17,7 +17,7 @@ import { failed, operationLines, summaryLines } from './report.ts';
 import type { Ran } from './report.ts';
 import { runCase } from './running.ts';
 import type { Outcome } from './running.ts';
-import { askedOf, casesAsked, commandOf, narrowed, operationAsked } from './selecting.ts';
+import { askedOf, casesAsked, commandOf, narrowed, operationAsked, toldWithNoCase } from './selecting.ts';
 import { NotStarted, answering, reachOf, why, writable } from './starting.ts';
 import type { Case, Operation, Suite } from './suite.ts';
 import type { Reach } from './world.ts';
@@ -67,7 +67,7 @@ async function run(suite: Suite, where: Reach, plan: Planned[]): Promise<{ ran: 
       outcomes.push(await runCase(where, suite.model, meaning, operation, kase, { run: process.pid, n: n++, listening }));
       if (stops(outcomes)) break;
     }
-    if (!outcomes.length) continue;
+    if (!outcomes.length && !toldWithNoCase(all, asked)) continue;
     ran.push({ operation, outcomes, gaps: gapsOf(operation, all) });
     for (const line of operationLines(ran[ran.length - 1]!, asked.log)) console.log(line);
     if (stops(outcomes)) return { ran, stopped: true };

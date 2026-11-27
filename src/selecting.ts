@@ -95,6 +95,13 @@ const KINDS: Record<Asked['robust'], (kase: Case) => boolean> = {
 /** The cases asked for, of those an operation has. */
 export const casesAsked = (cases: Case[], asked: Asked): Case[] => cases.filter((kase) => KINDS[asked.robust](kase) && holds(kase.description, asked.kase));
 
+/**
+ * Whether an operation that ran no case is told all the same: it has none at all, and that
+ * nothing shows it is a gap to tell. Not when the run was narrowed to some cases: it then says
+ * nothing of an operation, whether it has other cases or none.
+ */
+export const toldWithNoCase = (all: Case[], asked: Asked): boolean => all.length === 0 && !asked.kase && asked.robust === 'all';
+
 /** Whether a run is of the whole suite: one that is not says so, since it passes less. */
 export const narrowed = (asked: Asked): string[] =>
   [asked.operation && `O=${asked.operation}`, asked.method && `METHOD=${asked.method}`, asked.kase && `CASE=${asked.kase}`, asked.robust !== 'all' && `ROBUST=${asked.robust}`].filter((one): one is string => Boolean(one));

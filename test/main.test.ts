@@ -125,3 +125,18 @@ test('a report is written where it is asked, and one that cannot be is told befo
   assert.deepEqual([refused.code, refused.err.startsWith(`The report cannot be written to ${nowhere}: ENOENT`), sentence(refused.err)], [2, true, true], refused.err);
   assert.deepEqual([keeper.seeded(), existsSync(nowhere)], [seeded, false]);
 });
+
+const UNSHOWN = 'name: ArchiveBoard\ndescription: A member puts a board away.\nagent: Member\nentry: POST /api/boards/archive\nReqPre:\n  - (x) the requester is signed in\n';
+
+test('an operation that has no case is told, with what nothing shows of it, in the run and in its report', async () => {
+  const suite = boardsSuite({ 'specification/boards/operations/ArchiveBoard.yml': UNSHOWN });
+  const file = join(mkdtempSync(join(tmpdir(), 'opspicy-')), 'last.json');
+  const { code, out } = await opspicy([suite, `--report=${file}`], env);
+  assert.equal(code, 1, out);
+  assert.match(out, /\nArchiveBoard — Member · POST \/api\/boards\/archive · boards\/operations\/ArchiveBoard\.yml\n {2}ReqPre  ✓ the requester is signed in\n {2}· no example shows it succeed\n {2}· no counterexample violates "the requester is signed in"\n/);
+  assert.match(out, /4 operations, 0 observations, 6 cases: 5 pass, 1 fail/);
+  assert.match(out, /3 gaps: /);
+  assert.deepEqual(parseReport(readFileSync(file, 'utf8'))?.operations.map((one) => [one.name, one.cases.length, one.gaps]).at(0), ['ArchiveBoard', 0, ['no example shows it succeed', 'no counterexample violates "the requester is signed in"']]);
+  const narrowed = await opspicy([suite], { ...env, CASE: 'blank' });
+  assert.deepEqual([narrowed.code, /ArchiveBoard/.test(narrowed.out)], [0, false], narrowed.out);
+});

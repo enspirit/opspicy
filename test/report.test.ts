@@ -1,7 +1,7 @@
 // What a run is told as, and how much of it: lines of text.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { operationLines, wireLines } from '../src/report.ts';
+import { operationLines, summaryLines, wireLines } from '../src/report.ts';
 import type { Ran } from '../src/report.ts';
 import type { Exchange, Heard, Outcome } from '../src/running.ts';
 import { modelOf } from '../src/modelling.ts';
@@ -65,4 +65,12 @@ test('the wire of a case is its own call, laid out, when asked; and every call a
   assert.deepEqual([all[0], all[1], all.at(-1)], ['           · member signs in: POST /api/auth/login ← 200', '           · member observes, before: GET /api/boards ← 200 []', '           · admin observes, after: GET /api/boards ← 403 null']);
   assert.doesNotMatch(all.join('\n'), /secret/);
   assert.match(operationLines(ran([]), 'debug').join('\n'), /✓ example: a member makes one\n +→ POST \/api\/boards {2}as member/);
+});
+
+test('an operation that has no case is told with its clauses and its gap, and counted: nothing shows it', () => {
+  const unshown: Ran = { operation: { ...operation, cases: [] }, outcomes: [], gaps: ['no example shows it succeed'] };
+  assert.deepEqual(operationLines(unshown), ['', 'CreateBoard — Member · POST /api/boards · boards/operations/CreateBoard.yml', '  ReqPost ✓ it is listed', '  · no example shows it succeed']);
+  assert.deepEqual(operationLines(unshown, 'warn'), []);
+  const [, cases, clauses, gaps] = summaryLines([ran([]), unshown]);
+  assert.deepEqual([cases?.replace(/, in \d+ s$/, ''), clauses, gaps], ['2 operations, 0 observations, 2 cases: 2 pass', '2 clauses: 2 checked, 0 told and not checked', '2 gaps: a precondition no counterexample violates, an operation no example shows']);
 });

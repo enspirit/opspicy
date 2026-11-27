@@ -33,13 +33,18 @@ test('a report keeps what each case decided, its time, and what the run was aske
   assert.deepEqual(report, {
     format: 'opspicy-report/1',
     ...facts,
-    operations: [{ file: 'boards/operations/CreateBoard.yml', name: 'CreateBoard', cases: [{ kind: 'example', when: 'a member makes one', generated: false, findings: ['it is not listed'], ms: 42 }] }],
+    operations: [{ file: 'boards/operations/CreateBoard.yml', name: 'CreateBoard', cases: [{ kind: 'example', when: 'a member makes one', generated: false, findings: ['it is not listed'], ms: 42 }], gaps: [] }],
   });
 });
 
 test('a report holds nothing of the wire: a sign-in is sent with a password, and an answer is not kept', () => {
   const text = JSON.stringify(reportOf(ran, facts));
   for (const secret of ['a-password', 'a-token', 'm@x.example', '5001']) assert.doesNotMatch(text, new RegExp(secret));
+});
+
+test('an operation that has no case is kept all the same, with what nothing shows of it', () => {
+  const unshown: Ran = { operation: { ...operation, cases: [] }, outcomes: [], gaps: ['no example shows it succeed'] };
+  assert.deepEqual(reportOf([unshown], facts).operations, [{ file: 'boards/operations/CreateBoard.yml', name: 'CreateBoard', cases: [], gaps: ['no example shows it succeed'] }]);
 });
 
 test('a report reads back as the report it was, and anything else is not one', () => {

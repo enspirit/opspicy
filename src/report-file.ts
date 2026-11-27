@@ -1,7 +1,8 @@
 // What a run leaves behind, as data: a JSON file the explorer reads, beside the console. Pure.
 //
 // It keeps what the run decided: for each operation that ran, its file and each case with what
-// did not hold, and how long it took. It keeps nothing that went over the wire: a sign-in is sent
+// did not hold, and how long it took; and what its specification leaves unsaid, its gaps, which
+// is all there is to keep of an operation that has no case. It keeps nothing that went over the wire: a sign-in is sent
 // with a password, and a case's answer is not the suite's to keep.
 import type { Ran } from './report.ts';
 
@@ -22,7 +23,10 @@ export interface ReportOperation {
   /** Its file in the specification: the key the explorer joins on. */
   file: string;
   name: string;
+  /** The cases that were run: none, for an operation that has none. */
   cases: ReportCase[];
+  /** What nothing checks: a precondition no counterexample violates, an operation no example shows. */
+  gaps: string[];
 }
 
 export interface Report {
@@ -48,7 +52,7 @@ export function reportOf(ran: Ran[], facts: RunFacts): Report {
   return {
     format: FORMAT,
     ...facts,
-    operations: ran.map(({ operation, outcomes }) => ({
+    operations: ran.map(({ operation, outcomes, gaps }) => ({
       file: operation.file,
       name: operation.name,
       cases: outcomes.map(({ kase, findings, ms }) => ({
@@ -59,6 +63,7 @@ export function reportOf(ran: Ran[], facts: RunFacts): Report {
         findings,
         ms,
       })),
+      gaps,
     })),
   };
 }

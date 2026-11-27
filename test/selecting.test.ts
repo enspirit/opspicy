@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { casesOf } from '../src/planning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { askedOf, casesAsked, commandOf, narrowed, operationAsked } from '../src/selecting.ts';
+import { askedOf, casesAsked, commandOf, narrowed, operationAsked, toldWithNoCase } from '../src/selecting.ts';
 import { SAID } from './said.ts';
 
 const { model } = modelOf({ ...SAID, words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
@@ -82,4 +82,11 @@ test('the command is given one suite, and the flags it knows: any other is told,
     [['a/suite', 'another'], /^a\/suite another: one suite, a directory$/],
   ];
   for (const [args, told] of cases) assert.match(commandOf(args).problems.join('\n'), told, args.join(' '));
+});
+
+test('an operation with no case at all is told, unless the run was narrowed to some cases', () => {
+  const all = casesOf(operations[0]!, model);
+  const cases: [Record<string, string>, boolean][] = [[{}, true], [{ O: 'boards', METHOD: 'POST', FAILFAST: 'yes', FAST: 'yes' }, true], [{ CASE: 'blank' }, false], [{ ROBUST: 'no' }, false], [{ ROBUST: 'generated' }, false]];
+  for (const [env, expected] of cases) assert.equal(toldWithNoCase([], asking(env)), expected, JSON.stringify(env));
+  assert.equal(toldWithNoCase(all, asking({})), false);
 });
