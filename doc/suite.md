@@ -190,7 +190,12 @@ The two are told apart by what they give, and the suite is not read where Elo kn
 
 ## The configuration: `config.ts`
 
-What is the system's own and not the notation's. The file imports a type and nothing else: what it needs at run time it is handed ([`src/configuration.ts`](../src/configuration.ts)). Node drops the import when it runs the file; `tsc`, in the image, checks it: [`example/suite/`](../example/suite/) has the `tsconfig.json` that does.
+What is the system's own and not the notation's. The file imports a type and nothing else: what it needs at run time it is handed ([`src/configuration.ts`](../src/configuration.ts)). Node drops the import when it runs the file, so the file is run wherever opspicy is, whichever of the two it names:
+
+| The type is imported from | And is checked |
+| --- | --- |
+| `/opt/opspicy/src/configuration.ts`, where the image has it | By `tsc`, in the image: [`example/suite/`](../example/suite/) has the `tsconfig.json` that does. |
+| `@enspirit/opspicy`, where the package is installed beside the suite | By the suite's own `tsc`: the package declares the type, and brings no compiler. |
 
 ```ts
 import type { Configure } from '/opt/opspicy/src/configuration.ts';   // where the image has it

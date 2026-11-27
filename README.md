@@ -38,7 +38,16 @@ It knows nothing of the system: a suite tells it where the front door is, how so
 
 ## Try it
 
-[`example/`](example/) holds a system, a keeper of boards, and the suite that specifies it. Node 22.18 or later runs both as they are:
+To read a suite somebody wrote, and comment it, opspicy is installed from npm, with Node 22.18 or later:
+
+```sh
+npm install -g @enspirit/opspicy       # or nothing installed: npx @enspirit/opspicy serve path/to/suite
+opspicy serve path/to/suite            # http://127.0.0.1:8080: search it, read it, take notes, save them as review.md
+```
+
+`opspicy explorer path/to/suite` writes the same pages as one file, `explorer.html`, to open or to send. Neither needs the system the suite specifies, nor its `config.ts`: [the explorer](#the-explorer).
+
+To run one, [`example/`](example/) holds a system, a keeper of boards, and the suite that specifies it. From a checkout, Node runs both as they are:
 
 ```sh
 git clone https://github.com/enspirit/opspicy && cd opspicy && npm ci
@@ -104,7 +113,15 @@ opspicy serve [<suite>] [--report=<file>] [--name=<name>] [--version=<version>] 
 opspicy serve [<suite>] --api …      # the same, and it runs what its page asks: on this machine only
 ```
 
-`opspicy` is [`bin/opspicy`](bin/opspicy) of a checkout, and is on the path of the image. Node runs the TypeScript files as they are, and refuses to under a `node_modules`: opspicy is not installed as a package.
+There are three ways to have it, and it is the same command in each:
+
+| | |
+| --- | --- |
+| The package | `npm install -g @enspirit/opspicy`, or beside a suite as a development dependency; `npx @enspirit/opspicy` installs nothing. It holds JavaScript: Node refuses to run TypeScript under a `node_modules`, so the sources are compiled when the package is made ([`build.ts`](build.ts)), and then only. |
+| A checkout | [`bin/opspicy`](bin/opspicy), after `npm ci`. Node runs the TypeScript files of [`src/`](src/) as they are. |
+| [The image](#the-image) | On its path, where Node runs the TypeScript files too. |
+
+Which files it runs is decided in one place, [`bin/entry.js`](bin/entry.js): the sources where they are and Node runs them, the compiled files otherwise.
 
 What of the suite is run, and how much of it is told, is asked through the environment:
 
@@ -180,12 +197,12 @@ A wiki of a suite, as one HTML document that fetches nothing: the specification,
 
 | | |
 | --- | --- |
-| Node.js 22.18 or later | It runs the TypeScript files directly: nothing is compiled. |
+| Node.js 22.18 or later | It runs the TypeScript files directly: from a checkout and in the image, nothing is compiled. |
 | `@enspirit/elo`, `luxon` | What a formaldef is written in, and the types; the dates Elo computes with. |
 | `highlight.js`, `@enspirit/highlightjs-elo` | Elo as the explorer shows it: the grammar is Elo's own, applied when the document is written, so the page carries neither. |
 | `@enspirit/elo-form` | The form an operation is called with, in the explorer: Elo's own contrib, whose standalone script and style a document is written with. |
 | `yaml`, `pg` | Reading the files; reading the relations. |
-| `typescript`, `@types/node` | Type-checking: opspicy itself, and in the image a suite's `config.ts`. |
+| `typescript`, `@types/node` (development, and in the image) | Type-checking opspicy itself, and compiling the package; in the image, type-checking a suite's `config.ts`. Who installs the package downloads neither. |
 | `playwright-core` (development) | Drives the installed Chrome in the browser tests; downloads no browser. |
 | [dbagent](https://github.com/enspirit/dbagent), PostgreSQL (of a suite that wants them) | `dbagent(url)` sets a Background by installing a seed, and `noKeyHeld` reads PostgreSQL's advisory locks: both are handed to a `config.ts`, which may do without. |
 
@@ -204,6 +221,7 @@ npm ci
 npm run typecheck      # everything, example/keeper.ts included
 npm test               # needs neither a system nor a browser
 npm run test:browser   # needs Chrome: the one installed, or the executable CHROME names
+npm run test:package   # needs the registry: installs what would be published, and runs it
 ```
 
 | What | Is held by |
@@ -213,12 +231,16 @@ npm run test:browser   # needs Chrome: the one installed, or the executable CHRO
 | What writes the explorer ([`src/explorer/`](src/explorer/)) and what its API answers | The same: pure for the document, over the wire for the API. |
 | What the page's script decides: what a search finds and in what order, the review file, what a call sends and the command that says it ([`src/explorer/script/`](src/explorer/script/)) | `test/script*.test.ts`, which read the script as the page does; the copied command is run through a shell, with a stand-in for `curl`. |
 | What the script does to the page | [`test/browser/`](test/browser/): a headless Chrome, driven with `playwright-core`, on the document opened by `file://` as it is used, and served with its API. They **fail** with a sentence saying so when there is no Chrome, never pass unchecked. |
+| Which files the command runs, and what it hands them ([`bin/entry.js`](bin/entry.js)) | A table of cases: [`test/launcher.test.ts`](test/launcher.test.ts). |
+| The package | [`test/package/`](test/package/): `npm pack`, `npm install` of that file in a directory outside the checkout, then the `opspicy` npm put there, on the example's suite: `--check`, `explorer`, `serve`, a run against the keeper, and a `config.ts` type-checked against what the package declares. |
 | The image | CI builds it, type-checks the example's suite in it and runs it there. |
 | What these documents link to | [`test/links.test.ts`](test/links.test.ts): every link, and every heading one names, exists. |
 
 CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs all of it on Node 22.18 and 24, then pushes the image from the main branch and from a version tag.
 
 To release: the version in `package.json`, and in the examples of this document, pushed to the main branch; then, once CI has pushed the image of that commit, a tag `v` + that version. CI refuses a tag that names another version, and gives the image of the commit its version: it is not built again.
+
+The package is published by hand, from a checkout of that tag: `npm ci`, `npm run test:package`, then `npm publish`, which builds `dist/` first and publishes for everybody, as the manifest says. CI does not: it holds no token of npm.
 
 ## Status
 
@@ -257,4 +279,4 @@ What the runner does not do yet:
 
 ## Licence
 
-[MIT](LICENSE). A document the explorer writes has inside it DM Sans, under the [SIL Open Font License](src/explorer/fonts/OFL.txt), and elo-form with Elo and Luxon, each MIT.
+[MIT](LICENSE). A document the explorer writes has inside it DM Sans, under the [SIL Open Font License](src/explorer/fonts/OFL.txt), and elo-form with Elo and Luxon, each MIT. The package holds the font too, with that licence beside it.
