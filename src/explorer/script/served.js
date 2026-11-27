@@ -6,13 +6,20 @@
 
 let health = null;
 
+/**
+ * How long the server is given to answer, in milliseconds: its health at once, a call or the
+ * review in the time one takes, a run in the time of the longest case. One that has not answered
+ * by then is told as one that does not answer: nothing on the page waits for ever.
+ */
+const WAITS = { health: 4_000, call: 60_000, review: 15_000, run: 600_000 };
+
 /** What the server said of itself; nothing when the page is not served, or while it is not known. */
 const served = () => health;
 
-/** What the server answered: its status and its JSON (nothing when it was not JSON); nothing at all when it did not answer. */
-async function serverFetch(path, init) {
+/** What the server answered: its status and its JSON (nothing when it was not JSON); nothing at all when it did not answer, or not within the time it is given. */
+async function serverFetch(path, init, within) {
   try {
-    const response = await fetch(path, init);
+    const response = await fetch(path, { ...init, signal: AbortSignal.timeout(within) });
     let data = null;
     try {
       data = await response.json();
@@ -28,7 +35,7 @@ async function serverFetch(path, init) {
 /** Asked once; settled when it is known whether the page is served, with the answer or with nothing. */
 const servedKnown = (async () => {
   if (!/^https?:$/.test(location.protocol)) return null;
-  const answer = await serverFetch('/api/health');
+  const answer = await serverFetch('/api/health', {}, WAITS.health);
   health = healthOf(answer, META.name);
   document.dispatchEvent(new Event('opspicy:served'));
   return health;

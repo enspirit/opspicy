@@ -105,17 +105,22 @@ function answeredHtml(answer) {
   return ranHtml(answer.data);
 }
 
-/** Sends the case to the server, and tells what comes back. */
+/** Sends the case to the server, and tells what comes back. Whatever comes back, or nothing, the run is over: another may start. */
 async function sendRun(box, ref, health) {
   const mode = $('[data-mode]', box) ? $('[data-mode]', box).value : health.mode;
   const out = $('.outcome', box);
+  const button = $('[data-go]', box);
   running = true;
-  $('[data-go]', box).disabled = true;
+  button.disabled = true;
   out.innerHTML = '<p class="m">Running…</p>';
-  const answer = await serverFetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ case: ref, mode: modeOfRun(health, mode) }) });
-  running = false;
-  $('[data-go]', box).disabled = false;
-  out.innerHTML = answeredHtml(answer);
+  try {
+    out.innerHTML = answeredHtml(await serverFetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ case: ref, mode: modeOfRun(health, mode) }) }, WAITS.run));
+  } catch {
+    out.innerHTML = '<p class="err">What the server answered is not the telling of a run.</p>';
+  } finally {
+    running = false;
+    button.disabled = false;
+  }
 }
 
 /** The button of a served panel: refuses while another run is under way, asks again for a database on another machine, runs. */
@@ -134,8 +139,9 @@ function goRun(box, ref, health) {
   }
 }
 
-/** Fills a panel once it is known whether the page is served. */
+/** Fills a panel once it is known whether the page is served, and says it is asking until then. */
 async function fillRun(box, ref) {
+  box.innerHTML = '<p class="m">Asking whether this page is served by the explorer…</p>';
   await servedKnown;
   const health = served();
   box.innerHTML = health ? beforeHtml(ref, health) : commandHtml(ref);
