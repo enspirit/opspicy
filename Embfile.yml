@@ -30,3 +30,7 @@ tasks:
   test:
     description: Its own cases — what reads, plans and judges is pure
     script: npm test
+
+  test:browser:
+    description: What the explorer's script does to the page, in a real Chrome — the one installed, or the one CHROME names. Fails when there is none
+    script: npm run test:browser
