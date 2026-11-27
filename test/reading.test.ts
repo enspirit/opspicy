@@ -62,7 +62,6 @@ test('what a specification says wrong is told, with its file', () => {
     [{ ReqPost: ['(+) the filter is kept reduced'] }, /ReqPost "the filter is kept reduced" is marked \(\+\), and nothing gives it a formaldef/],
     [{ ReqPost: [{ '(x) nobody else has one more': 'count(db.boards) == count(old.db.boards) + 1' }] }, /ReqPost "nobody else has one more" reads the database, behind the front door: .* says so with \(\+\)/],
     [{ examples: [{ ...WRITTEN.examples[0], and: [{ 'it is kept': '_.after.db.boards != null' }] }] }, /example "a member makes one": and "it is kept" reads the database/],
-    [{ ReqPost: [{ '(x) nobody else has one more': "fetch(db, 'boards') == fetch(old.db, 'boards')" }] }, /ReqPost "nobody else has one more" reads the database, behind the front door/],
     [{ examples: [{ when: 'x', given: 'test/base, as nobody', then: 201 }] }, /nobody is called "nobody"/],
     [{ examples: [{ when: 'x', given: 'test/bse, as member', then: 201 }] }, /example "x": "test\/bse" is not a Background of backgrounds\.yml/],
     [{ agent: 'Administrator' }, /example "a member makes one": it is called by "member", who is a Member: the operation is performed by an Administrator/],
@@ -70,11 +69,18 @@ test('what a specification says wrong is told, with its file', () => {
     [{ examples: [{ given: 'test/base, as member', then: 201 }] }, /a case says "when"/],
     [{ counterexamples: [{ when: 'x', given: 'test/base, as member', then: 400 }] }, /says which precondition it is "for"/],
     [{ counterexamples: [{ when: 'x', for: 'something else', given: 'test/base, as member', then: 400 }] }, /is not a precondition of the operation/],
-    [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: 400 }] }, /f\.yml: counterexample "no name": "then": what is answered is a refusal: a status of 400 or more, and its code, as in "400 boards\.nameRequired"/],
-    [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: '200 boards.nameRequired' }] }, /counterexample "no name": "then": what is answered is a refusal/],
     [{ entry: 'PUT /api/boards/:id' }, /takes id from the input/],
     [{ ReqTrig: [{ 'on the clock': 'true' }] }, /ReqTrig "on the clock" is told, and has no formaldef/],
     [{ ReqPost: [{ description: 'x', means: 'true' }] }, /ReqPost: "means" is not something it says in its long form/],
+  ];
+  for (const [change, told] of cases) assert.match(problemsOf(change).join('\n'), told);
+});
+
+test('a list that is none, a mark that is none and a refusal that is none are told, and the file is not read', () => {
+  const cases: [Record<string, unknown>, RegExp][] = [
+    [{ ReqPost: [{ '(x) nobody else has one more': "fetch(db, 'boards') == fetch(old.db, 'boards')" }] }, /ReqPost "nobody else has one more" reads the database, behind the front door/],
+    [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: 400 }] }, /f\.yml: counterexample "no name": "then": what is answered is a refusal: a status of 400 or more, and its code, as in "400 boards\.nameRequired"/],
+    [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: '200 boards.nameRequired' }] }, /counterexample "no name": "then": what is answered is a refusal/],
     [{ ReqPre: ['(X) the requester is signed in'] }, /f\.yml: "\(X\) the requester is signed in": a sentence is marked \(x\), \(\+\) or \( \), then a space/],
     [{ ReqPost: [{ '[x] it is kept': 'true' }] }, /f\.yml: "\[x\] it is kept": a sentence is marked/],
     [{ counterexamples: [{ ...WRITTEN.counterexamples[0], for: '(x)it has a name' }] }, /f\.yml: counterexample "no name": "\(x\)it has a name": a sentence is marked/],

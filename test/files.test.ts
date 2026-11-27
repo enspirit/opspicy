@@ -89,11 +89,18 @@ test('what cannot be read is told with where it is', () => {
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(boards, b ~> b.idd == id)\n') }, /function "board": "idd" is not a member of what it is read of, which has: id, name/],
     [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}DomPost:\n  - (x) it is told: output.nam == 'x'\n` }, /ReadBoard.yml: "it is told": "nam" is not a member of what it is read of, which has: id, name/],
     [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}examples:\n  - when: one\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n  - when: two\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n` }, /boards\/operations\/ReadBoard.yml: line 16: an empty line sets a case apart from the one before/],
-    [{ 'boards/operations/DeleteBoard.yaml': 'name: DeleteBoard\n' }, /^boards\/operations\/DeleteBoard\.yaml is not read: what is filed in operations\/ is a file each, <Name>\.yml$/m],
-    [{ 'boards/observations/notes.md': 'To be specified.\n' }, /^boards\/observations\/notes\.md is not read: what is filed in observations\//m],
-    [{ 'boards/operations/later/TODO': '' }, /^boards\/operations\/later\/TODO is not read/m],
     [{ 'bords/operation/ReadBoard.yml': 'name: ReadBoard\n' }, /bords\/ says nothing: an area holds predicates.yml, functions.yml, conditions.yml, types.elo, operations, observations/],
   ];
   for (const [change, told] of cases) assert.match(readSuite(suiteOf({ ...SUITE, ...change })).problems.join('\n'), told);
   assert.match(readSuite(suiteOf({ 'backgrounds/base.ts': '' })).problems.join('\n'), /holds no specification\/: nothing is specified/);
+});
+
+test('what is filed with the operations of an area and is not one is there and not read: it is told', () => {
+  const cases: [Record<string, string>, RegExp][] = [
+    [{ 'boards/operations/DeleteBoard.yaml': 'name: DeleteBoard\n' }, /^boards\/operations\/DeleteBoard\.yaml is not read: what is filed in operations\/ is a file each, <Name>\.yml$/m],
+    [{ 'boards/observations/notes.md': 'To be specified.\n' }, /^boards\/observations\/notes\.md is not read: what is filed in observations\//m],
+    [{ 'boards/operations/later/TODO': '' }, /^boards\/operations\/later\/TODO is not read/m],
+  ];
+  for (const [change, told] of cases) assert.match(readSuite(suiteOf({ ...SUITE, ...change })).problems.join('\n'), told);
+  assert.deepEqual(readSuite(suiteOf({ ...SUITE, 'boards/operations/later/ArchiveBoard.yml': SUITE['boards/observations/ListBoards.yml'].replace('ListBoards', 'ArchiveBoard') })).problems, []);
 });
