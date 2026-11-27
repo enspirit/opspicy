@@ -4,7 +4,7 @@
 import { a, listOf, record, sentenceOf, text } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
-import { readsDatabase } from './naming.ts';
+import { readsDatabase } from './behind.ts';
 import { NO_REFUSAL, entryOf, givenOf, marked, placeholders, refuses, thenOf } from './notation.ts';
 import { SAID, TRIGGER, isA, isPre, named, sameSentence } from './suite.ts';
 import type { Case, Clause, ClauseKind, Mark, Model, Operation } from './suite.ts';

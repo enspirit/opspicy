@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { meaningOf } from '../src/meaning.ts';
-import { definitionsUsed, misnamed, readsDatabase } from '../src/naming.ts';
+import { readsDatabase } from '../src/behind.ts';
+import { definitionsUsed, misnamed } from '../src/naming.ts';
 import type { Names } from '../src/naming.ts';
 import { modelOf } from '../src/modelling.ts';
 import type { DefinitionKind } from '../src/suite.ts';
