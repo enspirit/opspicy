@@ -1,0 +1,102 @@
+// What a suite says apart from its operations becomes its model: its citizens, each with a name
+// and a description; what cannot be read is told.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { modelOf } from '../src/modelling.ts';
+import { credentialsOf, isA } from '../src/suite.ts';
+import { typesOf } from '../src/words.ts';
+import { AGENTS, SAID, actor, state, word } from './said.ts';
+
+test('a state says the route that tells it, and may say the type of what is told', () => {
+  const { model, problems } = modelOf({ state: { state: [state('me', 'GET /api/me -> Profile'), state('boards', 'GET /api/boards')] } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.state.map((one) => [one.name, one.description, one.formaldef, one.path, one.type]), [['me', 'What me is.', 'GET /api/me -> Profile', '/api/me', 'Profile'], ['boards', 'What boards is.', 'GET /api/boards', '/api/boards', undefined]]);
+  assert.match(modelOf({ state: { state: [state('me', 'GET /api/me -> a profile')] } }).problems.join('\n'), /state\.yml: state "me": observed by a GET route/);
+});
+
+test('a relation says its table, its key and the attributes read of it', () => {
+  const { model, problems } = modelOf({ state: { relations: [{ name: 'users', description: 'The accounts.', table: 'users', key: ['email'], attributes: ['name'] }] } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.relations, [{ name: 'users', description: 'The accounts.', table: 'users', key: ['email'], attributes: ['name'] }]);
+});
+
+test('the world is what its file says: who may call, each the agent they are, and whatever else the runner is to know', () => {
+  const { model, problems } = modelOf({ ...SAID, world: { actors: [actor('member', 'Member', { email: 'm@x.example' }), actor('visitor', 'Visitor', null)], password: 'p', invitation: { token: 't' } } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.actors.map((one) => [one.name, one.is, one.with]), [['member', 'Member', { email: 'm@x.example' }], ['visitor', 'Visitor', null]]);
+  assert.deepEqual([credentialsOf(model), model.world], [{ member: { email: 'm@x.example' }, visitor: null }, { password: 'p', invitation: { token: 't' } }]);
+});
+
+test('an agent may be another, and is then whatever the other is', () => {
+  const { model, problems } = modelOf(SAID);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.agents.map((one) => [one.name, one.is]), [['Visitor', undefined], ['Member', 'Visitor'], ['Administrator', 'Member']]);
+  assert.deepEqual([isA(model.agents, 'Administrator', 'Visitor'), isA(model.agents, 'Member', 'Member'), isA(model.agents, 'Member', 'Administrator'), isA(model.agents, 'Nobody', 'Member')], [true, true, false, false]);
+});
+
+test('the areas are the directories of the specification, each described', () => {
+  const areas = [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }];
+  const { model, problems } = modelOf({ areas, words: [{ area: '_shared' }, { area: 'boards' }] });
+  assert.deepEqual([problems, model.areas], [[], areas]);
+  const told = modelOf({ areas: [...areas, { name: 'prompts', description: 'The prompts.' }], words: [{ area: '_shared' }, { area: 'boards' }, { area: 'emails' }] }).problems.join('\n');
+  assert.match(told, /areas\.yml: emails\/ is not an area it describes/);
+  assert.match(told, /areas\.yml: area "prompts" has no directory in the specification/);
+});
+
+test('the words of an area are citizens of it: predicates, functions, conditions, each read once', () => {
+  const { model, problems } = modelOf({
+    ...SAID,
+    areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }],
+    state: { state: [state('boards', 'GET /api/boards'), state('me', 'GET /api/me')] },
+    words: [
+      { area: '_shared', predicates: [word('signedIn', 'me != null')], conditions: [{ description: 'the requester is signed in', formaldef: 'signedIn', violated: 'as visitor -> 401 auth.signedOut' }] },
+      { area: 'boards', predicates: [word('seesBoard(id)', 'board(id) != null')], functions: [word('board( id )', 'find(boards, b ~> b.id == id)')], conditions: [{ 'it is a board the member sees': 'seesBoard(input.id)' }, { name: 'managed', description: 'the member manages it', formaldef: 'board(input.id).canManage' }] },
+    ],
+  });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.definitions.map((one) => [one.area, one.kind, one.name, one.parameters, one.description, one.formaldef]), [
+    ['_shared', 'predicate', 'signedIn', [], 'What signedIn is.', 'me != null'],
+    ['boards', 'predicate', 'seesBoard', ['id'], 'What seesBoard(id) is.', 'board(id) != null'],
+    ['boards', 'function', 'board', ['id'], 'What board( id ) is.', 'find(boards, b ~> b.id == id)'],
+  ]);
+  assert.deepEqual(model.conditions.map((one) => [one.area, one.name, one.description, one.formaldef, one.violated?.actor]), [
+    ['_shared', '_shared/conditions/1', 'the requester is signed in', 'signedIn', 'visitor'],
+    ['boards', 'boards/conditions/1', 'it is a board the member sees', 'seesBoard(input.id)', undefined],
+    ['boards', 'managed', 'the member manages it', 'board(input.id).canManage', undefined],
+  ]);
+});
+
+test('a type is a citizen: the comment right above it describes it, and what follows "=" defines it', () => {
+  const types = '# Boards.\n\n# A board, as a member\n# sees it.\nBoard = {\n  id: Int,\n  name: String\n}\n# The boards a member sees.\nBoards = [Board]\n\nBoardNamed = { id: Int }\n';
+  const problems: string[] = [];
+  assert.deepEqual(typesOf(types, 'boards', problems), [
+    { name: 'Board', description: 'A board, as a member sees it.', formaldef: '{\n  id: Int,\n  name: String\n}', area: 'boards' },
+    { name: 'Boards', description: 'The boards a member sees.', formaldef: '[Board]', area: 'boards' },
+    { name: 'BoardNamed', description: '', formaldef: '{ id: Int }', area: 'boards' },
+  ]);
+  assert.deepEqual(problems, ['boards/types.elo: type "BoardNamed" says its description, in a comment right above it']);
+  assert.deepEqual(modelOf({ areas: [{ name: 'boards', description: 'The boards.' }], words: [{ area: 'boards', types: '# A board.\nBoard = { id: Int }\n' }] }).model.types.map((one) => [one.area, one.name]), [['boards', 'Board']]);
+});
+
+test('what is said of the state, of the world and in the words is told where it cannot be read', () => {
+  const told = modelOf({
+    agents: [...AGENTS, { name: 'Member', description: 'Again.' }, { name: 'Owner', description: 'x', is: 'Ghost' }, { name: 'A', description: 'x', is: 'B' }, { name: 'B', description: 'x', is: 'A' }, { name: 'Silent' }],
+    backgrounds: { 'test/base': 'An organisation.' },
+    world: { actors: [actor('member'), { name: 'a', description: 'x', is: 'Ghost' }, { name: 'b', description: 'x' }, { name: 'c', description: 'x', is: 'Member', with: 'a password' }], requester: 'me' },
+    state: { state: [state('me', 'POST /api/me'), state('db', 'GET /api/db'), { name: 'boards', formaldef: 'GET /api/boards' }], relations: [{ name: 'users', description: 'x', table: 'users; DROP' }], extra: 1 },
+    words: [{
+      area: 'boards',
+      predicates: [{ signedIn: 'me != null' }, { name: 'Sees(id)', description: 'x', formaldef: 'true' }],
+      conditions: [{ description: 'x', formaldef: 'true', violated: 'as ghost -> 401' }, { description: 'no formaldef' }, { '(x) marked': 'true' }, { description: 'X', formaldef: 'false' }],
+    }],
+  }).problems.join('\n');
+  const expected = [
+    /agents\.yml: agent "Member" is said twice/, /agents\.yml: agent "Owner" is a "Ghost", which is not an agent/, /agents\.yml: agent "A" is itself in the end: A → B → A/, /agents\.yml: agent "Silent" says its "description"/,
+    /backgrounds\.yml: expected a list, of each background with its name and its description/,
+    /world\.yml: actor "a" is a "Ghost", which is not an agent of agents\.yml/, /world\.yml: actor "b" says the agent they are: "is"/, /world\.yml: actor "c": "with" is what they sign in with/, /world\.yml: "requester" is who calls/,
+    /state\.yml: state "me": observed by a GET route/, /state "db": the name is taken/, /state\.yml: state "boards" says its "description"/, /state\.yml: relation "users"/, /state\.yml: "extra" is not something it says/,
+    /boards\/predicates\.yml: a predicate says its "name", its "description" and its "formaldef", got \{"signedIn":"me != null"\}/, /boards\/predicates\.yml: predicate "Sees\(id\)": expected a name, and what it is given/,
+    /condition "x": nobody is called "ghost" in the world/, /boards\/conditions\.yml: condition "no formaldef" says its "formaldef"/, /boards\/conditions\.yml: condition "marked" says no mark/, /condition "X" is said twice: its formaldef is given once/,
+  ];
+  for (const one of expected) assert.match(told, one);
+});

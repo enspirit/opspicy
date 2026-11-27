@@ -53,7 +53,7 @@ export function reportOf(ran: Ran[], facts: RunFacts): Report {
       name: operation.name,
       cases: outcomes.map(({ kase, findings, ms }) => ({
         kind: kase.kind,
-        when: kase.when,
+        when: kase.description,
         ...(kase.for ? { for: kase.for } : {}),
         generated: kase.generated,
         findings,

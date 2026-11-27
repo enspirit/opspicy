@@ -1,9 +1,11 @@
 // The one HTML document of the explorer: its navigation, its pages, its search, its style. Pure.
 // Offline and online, it is this same text: a file to open, or a page a server sends.
 import { LEGEND, esc, link, plural } from './html.ts';
-import { AREA_TITLE, specPagesOf } from './pages.ts';
-import type { Page } from './pages.ts';
+import { areaTitle } from './operation.ts';
+import type { Page } from './operation.ts';
+import { specPagesOf } from './pages.ts';
 import { testPagesOf } from './tests.ts';
+import { idOf } from './wiki.ts';
 import type { Wiki } from './wiki.ts';
 
 interface Hit {
@@ -12,13 +14,20 @@ interface Hit {
   k: string;
 }
 
-/** What the search finds: every page, and every word of the specification that has a page of its own. */
+/** What the search finds: every page, and every citizen at its own address. A condition is found by its sentence. */
 function hitsOf(wiki: Wiki, pages: Page[]): Hit[] {
+  const at = (kind: string, label: string, all: { name: string; description?: string }[], by: 'name' | 'description' = 'name'): Hit[] => all.map((one) => ({ t: (by === 'name' ? one.name : one.description) ?? one.name, h: `#${idOf(kind, one.name)}`, k: label }));
+  const of = <T>(pick: (area: Wiki['areas'][number]) => T[]): T[] => wiki.areas.flatMap(pick);
   return [
     ...pages.map((page) => ({ t: page.title, h: `#${page.id}`, k: page.kind })),
-    ...wiki.predicates.map((one) => ({ t: one.name, h: '#words', k: 'Predicate' })),
-    ...wiki.functions.map((one) => ({ t: one.name, h: '#words', k: 'Function' })),
-    ...wiki.state.map((one) => ({ t: one.name, h: '#state', k: 'State' })),
+    ...at('predicate', 'Predicate', of((area) => area.predicates)),
+    ...at('function', 'Function', of((area) => area.functions)),
+    ...at('condition', 'Condition', of((area) => area.conditions), 'description'),
+    ...at('type', 'Type', of((area) => area.types)),
+    ...at('state', 'State', wiki.state),
+    ...at('relation', 'Relation', wiki.relations),
+    ...at('actor', 'Actor', wiki.actors),
+    ...at('background', 'Background', wiki.backgrounds),
   ];
 }
 
@@ -30,23 +39,23 @@ const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
   <p class="chap">Specification</p>
   <div class="nav">
     ${link('#home', 'Overview')}
+    ${link('#agents', 'Agents and actors')}
     ${link('#words', 'Words')}
-    ${link('#state', 'State and world')}
     ${link('#types', 'Types')}
+    ${link('#state', 'State and world')}
   </div>
   <p class="chap">Areas</p>
   <div class="nav">${wiki.areas
-    .map((area) => `<a href="#area-${esc(area.id)}">${esc(AREA_TITLE(area.id))}<span>${area.operations.length}</span></a>`)
+    .map((area) => `<a href="#${esc(idOf('area', area.name))}">${esc(areaTitle(area.name))}<span>${area.operations.length}</span></a>`)
     .join('')}</div>
   <p class="chap">Tests</p>
   <div class="nav">
-    ${link('#tests', 'Last run')}${wiki.run ? ` <span class="m s">${wiki.run.failed ? '✗' : '✓'}</span>` : ''}
-    ${wiki.run ? `<span class="m s">${esc(plural(wiki.run.ran, 'case'))} run</span>` : ''}
+    <a href="#tests">Last run${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
   </div>
   <footer class="foot">${LEGEND}</footer>
 </nav>`;
 
-/** The search and the formaldef switch: a script of its own, needing no server. Navigation is `:target`, with no script. */
+/** The search and the formaldef toggles: a script of its own, needing no server. Navigation is `:target`, with no script. */
 const SCRIPT = `(() => {
   const index = JSON.parse(document.getElementById('index').textContent);
   const q = document.getElementById('q'), hits = document.getElementById('hits');
@@ -79,11 +88,11 @@ const SCRIPT = `(() => {
     toggle.setAttribute('aria-expanded', String(expand));
   });
   const all = document.getElementById('formal-all');
-  all.addEventListener('change', () => { document.body.classList.toggle('formal-all', all.checked); document.querySelectorAll('details.formaldef').forEach((one) => { one.open = all.checked; }); });
+  all.addEventListener('change', () => { document.body.classList.toggle('formal-all', all.checked); });
   document.addEventListener('click', (event) => {
     const button = event.target.closest('.fd-toggle');
     if (!button) return;
-    const open = button.closest('.clause-group').classList.toggle('fd-open');
+    const open = button.closest('.citizens').classList.toggle('fd-open');
     button.setAttribute('aria-expanded', String(open));
   });
 })();`;

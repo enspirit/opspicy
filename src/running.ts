@@ -9,7 +9,8 @@ import { inputMisfit, judge } from './judging.ts';
 import type { Meaning } from './meaning.ts';
 import { addressed, queryOf } from './notation.ts';
 import { witnessesOf } from './planning.ts';
-import type { Case, Model, Operation } from './suite.ts';
+import { credentialsOf } from './suite.ts';
+import type { Case, Credentials, Model, Operation } from './suite.ts';
 import { atRest, browserOf, observe } from './world.ts';
 import type { Answer, Browser, Called, Hears, Reach } from './world.ts';
 
@@ -45,8 +46,11 @@ function ears(listening: boolean): Ears {
 /** An origin nobody called from before: where a system counts by origin (wrong guesses, say), a case answers for its own only. */
 const originOf = (run: number, n: number): string => `10.${run % 256}.${Math.floor(n / 256) % 256}.${n % 256}`;
 
-/** What a meaning reads as `world`: what the suite says of it, with who calls. */
-const worldOf = (model: Model, kase: Case): Record<string, unknown> => ({ ...model.world, actors: model.actors, requester: { name: kase.given.actor, ...model.actors[kase.given.actor] } });
+/** What a formaldef reads as `world`: what the suite says of it, what each actor signs in with, and who calls. */
+function worldOf(model: Model, kase: Case): Record<string, unknown> {
+  const actors = credentialsOf(model);
+  return { ...model.world, actors, requester: { name: kase.given.actor, ...actors[kase.given.actor] } };
+}
 
 async function call(api: Browser, operation: Operation, input: unknown): Promise<Answer> {
   const { path, rest } = addressed(operation.entry.path, input);
@@ -57,12 +61,13 @@ async function call(api: Browser, operation: Operation, input: unknown): Promise
 
 async function browsers(reach: Reach, model: Model, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<{ requester: Browser; witnesses: Record<string, Browser> }> {
   const witnesses: Record<string, Browser> = {};
+  const held: Record<string, Credentials | null> = credentialsOf(model);
   for (const name of witnessesOf(operation, kase)) {
-    if (!(name in model.actors)) throw new Error(`nobody is called "${name}" in the world`);
-    witnesses[name] = await browserOf(reach.config, origin, name, model.actors[name] ?? null, heard.of(name));
+    if (!(name in held)) throw new Error(`nobody is called "${name}" in the world`);
+    witnesses[name] = await browserOf(reach.config, origin, name, held[name] ?? null, heard.of(name));
   }
   const { actor } = kase.given;
-  return { requester: await browserOf(reach.config, origin, actor, model.actors[actor] ?? null, heard.of(actor)), witnesses };
+  return { requester: await browserOf(reach.config, origin, actor, held[actor] ?? null, heard.of(actor)), witnesses };
 }
 
 async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<string[]> {

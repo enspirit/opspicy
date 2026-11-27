@@ -4,13 +4,16 @@ import { test } from 'node:test';
 import { parseReport, reportOf } from '../src/report-file.ts';
 import type { Exchange, Outcome } from '../src/running.ts';
 import type { Ran } from '../src/report.ts';
-import { modelOf, operationOf } from '../src/reading.ts';
+import { modelOf } from '../src/modelling.ts';
+import { operationOf } from '../src/reading.ts';
+import { SAID } from './said.ts';
 
-const model = modelOf({ world: { actors: { member: { email: 'm@x.example', password: 'a-password' } } } }).model;
+const model = modelOf(SAID).model;
 const { operation } = operationOf(
   'boards/operations/CreateBoard.yml',
   {
-    operation: 'CreateBoard',
+    name: 'CreateBoard',
+    description: 'A member makes a board.',
     agent: 'Member',
     entry: 'POST /api/boards',
     examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }],

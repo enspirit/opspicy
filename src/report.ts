@@ -18,7 +18,7 @@ const red = (text: string): string => color(31, text);
 const dim = (text: string): string => color(2, text);
 
 const unchecked = (clause: Clause): string => (clause.mark === 'complete' ? '  (checked in the complete run only)' : '  (told, not checked)');
-const clauseLine = (clause: Clause): string => `  ${clause.kind.padEnd(7)} ${clause.means ? green('✓') : dim('·')} ${clause.says}${clause.means ? '' : dim(unchecked(clause))}`;
+const clauseLine = (clause: Clause): string => `  ${clause.kind.padEnd(7)} ${clause.formaldef ? green('✓') : dim('·')} ${clause.description}${clause.formaldef ? '' : dim(unchecked(clause))}`;
 
 /** A case that takes a second or more says so: it waited for something. */
 const slow = (ms: number): string => (ms >= 1000 ? dim(`  ${(ms / 1000).toFixed(1)} s`) : '');
@@ -39,7 +39,7 @@ export function wireLines(wire: Exchange[], log: Level): string[] {
 }
 
 function caseLines({ kase, findings, ms, wire }: Outcome, log: Level): string[] {
-  const what = `${kase.when}${kase.for ? dim(`  — for "${kase.for}"`) : ''}${kase.generated ? dim('  [from a condition]') : ''}${slow(ms)}`;
+  const what = `${kase.description}${kase.for ? dim(`  — for "${kase.for}"`) : ''}${kase.generated ? dim('  [from a condition]') : ''}${slow(ms)}`;
   const told = findings.length ? [`  ${red('✗')} ${kase.kind}: ${what}`, ...findings.map((finding) => `      ${red(finding)}`)] : [`  ${green('✓')} ${kase.kind}: ${what}`];
   return [...told, ...wireLines(wire, log)];
 }
@@ -60,9 +60,9 @@ export function summaryLines(ran: Ran[]): string[] {
   const outcomes = ran.flatMap((one) => one.outcomes);
   const observing = ran.filter((one) => one.operation.observes).length;
   const clauses = ran.flatMap((one) => one.operation.clauses);
-  const checked = clauses.filter((clause) => clause.means).length;
+  const checked = clauses.filter((clause) => clause.formaldef).length;
   const complete = clauses.filter((clause) => clause.mark === 'complete');
-  const left = complete.filter((clause) => !clause.means).length;
+  const left = complete.filter((clause) => !clause.formaldef).length;
   const only = complete.length - left ? ` (${complete.length - left} of them in the complete run only)` : '';
   const lost = failed(ran).length;
   const seconds = Math.round(outcomes.reduce((sum, outcome) => sum + outcome.ms, 0) / 1000);

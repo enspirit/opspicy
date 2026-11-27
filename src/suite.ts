@@ -1,28 +1,81 @@
-// What a specification is made of, once read: what the suite speaks of (the world, the state),
-// the words it speaks with (predicates, functions, conditions), and each operation with its
-// clauses and its cases. Nothing here does anything.
+// What a specification is made of, once read: its citizens. Each has a name and a description,
+// and some a formal definition, its formaldef. What the suite speaks of (areas, agents,
+// Backgrounds, actors, the state), the words it speaks with (predicates, functions, conditions,
+// types), and each operation with its clauses and its cases. Nothing here does anything.
 
-/** The four clauses that can be checked: what must hold before the call, and after it. */
-export type ClauseKind = 'DomPre' | 'ReqPre' | 'DomPost' | 'ReqPost';
+/**
+ * What every citizen is. A sentence (a clause, a condition, a case) is its own description, and
+ * is named after where it stands when its file gives it no name: `CreateBoard/ReqPre/2`.
+ */
+export interface Citizen {
+  name: string;
+  description: string;
+  /** Its formal definition, for those that have one: an expression in Elo, a type, a route. */
+  formaldef?: string;
+}
+
+/** A place to find things: a directory of the specification, `_shared` for what every area says. */
+export type Area = Citizen;
+
+/** Who performs operations. One may be another: an Administrator is a Member. */
+export interface Agent extends Citizen {
+  is?: string;
+}
+
+/** A state a case starts from, by the name of its seed. */
+export type Background = Citizen;
+
+/** What somebody signs in with: whatever the configuration of the suite knows how to use. */
+export type Credentials = Record<string, unknown>;
+
+/** Somebody of the Backgrounds, who calls: the agent they are, and what they sign in with, or nothing for somebody who is not signed in. */
+export interface Actor extends Citizen {
+  is: string;
+  with: Credentials | null;
+}
+
+/** What a requester can observe, and the route that tells it: `GET /api/boards -> Boards`, its formaldef. `_.before.<name>`, `_.after.<name>`. */
+export interface StateVariable extends Citizen {
+  formaldef: string;
+  path: string;
+  /** The type of what the route tells, when the suite says one. */
+  type?: string;
+}
+
+/** A table read from the outside: behind the API, so what it shows may move when the schema does. `_.before.db.<name>`. */
+export interface Relation extends Citizen {
+  table: string;
+  key: string[];
+  attributes: string[];
+}
+
+/** A type of what is exchanged, as an area declares it in Elo: the comment above it describes it, and what follows `=` defines it. */
+export interface Type extends Citizen {
+  formaldef: string;
+  area: string;
+}
+
+/** The clauses of an operation: the four that can be checked, what triggers it, and what one example alone also shows. */
+export type ClauseKind = 'DomPre' | 'ReqPre' | 'DomPost' | 'ReqPost' | 'ReqTrig' | 'and';
 
 export const PRE: ClauseKind[] = ['DomPre', 'ReqPre'];
 export const POST: ClauseKind[] = ['DomPost', 'ReqPost'];
+/** The four that can be checked, then when an operation is performed without being asked: told, since one call shows nothing of it. */
 export const KINDS: ClauseKind[] = [...PRE, ...POST];
+export const TRIGGER: ClauseKind = 'ReqTrig';
+/** The clauses an operation says, each under its key. */
+export const SAID: ClauseKind[] = [...KINDS, TRIGGER];
 
-/** A sentence, and what it means when something says so: an expression in Elo, true or false of what was observed. */
-export interface Clause {
+/** A sentence, and what decides it when something does: its formaldef, an expression in Elo, true or false of what was observed. */
+export interface Clause extends Citizen {
   kind: ClauseKind;
-  says: string;
-  /** The Elo expression that decides it. Without one, the sentence is told and not checked. */
-  means?: string;
-  /** Where the meaning was found: beside the sentence, in a condition several operations share, or nowhere. */
+  /** Where the formaldef was found: beside the sentence, in a condition several operations share, or nowhere. */
   from: 'here' | 'shared' | 'nowhere';
-  /** What the file itself says of it: `(x)` checked, `(+)` checked in the complete run only, `( )` told only. Said, it must be true. */
+  /** `(x)` checked, `(+)` checked in the complete run only, `( )` told only: what the short form says of it, and it must be true. The long form says none, and it is what the sentence is. */
   mark?: Mark;
 }
 
 export type Mark = 'checked' | 'complete' | 'told';
-
 /** How a mark is written. */
 export const MARKS: Record<string, Mark> = { x: 'checked', '+': 'complete', ' ': 'told' };
 
@@ -32,15 +85,15 @@ export interface Then {
   code?: string;
 }
 
-/** The Background: the seed the database is put into, and who calls. */
+/** Where a case starts: the Background, by its name, and who calls. */
 export interface Given {
   seed: string;
   actor: string;
 }
 
-export interface Case {
+/** An example or a counterexample. Its description is its `when`. */
+export interface Case extends Citizen {
   kind: 'example' | 'counterexample';
-  when: string;
   /** The precondition a counterexample violates, as the operation says it. */
   for?: string;
   given: Given;
@@ -59,15 +112,14 @@ export interface Entry {
   path: string;
 }
 
-export interface Operation {
-  /** Its file, in the specification of the suite. */
+export interface Operation extends Citizen {
+  /** Its file, in the specification of the suite, and the area that holds it. */
   file: string;
-  name: string;
+  area: string;
+  /** The agent that performs it, by name. */
   agent: string;
   /** It is an observation: it only reads, and so is checked to change nothing, whatever the method it is entered by. */
   observes: boolean;
-  /** What it is, in a sentence or two, as the specification says it. */
-  description?: string;
   entry: Entry;
   /** The names of its types. */
   input?: string;
@@ -76,12 +128,10 @@ export interface Operation {
   cases: Case[];
 }
 
-/** A condition many operations say in the same words: the sentence, and its meaning. */
-export interface Condition {
-  says: string;
-  means: string;
-  /** The area it is said in: the directory of the `conditions.yml` that holds it, `_shared` for every area. */
-  area?: string;
+/** A sentence many operations say in the same words, and what decides it. */
+export interface Condition extends Citizen {
+  formaldef: string;
+  area: string;
   /** Who calls for it not to hold, and what is answered then: a counterexample for every operation that says it. */
   violated?: { actor: string; then: Then };
 }
@@ -91,57 +141,60 @@ export type DefinitionKind = 'predicate' | 'function';
 
 /**
  * A predicate or a function: a name for something computed from the state at one moment, said
- * once and read by name in every meaning. With what it is given, `board(id)`, or with nothing,
- * `signedIn`.
+ * once and read by name in every formaldef. With what it is given, `board(id)`, or with nothing,
+ * `signedIn`. Its formaldef is an expression in Elo over the state, the predicates and the functions.
  */
-export interface Definition {
+export interface Definition extends Citizen {
   kind: DefinitionKind;
-  name: string;
   parameters: string[];
-  /** The area it is said in: the directory of the `predicates.yml` or `functions.yml` that holds it, `_shared` for every area. */
-  area?: string;
-  /** The Elo expression that gives it, over the state, the predicates and the functions. */
-  means: string;
+  formaldef: string;
+  area: string;
 }
-
-/** A table read from the outside: behind the API, so what it shows may move when the schema does. */
-export interface Relation {
-  table: string;
-  key: string[];
-  attributes: string[];
-}
-
-/** What somebody signs in with: whatever the configuration of the suite knows how to use. */
-export type Actor = Record<string, unknown>;
 
 /** What the operations of a suite are said of, and what they are said with. */
 export interface Model {
-  /** Who may call, by name. One with nothing to sign in with is not signed in. `world.actors` in a meaning. */
-  actors: Record<string, Actor | null>;
-  /** What else the runner itself knows of the world: tokens told once, addresses. `world` in a meaning. */
+  areas: Area[];
+  agents: Agent[];
+  backgrounds: Background[];
+  /** Who may call. What each signs in with is `world.actors` in a formaldef. */
+  actors: Actor[];
+  /** What else the runner itself knows of the world: tokens told once, addresses. `world` in a formaldef. */
   world: Record<string, unknown>;
-  /** What a requester can observe: a name, and the route that tells it. `_.before.<name>`, `_.after.<name>`. */
-  state: Record<string, string>;
-  /** The type of what such a route tells, for the states that say one: `boards: GET /api/boards -> Boards`. */
-  told: Record<string, string>;
-  /** What only the database shows. `_.before.db.<name>`. */
-  relations: Record<string, Relation>;
+  state: StateVariable[];
+  /** What only the database shows. */
+  relations: Relation[];
   /** The predicates and the functions, of every area. */
   definitions: Definition[];
   conditions: Condition[];
+  types: Type[];
 }
 
 export interface Suite {
   model: Model;
-  /** The types of what is exchanged, as Elo declares them. */
+  /** The types of what is exchanged, as one text Elo reads: every area's, what every area uses first. */
   types: string;
   operations: Operation[];
   /** What could not be read, and why: a suite with one does not run. */
   problems: string[];
 }
 
+/** A suite that says nothing. */
+export const NOTHING_SAID: Model = { areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
+
 /** Two sentences are the same whatever their case and spacing. */
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);
 const normal = (sentence: string): string => sentence.trim().replace(/\s+/g, ' ').toLowerCase();
-
 export const isPre = (clause: Clause): boolean => PRE.includes(clause.kind);
+
+/** The citizen of that name, among those of one kind. */
+export const named = <T extends Citizen>(all: T[], name: string): T | undefined => all.find((one) => one.name === name);
+
+/** What each actor signs in with, by name: `world.actors`. */
+export const credentialsOf = (model: Model): Record<string, Credentials | null> => Object.fromEntries(model.actors.map((actor) => [actor.name, actor.with]));
+
+/** Whether an agent is another, itself or through what it is: an Administrator is a Member, who is a Visitor. */
+export function isA(agents: Agent[], name: string, other: string, seen: string[] = []): boolean {
+  if (name === other) return true;
+  const next = named(agents, name)?.is;
+  return next !== undefined && !seen.includes(name) && isA(agents, next, other, [...seen, name]);
+}

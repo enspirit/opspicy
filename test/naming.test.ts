@@ -1,21 +1,21 @@
-// The names a meaning reads at its moment, and the predicates and functions said once: no server, no mock.
+// The names a formaldef reads at its moment, and the predicates and functions said once: no server, no mock.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { meaningOf } from '../src/meaning.ts';
 import { definitionsUsed, misnamed, readsDatabase } from '../src/naming.ts';
 import type { Names } from '../src/naming.ts';
-import { definitionOf } from '../src/notation.ts';
-import { modelOf } from '../src/reading.ts';
+import { modelOf } from '../src/modelling.ts';
 import type { DefinitionKind } from '../src/suite.ts';
+import { defined, state, word } from './said.ts';
 
-const said: [DefinitionKind, Record<string, string>][] = [
-  ['function', { 'board(id)': 'find(boards, b ~> b.id == id)' }],
-  ['predicate', { 'seesBoard(id)': 'board(id) != null' }],
-  ['predicate', { 'renamed(id, name)': 'board(id).name == name' }],
-  ['function', { mine: 'filter(boards, b ~> b.owner == me.id)' }],
-  ['function', { 'ids(things)': 'map(things, thing ~> thing.id) # of anything with a number' }],
+const said: [DefinitionKind, string, string][] = [
+  ['function', 'board(id)', 'find(boards, b ~> b.id == id)'],
+  ['predicate', 'seesBoard(id)', 'board(id) != null'],
+  ['predicate', 'renamed(id, name)', 'board(id).name == name'],
+  ['function', 'mine', 'filter(boards, b ~> b.owner == me.id)'],
+  ['function', 'ids(things)', 'map(things, thing ~> thing.id) # of anything with a number'],
 ];
-const definitions = said.map(([kind, item]) => definitionOf(kind, item));
+const definitions = said.map(([kind, name, formaldef]) => defined(kind, name, formaldef));
 const names: Names = { states: ['me', 'boards'], relations: ['boards'], actors: ['admin', 'visitor'], definitions };
 const meaning = meaningOf('', names);
 
@@ -27,12 +27,6 @@ const observed = {
   before: { me: { id: 7 }, boards: [A, { id: 2, name: 'was B', owner: 8 }], db: { boards: [{ id: 1 }, { id: 2 }, { id: 3 }] }, seenBy: { admin: { me: { id: 8 }, boards: [A] } } },
   after: { me: { id: 7 }, boards: [A, { id: 2, name: 'B', owner: 8 }], db: { boards: [{ id: 1 }, { id: 2 }] }, seenBy: { admin: { me: { id: 8 }, boards: [] } } },
 };
-
-test('a predicate or a function is read as a name, with what it is given, and its meaning', () => {
-  assert.deepEqual(definitionOf('predicate', { 'renamed( id , name )': ' board(id).name == name ' }), { kind: 'predicate', name: 'renamed', parameters: ['id', 'name'], means: 'board(id).name == name' });
-  assert.deepEqual(definitionOf('function', { mine: 'filter(boards, b ~> b.owner == me.id)' }), { kind: 'function', name: 'mine', parameters: [], means: 'filter(boards, b ~> b.owner == me.id)' });
-  for (const wrong of ['board(id)', { 'Board(id)': 'true' }, { 'board(id': 'true' }, { board: '' }, { a: 'true', b: 'true' }]) assert.throws(() => definitionOf('function', wrong), /a function: expected a name/);
-});
 
 test('a precondition speaks of the state the call starts from', () => {
   const cases: [string, unknown][] = [
@@ -126,17 +120,17 @@ test('a member that no type has is told, through whatever eyes and at whatever m
 });
 
 test('an expression reads the database when it names a relation, or a predicate or a function that does', () => {
-  const kept = [...definitions, definitionOf('function', { 'row(id)': 'find(db.boards, b ~> b.id == id)' }), definitionOf('predicate', { 'kept(id)': 'row(id) != null' })];
+  const kept = [...definitions, defined('function', 'row(id)', 'find(db.boards, b ~> b.id == id)'), defined('predicate', 'kept(id)', 'row(id) != null')];
   for (const said of ['count(db.boards) == 2', 'ids(old.db.boards)', '_.before.db.boards', 'kept(input.id)', 'old.row(2).id']) assert.equal(readsDatabase(said, kept), true, said);
   for (const said of ['seesBoard(2)', "input.name == 'db.boards'", 'input.db.boards', 'ids(mine)']) assert.equal(readsDatabase(said, kept), false, said);
 });
 
 test('a predicate or a function is not said in terms of itself, nor under a name that is taken', () => {
   const { problems } = modelOf({
-    state: { state: { boards: 'GET /api/boards', old: 'GET /api/old' } },
-    predicates: [{ 'a(x)': 'b(x)' }, { boards: 'true' }, { twice: 'true' }, 'not a predicate'],
-    functions: [{ 'b(x)': 'a(x)' }, { input: '1' }, { twice: '2' }],
+    areas: [{ name: 'boards', description: 'The boards.' }],
+    state: { state: [state('boards', 'GET /api/boards'), state('old', 'GET /api/old')] },
+    words: [{ area: 'boards', predicates: [word('a(x)', 'b(x)'), word('boards', 'true'), word('twice', 'true'), 'not a predicate'], functions: [word('b(x)', 'a(x)'), word('input', '1'), word('twice', '2')] }],
   });
-  for (const told of [/state "old": the name is taken by the suite/, /predicate "a" is said in terms of itself: a → b → a/, /predicate "boards": the name is taken by a state/, /function "input": the name is taken by the suite/, /"twice" is said twice, of the predicates and the functions/, /a predicate: expected a name/]) assert.match(problems.join('\n'), told);
+  for (const told of [/state "old": the name is taken by the suite/, /predicate "a" is said in terms of itself: a → b → a/, /predicate "boards": the name is taken by a state/, /function "input": the name is taken by the suite/, /"twice" is said twice, of the predicates and the functions/, /boards\/predicates\.yml: a predicate says its "name"/]) assert.match(problems.join('\n'), told);
   assert.equal(misnamed('old.x', { ...names, states: ['x'] }), null);
 });

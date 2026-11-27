@@ -41,7 +41,7 @@ function mayEmptyOrStop(config: Configuration): void {
 const configured = (): Promise<Configuration> => configurationOf(root).catch((error) => (error instanceof NotConfigured ? stop([error.message], 2) : Promise.reject(error)));
 
 async function reach(suite: Suite, config: Configuration): Promise<Reach> {
-  const relations = Object.keys(suite.model.relations).length > 0;
+  const relations = suite.model.relations.length > 0;
   if (relations && !asked.fast && !config.database) stop(['The state names relations, and the configuration no database to read them from.'], 2);
   return { config, database: config.database ? await reader(config.database) : null, relations: !asked.fast };
 }

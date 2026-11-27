@@ -5,6 +5,7 @@
 //
 //   config.ts                                how the suite meets the system (configuration.ts)
 //   specification/
+//     areas.yml, agents.yml, backgrounds.yml  the areas, who performs operations, where a case starts
 //     state.yml                             what is observed: the routes that tell, the relations behind
 //     world.yml                             what the runner knows: who calls, and what they hold
 //     _shared/predicates.yml, functions.yml, conditions.yml, types.elo   what every area says
@@ -16,13 +17,15 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { meaningOf, typesDeclared } from './meaning.ts';
 import type { Meaning } from './meaning.ts';
+import { modelOf } from './modelling.ts';
+import type { Said } from './modelling.ts';
 import { misnamed } from './naming.ts';
-import { crowded, definitionOf } from './notation.ts';
+import { crowded } from './notation.ts';
 import type { Names } from './naming.ts';
-import { modelOf, operationOf } from './reading.ts';
-import type { Said } from './reading.ts';
-import { isPre } from './suite.ts';
+import { operationOf } from './reading.ts';
+import { NOTHING_SAID, isPre } from './suite.ts';
 import type { Definition, Model, Operation, Suite } from './suite.ts';
+import type { AreaSaid } from './words.ts';
 
 function written(path: string, problems: string[]): unknown {
   try {
@@ -35,14 +38,14 @@ function written(path: string, problems: string[]): unknown {
 
 const named = (directory: string, extension: string): string[] => (existsSync(directory) ? readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith(extension)).sort() : []);
 
-/** What a suite names, that its meanings may read. */
+/** What a suite names, that its formaldefs may read. */
 export const namesOf = (model: Model): Names => ({
-  states: Object.keys(model.state),
-  relations: Object.keys(model.relations),
-  actors: Object.keys(model.actors),
+  states: model.state.map((one) => one.name),
+  relations: model.relations.map((one) => one.name),
+  actors: model.actors.map((one) => one.name),
   definitions: model.definitions,
-  types: model.told,
-  columns: Object.fromEntries(Object.entries(model.relations).map(([name, relation]) => [name, [...relation.key, ...relation.attributes]])),
+  types: Object.fromEntries(model.state.flatMap((one) => (one.type ? [[one.name, one.type]] : []))),
+  columns: Object.fromEntries(model.relations.map((relation) => [relation.name, [...relation.key, ...relation.attributes]])),
 });
 
 /** Where a suite says what it specifies. */
@@ -54,13 +57,18 @@ const OPERATIONS = 'operations';
 const OBSERVATIONS = 'observations';
 const STATE = 'state.yml';
 const WORLD = 'world.yml';
+const AREAS = 'areas.yml';
+const AGENTS = 'agents.yml';
+const BACKGROUNDS = 'backgrounds.yml';
+/** What a specification holds beside its areas. */
+const HELD = [AREAS, AGENTS, BACKGROUNDS, STATE, WORLD];
 const SAID = ['predicates.yml', 'functions.yml', 'conditions.yml', 'types.elo', OPERATIONS, OBSERVATIONS];
 
 /** The areas of a suite: the directories of its specification, what every area says first. What is there and is not read is told. */
 function areasOf(root: string, problems: string[]): string[] {
   const held = (directory: string): string[] => readdirSync(join(root, directory), { withFileTypes: true }).map((entry) => entry.name).sort();
   const areas = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  for (const name of held('')) if (!areas.includes(name) && ![STATE, WORLD].includes(name)) problems.push(`${name} is not read: a specification holds ${STATE}, ${WORLD} and its areas`);
+  for (const name of held('')) if (!areas.includes(name) && !HELD.includes(name)) problems.push(`${name} is not read: a specification holds ${HELD.join(', ')} and its areas`);
   for (const area of areas) {
     const others = held(area).filter((name) => !SAID.includes(name));
     if (others.length === held(area).length) problems.push(`${area}/ says nothing: an area holds ${SAID.join(', ')}`);
@@ -69,14 +77,21 @@ function areasOf(root: string, problems: string[]): string[] {
   return [...areas.filter((area) => area === SHARED), ...areas.filter((area) => area !== SHARED)];
 }
 
-/** The types of the suite as one text: what every area uses first, since a type is declared before it is used. */
-const typesOf = (root: string, areas: string[]): string => areas.map((area) => join(root, area, 'types.elo')).filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join('\n');
-
-/** What the suite says apart from its operations, as it is written: the state, the world, and the words of each area. */
-function saidIn(root: string, areas: string[], problems: string[]): Said {
-  const said = (name: string): unknown[] => areas.map((area) => join(root, area, name)).filter((file) => existsSync(file)).flatMap((file) => written(file, problems)).filter((item) => item !== null && item !== undefined);
-  return { state: written(join(root, STATE), problems), world: written(join(root, WORLD), problems), predicates: said('predicates.yml'), functions: said('functions.yml'), conditions: said('conditions.yml') };
+/** What one area says, as it is written: its three lists, and its types as a text. */
+function saidBy(root: string, area: string, problems: string[]): AreaSaid {
+  const said = (name: string): unknown => (existsSync(join(root, area, name)) ? written(join(root, area, name), problems) : undefined);
+  const types = join(root, area, 'types.elo');
+  return { area, predicates: said('predicates.yml'), functions: said('functions.yml'), conditions: said('conditions.yml'), types: existsSync(types) ? readFileSync(types, 'utf8') : undefined };
 }
+
+/** What the suite says apart from its operations, as it is written: its own files, and the words of each area. */
+function saidIn(root: string, areas: string[], problems: string[]): Said {
+  const said = (name: string): unknown => (existsSync(join(root, name)) ? written(join(root, name), problems) : undefined);
+  return { areas: said(AREAS), agents: said(AGENTS), backgrounds: said(BACKGROUNDS), state: said(STATE), world: said(WORLD), words: areas.map((area) => saidBy(root, area, problems)) };
+}
+
+/** The types of the suite as one text: what every area uses first, since a type is declared before it is used. */
+const typesIn = (said: Said): string => (said.words ?? []).flatMap((one) => (one.types === undefined ? [] : [one.types])).join('\n');
 
 /** The files of an area, each from the specification: `boards/operations/CreateBoard.yml`, then `boards/observations/ListBoards.yml`. */
 const filed = (root: string, area: string, as: string): string[] => named(join(root, area, as), '.yml').map((file) => join(area, as, file));
@@ -88,11 +103,11 @@ const observes = (file: string): boolean => file.split(/[\\/]/)[1] === OBSERVATI
  * too: where it is said decides the moment it speaks of.
  */
 function unreadable(operation: Operation, meaning: Meaning, types: string[]): string[] {
-  const clauses = [...operation.clauses, ...operation.cases.flatMap((kase) => kase.and)].filter((clause) => clause.means);
+  const clauses = [...operation.clauses, ...operation.cases.flatMap((kase) => kase.and)].filter((clause) => clause.formaldef);
   const declared = (type?: string): string | undefined => (type && types.includes(type) ? type : undefined);
   const exchanged = { input: declared(operation.input), output: declared(operation.output) };
-  const said = clauses.map((clause) => [clause.says, meaning.unreadable(clause.means ?? '', isPre(clause) ? 'pre' : 'post', exchanged)] as const);
-  const given = operation.cases.filter((kase) => typeof kase.input === 'string').map((kase) => [`the input of "${kase.when}"`, meaning.unreadable(kase.input as string, 'given')] as const);
+  const said = clauses.map((clause) => [clause.description, meaning.unreadable(clause.formaldef ?? '', isPre(clause) ? 'pre' : 'post', exchanged)] as const);
+  const given = operation.cases.filter((kase) => typeof kase.input === 'string').map((kase) => [`the input of "${kase.description}"`, meaning.unreadable(kase.input as string, 'given')] as const);
   const unknown = [operation.input, operation.output].filter((type) => type && !types.includes(type)).map((type) => `"${type}" is not a type of the suite`);
   return [...unknown, ...[...said, ...given].flatMap(([says, problem]) => (problem ? [`"${says}": ${problem}`] : []))].map((problem) => `${operation.file}: ${problem}`);
 }
@@ -106,8 +121,8 @@ function misfiled(one: Definition, meaning: Meaning): string | null {
 
 /** A predicate or a function is read alone, by its name; a condition where everything is named, as a postcondition is. */
 const unreadableWords = (model: Model, meaning: Meaning): string[] => [
-  ...model.definitions.map((one) => [`${one.kind} "${one.name}"`, misnamed(one.means, namesOf(model)) ?? meaning.unreadable(one.name, 'post') ?? misfiled(one, meaning)] as const),
-  ...model.conditions.map((condition) => [`condition "${condition.says}"`, meaning.unreadable(condition.means, 'post')] as const),
+  ...model.definitions.map((one) => [`${one.kind} "${one.name}"`, misnamed(one.formaldef, namesOf(model)) ?? meaning.unreadable(one.name, 'post') ?? misfiled(one, meaning)] as const),
+  ...model.conditions.map((condition) => [`condition "${condition.description}"`, meaning.unreadable(condition.formaldef, 'post')] as const),
 ].flatMap(([what, problem]) => (problem ? [`${what}: ${problem}`] : []));
 
 /** The cases of a file that no empty line sets apart from the one before. */
@@ -118,58 +133,24 @@ function duplicates(operations: Operation[]): string[] {
   return [...new Set(names.filter((name, at) => names.indexOf(name) !== at))].map((name) => `two files specify the operation "${name}"`);
 }
 
-/** The area each predicate and function is said in: the file it is written in, beside its area. */
-function areaOfDefinitions(root: string, areas: string[]): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const area of areas) {
-    for (const [kind, file] of [['predicate', 'predicates.yml'], ['function', 'functions.yml']] as const) {
-      const path = join(root, area, file);
-      if (!existsSync(path)) continue;
-      const items = written(path, []);
-      for (const item of Array.isArray(items) ? items : []) {
-        try {
-          found.set(`${kind}:${definitionOf(kind, item).name}`, area);
-        } catch {
-          /* told by the reader of the file */
-        }
-      }
-    }
-  }
-  return found;
-}
-
-/** The area each condition is said in: the file it is written in, beside its area, by the sentence it says. */
-function areaOfConditions(root: string, areas: string[]): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const area of areas) {
-    const path = join(root, area, 'conditions.yml');
-    if (!existsSync(path)) continue;
-    const items = written(path, []);
-    for (const item of Array.isArray(items) ? items : []) {
-      const says = (item as { says?: unknown } | null)?.says;
-      if (typeof says === 'string') found.set(says.trim(), area);
-    }
-  }
-  return found;
+/** The states whose type no area declares: told, and read as states of no type. */
+function untyped(model: Model, declared: string[]): string[] {
+  const unknown = model.state.filter((one) => one.type && !declared.includes(one.type));
+  const problems = unknown.map((one) => `${STATE}: state "${one.name}": "${one.type}" is not a type of the suite`);
+  for (const one of unknown) one.type = undefined;
+  return problems;
 }
 
 /** Reads the suite of a directory. */
 export function readSuite(suite: string): Suite {
   const root = join(suite, SPECIFICATION);
   const problems: string[] = [];
-  if (!existsSync(root)) return { model: modelOf({}).model, types: '', operations: [], problems: [`${suite} holds no ${SPECIFICATION}/: nothing is specified`] };
+  if (!existsSync(root)) return { model: NOTHING_SAID, types: '', operations: [], problems: [`${suite} holds no ${SPECIFICATION}/: nothing is specified`] };
   const areas = areasOf(root, problems);
-  const { model, problems: inModel } = modelOf(saidIn(root, areas, problems));
-  const areaOf = areaOfDefinitions(root, areas);
-  for (const one of model.definitions) one.area = areaOf.get(`${one.kind}:${one.name}`);
-  const conditionAreas = areaOfConditions(root, areas);
-  for (const one of model.conditions) one.area = conditionAreas.get(one.says);
-  const types = typesOf(root, areas);
-  for (const [name, type] of Object.entries(model.told)) {
-    if (typesDeclared(types).includes(type)) continue;
-    inModel.push(`${STATE}: state "${name}": "${type}" is not a type of the suite`);
-    delete model.told[name];
-  }
+  const said = saidIn(root, areas, problems);
+  const { model, problems: inModel } = modelOf(said);
+  const types = typesIn(said);
+  inModel.push(...untyped(model, typesDeclared(types)));
   const meaning = meaningOf(types, namesOf(model));
   const typesProblem = meaning.unreadable(`${types}\ntrue`);
   const files = specified(root, areas);

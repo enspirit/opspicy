@@ -1,6 +1,6 @@
 # opspicy
 
-**Specifies the operations of a system by their clauses, and runs them.** An operation is one file: what it is (DomPre, DomPost) and what the rules demand of it (ReqPre, ReqPost), as sentences. A sentence is checked when it has a meaning: an expression in Elo, true or false of what can be observed before and after one call.
+**Specifies the operations of a system by their clauses, and runs them.** An operation is one file: what it is (DomPre, DomPost) and what the rules demand of it (ReqPre, ReqPost), as sentences. A sentence is checked when it has a formal definition, its formaldef: an expression in Elo, true or false of what can be observed before and after one call.
 
 One responsibility: *read a suite of such files, run each case against a running system through its front door, and say what does not hold.*
 
@@ -23,7 +23,7 @@ Nothing is instrumented: a precondition is never *made* to hold. A case chooses 
 
 | | Checks | Reads |
 | --- | --- | --- |
-| **complete** | Every clause that has a meaning. | The routes of the state, and the relations of the database. |
+| **complete** | Every clause that has a formaldef. | The routes of the state, and the relations of the database. |
 | **fast** (`--fast`) | What must hold: every clause but those marked `(+)`, which it tells. | The routes of the state, and nothing behind the front door. "Nothing changed" is then said of the routes alone. |
 
 The fast run is the system as a black box: it passes whatever the schema is, so it is the one that must stay as it is when the system is rebuilt inside. A clause that reads the database is checked in the complete run only, and [says so](#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it).
@@ -61,6 +61,9 @@ A suite is a directory. What it says is in its `specification/`, apart from how 
 ```
 config.ts                       how the suite meets the system
 specification/
+  areas.yml                     the areas: a directory each
+  agents.yml                    who performs the operations
+  backgrounds.yml               where a case starts
   state.yml                     what is observed: the routes that tell, the relations behind them
   world.yml                     what the runner knows: who calls, and what they hold
   _shared/                      what every area says
@@ -71,17 +74,61 @@ specification/
     observations/<Observation>.yml  what only reads it
 ```
 
-Each of the four files may be absent, and so may `operations/` and `observations/`: an area may hold words that others say, and nothing of its own. Every directory of `specification/` is an area: one with none of the six keeps the suite from being read, and so does a file that is none of these, since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
+Each of the four files of an area may be absent, and so may `operations/` and `observations/`: an area may hold words that others say, and nothing of its own. Every directory of `specification/` is an area, which `areas.yml` describes: one with none of the six keeps the suite from being read, and so does a file that is none of these, since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
 
 An area is a place to find things, not a model of its own: [what an area says is known to every area](#status).
+
+### The metamodel: citizens
+
+Everything a specification says is a **citizen**: it has a **name** and a **description**, and some have a formal definition, their **formaldef**. Every citizen is written the same way, in its long form, then with what its kind adds:
+
+```yaml
+- name: board(id)
+  description: The board of this number.
+  formaldef: find(boards, b ~> b.id == id)
+```
+
+| Citizen | Written in | Its formaldef | Its kind adds |
+| --- | --- | --- | --- |
+| **area** | `areas.yml` | | |
+| **agent** | `agents.yml` | | `is`: another agent it also is |
+| **Background** | `backgrounds.yml` | | |
+| **actor** | `world.yml`, under `actors` | | `is`: the agent they are · `with`: what they sign in with |
+| **state** | `state.yml`, under `state` | `GET /route -> Type` | |
+| **relation** | `state.yml`, under `relations` | | `table`, `key`, `attributes` |
+| **predicate**, **function** | `<area>/predicates.yml`, `functions.yml` | an expression in Elo | what it is given, in its name: `board(id)` |
+| **condition** | `<area>/conditions.yml` | an expression in Elo | `violated` |
+| **type** | `<area>/types.elo` | what follows `=` | |
+| **operation**, **observation** | a file of its own | | `agent`, `entry`, `input`, `output`, its clauses and its cases |
+| **clause** | in its operation: `DomPre`, `ReqPre`, `DomPost`, `ReqPost`, `ReqTrig`, and the `and` of an example | an expression in Elo | |
+| **example**, **counterexample** | in its operation | | `when`, `given`, `input`, `then`, `for`, `and` |
+
+A description is required of every citizen: a file that leaves one out is not read.
+
+**A sentence is its own description.** A clause, a condition and a case are known by what they say, so their long form needs no name: one is named after where it stands, `CreateBoard/ReqPre/2`, `boards/conditions/1`, `CreateBoard/examples/1`. A case says its sentence as `when`. A clause and a condition also have shorter forms, which say the same and nothing more:
+
+```yaml
+- the filter is kept reduced to the attributes we know     # the sentence alone
+- it has a name: "!isBlank(input.name | '')"               # sentence: formaldef
+- description: it has a name                               # the long form
+  formaldef: "!isBlank(input.name | '')"
+```
+
+**A type is written in Elo**, where the same three are: the comment right above a declaration is its description, what it declares its name, and what follows `=` its formaldef.
+
+```elo
+# A board as a member sees it.
+Board = { id: Int, name: String }
+```
 
 ### An operation: `specification/<area>/operations/<Operation>.yml`, and an observation beside it
 
 A route that only reads is an observation: specified the same way, with the same keys, in the `observations/` of its area. Filed there, it is checked to change nothing after every example, whatever the method it is entered by.
 
 ```yaml
-operation: CreateBoard
-agent: Member
+name: CreateBoard
+description: A member makes a board, a named view of emails.
+agent: Member              # an agent of agents.yml
 entry: POST /api/boards
 input: BoardGiven          # a type of a types.elo
 output: Board
@@ -90,8 +137,8 @@ DomPost:
   - (x) the member has one more board, with this name: >-
       count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
 ReqPre:
-  - (x) the requester is signed in                      # a condition: its meaning is in a conditions.yml
-  - (x) it has a name: "!isBlank(input.name | '')"      # its meaning is its own
+  - (x) the requester is signed in                      # a condition: its formaldef is in a conditions.yml
+  - (x) it has a name: "!isBlank(input.name | '')"      # its formaldef is its own
 ReqPost:
   - ( ) the filter is kept reduced to the attributes we know   # told, not checked
   - (+) no other board is made, for anybody: count(db.boards) == count(old.db.boards) + 1   # in the complete run only
@@ -114,18 +161,21 @@ counterexamples:
 
 | Key | Says |
 | --- | --- |
-| `operation`, `agent`, `description` | Its name; who performs it; what it is for. |
+| `name`, `description`, `agent` | Its name; what it is for; who performs it, an agent of `agents.yml`. |
 | `entry` | The method and the route. A `:name` in the route is taken from the input, and left out of what is sent. What is left is the body, as JSON, or the query of a `GET`. |
 | `input`, `output` | The names of their types. The input of every example and the answer to it are checked against them. |
-| `DomPre`, `ReqPre`, `DomPost`, `ReqPost` | Its clauses: a list of sentences. `a sentence: an Elo expression` gives one its meaning here. A sentence that is a [condition](#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo) takes its meaning there. One with neither is told and not checked, and the report says so. `ReqTrig` is told only. |
-| `(x)`, `(+)`, `( )` | Before a sentence: `(x)` says its meaning decides it, `(+)` that it does in the complete run only, `( )` that it is told and has none. Said, it must be true: `(x)` or `(+)` on a sentence nothing gives a meaning, or `( )` on one that has a meaning, here or as a condition, and the file is not read. A sentence with no mark may be checked or told, never `(+)`: a clause that reads the database, itself or through a predicate or a function, says `(+)`, on a clause as on the `and` of an example. |
-| `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence · `given: <seed>, as <actor>` · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, with the code of a refusal. |
+| `DomPre`, `ReqPre`, `DomPost`, `ReqPost` | Its clauses: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A sentence that is a [condition](#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
+| `ReqTrig` | When it is performed without being asked: sentences, told. One call shows nothing of a trigger, so one that is given a formaldef is not read. |
+| `(x)`, `(+)`, `( )` | Before a sentence, in its short forms: `(x)` says its formaldef decides it, `(+)` that it does in the complete run only, `( )` that it is told and has none. Said, it must be true: `(x)` or `(+)` on a sentence nothing gives a formaldef, or `( )` on one that has one, here or as a condition, and the file is not read. A sentence with no mark may be checked or told, never `(+)`: a clause that reads the database, itself or through a predicate or a function, says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
+| `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence that no other case of its kind says · `given: <Background>, as <actor>`, each named in its file · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, with the code of a refusal. |
 | `for` | Of a counterexample: the precondition it violates, in the operation's own words. |
 | `and` | Of an example: what it alone also shows, as clauses. |
 
-### A meaning
+An example is called by an actor who is the agent of the operation, or one who is that too: where an Administrator `is` a Member, an administrator may show what a member does. A counterexample is called by whoever violates what it is for.
 
-An expression in [Elo](https://elo-lang.org) that is true or false, over the names of the moment it is said at. A precondition speaks of the state the call starts from, a postcondition of the state it reaches: the state has no prefix, and a postcondition reads what there was through `old`.
+### A formaldef
+
+Of a clause, a condition, a predicate or a function: an expression in [Elo](https://elo-lang.org), over the names of the moment it is said at. That of a clause is true or false. A precondition speaks of the state the call starts from, a postcondition of the state it reaches: the state has no prefix, and a postcondition reads what there was through `old`.
 
 | | |
 | --- | --- |
@@ -135,7 +185,7 @@ An expression in [Elo](https://elo-lang.org) that is true or false, over the nam
 | `old.<state>`, `old.<function>(…)` | In a postcondition: the same, before the call. |
 | `seenBy.<actor>.<state>`, `seenBy.<actor>.<function>(…)` | The same through somebody else's eyes; `old.seenBy.…` before the call. Naming an actor so signs them in for the case. |
 | `db.<relation>` | A table of the database, as a list of rows: its key and the attributes `state.yml` names. Behind the front door, so it moves when the schema does: the clause that reads it is marked `(+)`, and the fast run does not check it. |
-| `world` | What the runner knows: what `world.yml` says, `actors` among it, and `requester`: the name of who calls in the case, and what they sign in with. |
+| `world` | What the runner knows: what `world.yml` says, `actors` among it (what each signs in with, by name), and `requester`: the name of who calls in the case, and what they sign in with. |
 | `nothingChanged` | In a postcondition: everything observed is as it was before the call, for the requester and for whoever looks on. In the complete run, the relations too. |
 | `_` | What was observed, whole: `_.input`, `_.output`, `_.before.<state>`, `_.after.<state>`, `_.world`. |
 
@@ -151,32 +201,42 @@ So does a member that no type has, where the suite says the type: of `input` and
 
 A member of something absent is `null`, not an error. `fetch(record, 'key')` reads a key that is not a name, and `fetch(record, [key])` one that is only known when the expression is applied.
 
+### What a suite says of itself: `areas.yml`, `agents.yml`, `backgrounds.yml`
+
+Each a list of citizens, a name and a description.
+
+| | |
+| --- | --- |
+| `areas.yml` | The **areas**: every directory of the specification, and no other. `_shared` among them. |
+| `agents.yml` | The **agents**: who performs the operations. One may say it `is` another, and then performs whatever the other does: `is: Member` of an Administrator. |
+| `backgrounds.yml` | The **Backgrounds**: the states a case starts from, each by the name the configuration sets it by. |
+
 ### The state and the world: `state.yml`, `world.yml`
 
 What the operations are said of. `state.yml` says what is observed:
 
 | | |
 | --- | --- |
-| `state` | A name, and the `GET` route that tells it: `boards: GET /api/boards`. `-> Boards` after the route says the type of what it tells, one of a `types.elo`, and a meaning that misspells a member of it is then not read. |
-| `relations` | A name, and the table, its key and the attributes read of it. |
+| `state` | The **state**: each a name, a description, and as its formaldef the `GET` route that tells it: `GET /api/boards`. `-> Boards` after the route says the type of what it tells, one of a `types.elo`, and a formaldef that misspells a member of it is then not read. |
+| `relations` | The **relations**: each a name, a description, and the `table`, its `key` and the `attributes` read of it. |
 
-`world.yml` says what the runner knows, and is what a meaning reads as `world`:
+`world.yml` says what the runner knows, and is what a formaldef reads as `world`:
 
 | | |
 | --- | --- |
-| `actors` | Who may call, by name, with what they sign in with: whatever the configuration's `signIn` uses. One with nothing is not signed in. |
+| `actors` | The **actors**: who may call. Each a name, a description, the agent they are (`is`), and what they sign in with (`with`): whatever the configuration's `signIn` uses. One with nothing is not signed in. |
 | anything else | What the system told once and the runner is to know: a token a seed planted. `requester` is not for the file to say: it is who calls, in each case. |
 
 ### What an area says: `predicates.yml`, `functions.yml`, `conditions.yml`, `types.elo`
 
 | | |
 | --- | --- |
-| `predicates.yml` | A **predicate** is a name for something true or false of the state at one moment, said once and read by name in every meaning: `- seesBoard(id): any(boards, b ~> b.id == id)`, or with nothing to give it `- administrator: me.role == 'admin'`. A list. |
-| `functions.yml` | A **function** is a name for something read of the state, or of what it is given: `- board(id): find(boards, b ~> b.id == id)`, `- ids(things): map(things, thing ~> thing.id)`, or with nothing to give it `- administrators: filter(members, m ~> m.role == 'admin')`. A list. |
-| `conditions.yml` | A **condition** is a sentence several operations say in the same words, with its meaning: `says`, `means`, and for some `violated: as <actor> -> <status> <code>`. Every operation that says the sentence then gets a counterexample: its first example, called by that actor. A list. |
-| `types.elo` | The data exchanged, in the client's own types. A schema is closed: an attribute it does not name is a finding. A type is declared before it is used: `_shared/types.elo` is read first, then the areas in the order of their names. |
+| `predicates.yml` | A **predicate** is a name for something true or false of the state at one moment, said once and read by name in every formaldef: `seesBoard(id)`, whose formaldef is `any(boards, b ~> b.id == id)`, or with nothing to give it `administrator`, `me.role == 'admin'`. A list of citizens. |
+| `functions.yml` | A **function** is a name for something read of the state, or of what it is given: `board(id)`, `find(boards, b ~> b.id == id)`; `ids(things)`, `map(things, thing ~> thing.id)`; or with nothing to give it `administrators`. A list of citizens. |
+| `conditions.yml` | A **condition** is a sentence several operations say in the same words, with its formaldef, and for some `violated: as <actor> -> <status> <code>`. Every operation that says the sentence then gets a counterexample: its first example, called by that actor. A list of sentences, each said once in the suite. |
+| `types.elo` | The data exchanged, in the client's own types, each with its description in a comment right above it. A schema is closed: an attribute it does not name is a finding. A type is declared before it is used: `_shared/types.elo` is read first, then the areas in the order of their names. |
 
-A predicate or a function reads the state, `db`, `world`, and other predicates and functions: never the input, the answer or `old`, which the meaning that names it gives it. So one definition serves `board(id)`, `old.board(id)` and `seenBy.admin.board(id)`. Each has a name of its own, whichever of the two it is.
+A predicate or a function reads the state, `db`, `world`, and other predicates and functions: never the input, the answer or `old`, which the formaldef that names it gives it. So one definition serves `board(id)`, `old.board(id)` and `seenBy.admin.board(id)`. Each has a name of its own, whichever of the two it is.
 
 The two are told apart by what they give, and the suite is not read where Elo knows better than the file: a predicate that gives something else than true or false, a function that is true or false. Where Elo cannot tell, which is of what nothing gives a type (`among(these, those)`), the file is believed.
 
@@ -202,8 +262,8 @@ export default configure;
 | --- | --- |
 | `api` | The front door: an origin, with no path. |
 | `mayEmptyTheDatabase` | Setting a Background empties the database: nothing is run where this is not true. |
-| `background` | Sets the Background of a case, by the name of its seed. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install it. |
-| `signIn` | Signs an actor in, on their browser, with what `world.yml` gives them; throws when they cannot. |
+| `background` | Sets the Background of a case, by its name in `backgrounds.yml`. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install the seed of that name. |
+| `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. |
 | `refusal` | The type every refusal has, and the code it carries. |
 | `database` | Optional: where the relations are read, and never written. |
 | `originHeader` | Optional: the header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. |
@@ -211,9 +271,23 @@ export default configure;
 
 ### The explorer
 
-A wiki of a suite, in two parts that never mix: the **specification** (areas, operations with their clauses and cases, words, state, types: what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one). Each clause shows its **formaldef**, the Elo that decides it, folded: one by one, or every one from the sidebar. Each operation shows its input and its output, side by side, as the declarations of their types. Clauses, examples, counterexamples and the cases of a run are tables. Each area lists its operations, functions and predicates in three tables, and the Words page groups predicates and functions by area, as the files keep them. Elo and JSON are highlighted. One HTML document, whether it is written to a file or served: a page per operation, navigated by its address alone, searched by a small script.
+A wiki of a suite, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one).
 
-It reads the suite's files and the report, and nothing else: no database, no stack, no front door. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, since its values can be tokens.
+It relies on [the metamodel](#the-metamodel-citizens): every citizen is shown the same way, a row with its name and its description, and its formaldef in a row of its own under it, folded. A formaldef is opened by the toggle on the heading of its table, by the switch of the sidebar for all of them, or by the address of its citizen.
+
+| Page | Shows |
+| --- | --- |
+| Overview | The areas, each with its description and what it holds. |
+| An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. |
+| An operation | What it is, who performs it, its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. |
+| Agents and actors | The agents, each with a page of its own (what it is, who of the actors is one, what it performs), and the actors. |
+| Words, Types | Every predicate, function, condition and type of the suite, by name: each leads to where it is at home. |
+| State and world | The state, the relations, the Backgrounds, and the names of what the world holds. |
+| Tests | The last run: what fails, then each area and each operation with its cases. |
+
+Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`), which the search finds: a condition by its sentence. Elo and JSON are highlighted. One HTML document, whether it is written to a file or served, navigated by its address alone and searched by a small script.
+
+It reads the suite's files and the report, and nothing else: no database, no stack, no front door. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, and an actor without what they sign in with, since those values can be tokens. What a case sends is shown as its file writes it.
 
 The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080 <image> node /opt/opspicy/src/explorer/serve.ts /suite --host=0.0.0.0`, with the report mounted beside it.
 
@@ -226,7 +300,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 | | |
 | --- | --- |
 | Node.js 22.18 or later | It runs the TypeScript files directly: nothing is compiled. |
-| `@enspirit/elo` | What a meaning is written in, and the types. |
+| `@enspirit/elo` | What a formaldef is written in, and the types. |
 | `yaml`, `pg` | Reading the files; reading the relations. |
 
 ## Must not
@@ -235,11 +309,11 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 2. **Act on the system but through its front door**, and through what the configuration gives it to set a Background.
 3. **Write the database.** It is opened to read and nothing else.
 4. **Make a precondition hold.** A case that does not start where it says it does is a finding, not something to arrange.
-5. **Pass what it did not check.** A sentence with no meaning is reported as told; a precondition nothing violates and an operation nothing shows are reported as gaps.
+5. **Pass what it did not check.** A sentence with no formaldef is reported as told; a precondition nothing violates and an operation nothing shows are reported as gaps.
 
 ## Harness
 
-`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/reading.ts`](src/reading.ts), and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)) and tells ([`src/report.ts`](src/report.ts)) is pure, and held by tables of cases with no server and no mock. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
+`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
 
 ## Status
 
@@ -252,9 +326,11 @@ What the notation cannot say yet:
 - **One call per case.** That a new password opens the account, that a link is good once: each is shown by what the one call left in the state, or told.
 - **One precondition violated per counterexample**, so the order of two refusals is said nowhere.
 - **What is answered is its status and its body.** A cookie cleared, a header set, a file that is neither JSON nor text: told only.
-- **A member is checked where a type says what there is.** Elo's checker reads a meaning under the types of the suite, and only a member that no type has is told: what may be `null` and is read as if it were not is left to the run. What a function is given has no type, so `withId(boards, 1).nam` is read, and gives nothing.
-- **A predicate or a function is said in Elo, which decides and does not ask.** What a meaning reads was observed before it is decided: neither can call the system.
-- **What an area says is known to every area**: a condition by its sentence, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a meaning of their own make that file unreadable, and the same words written with none take the meaning silently.
+- **A member is checked where a type says what there is.** Elo's checker reads a formaldef under the types of the suite, and only a member that no type has is told: what may be `null` and is read as if it were not is left to the run. What a function is given has no type, so `withId(boards, 1).nam` is read, and gives nothing.
+- **A predicate or a function is said in Elo, which decides and does not ask.** What a formaldef reads was observed before it is decided: neither can call the system.
+- **What an area says is known to every area**: a condition by its sentence, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
+- **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it.
+- **An agent is who calls.** What performs an operation without being asked (the server on its clock, say) has no entry to call, and is not an agent of `agents.yml`.
 - **An operation with no example gets no counterexample from a condition.**
 - **Elo has no pattern**: "is an address" is approximated.
 - **A Background is a seed of the database.** What else the world holds (a mail server, say) is not put back between cases.

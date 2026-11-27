@@ -16,9 +16,12 @@ code,pre,.mono{font-family:var(--mono);font-size:13.5px}
 .m{color:var(--muted)}.s{font-size:13px}
 
 /* Pages: one section is shown, the one named by the address; the overview when none is. */
+/* A citizen has an address of its own, inside the page it is at home on: that page is shown, and it is marked. */
 .page{display:none}
-.page:target{display:block}
-:root:not(:has(.page:target)) #home{display:block}
+.page:target,.page:has(:target){display:block}
+:root:not(:has(.page:target,.page :target)) #home{display:block}
+tr.citizen:target>td{background:color-mix(in srgb,var(--link) 9%,var(--bg))}
+tr.citizen{scroll-margin-top:16px}
 
 .layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .side{background:var(--side);padding:20px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
@@ -71,29 +74,12 @@ code.elo{background:var(--code);border-radius:5px;padding:2px 6px;overflow-wrap:
 .j-num,.j-lit{color:var(--t-num)}
 .j-p{color:var(--muted)}
 
-/* formaldef: the Elo that decides a sentence, folded until asked for. */
-details.formaldef{margin:8px 0 0;font-size:14px}
-details.formaldef>summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none;display:inline-flex;gap:6px;align-items:center}
-details.formaldef>summary::before{content:"▸";display:inline-block;transition:transform .15s}
-details.formaldef[open]>summary::before{transform:rotate(90deg)}
-details.formaldef>summary:hover{color:var(--ink)}
-details.formaldef>pre.elo{margin-top:6px}
-
 .list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .list.code li{font-family:var(--mono);font-size:13.5px}
-.clauses{list-style:none;margin:0;padding:0;display:grid;gap:22px}
-.clause{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 8px}
 .mk{color:var(--muted);font-size:13px;line-height:27px;cursor:help;text-align:center}
-.sentence{margin:0;font-size:16.5px;line-height:1.55}
+.sentence{margin:0}
+code{background:var(--code);border-radius:4px;padding:1px 4px}
 .sub{margin:8px 0 0;font-size:14px;color:var(--muted)}
-details.ce{margin:8px 0 0;font-size:14px}
-details.ce>summary{cursor:pointer;color:var(--ink)}
-details.ce>summary>.m{margin-right:2px}
-details.ce .case{margin:4px 0 6px 18px}
-.case{margin:6px 0 0;font-size:14px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
-.case b{font-weight:500;color:var(--ink)}
-.examples{list-style:none;margin:0;padding:0;display:grid;gap:22px}
-.examples .t{font-size:16px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0}
 .res{font-size:13px;white-space:nowrap}.res.ok{color:var(--ok)}.res.ko{color:var(--ko);font-weight:600}.res.nr{color:var(--muted)}
 .fail{margin:10px 0 0;padding:10px 14px;border-radius:8px;background:color-mix(in srgb,var(--ko) 9%,var(--bg));font-size:14px}
 .fail ul{margin:0;padding-left:18px}
@@ -120,17 +106,16 @@ details.ce .case{margin:4px 0 6px 18px}
 table.t{width:100%;font-size:14px;line-height:1.45;border-collapse:collapse}
 table.t th{font-size:12px;font-weight:600;color:var(--muted);padding:6px 14px 6px 0;white-space:nowrap;border-bottom:1px solid var(--rule);text-align:left;vertical-align:bottom}
 table.t td{padding:6px 14px 6px 0;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}
-table.t td details.formaldef{margin-top:2px}
-/* A clause's formaldef: shown by the toggle on the Clause heading of its table, or by the switch. */
-.clause-formaldef{display:none;margin-top:4px}
-.clause-group.fd-open .clause-formaldef,body.formal-all .clause-formaldef{display:block}
+/* A citizen's formaldef, in a row of its own under it: shown by the toggle on the heading of its table, by the switch, or by its own address. */
+.formaldef{display:none;margin:0 0 10px}
+.citizens.fd-open .formaldef,body.formal-all .formaldef,tr.citizen:target+tr.formal-row .formaldef{display:block}
 tr.formal-row td{padding:0;border:0}
-tr.formal-row td .clause-formaldef{margin:0 0 10px}
+.formaldef p{margin:8px 0 0}
 .fd-toggle{font:inherit;font-size:13px;font-weight:500;color:var(--muted);background:none;border:0;padding:0 0 0 10px;cursor:pointer;white-space:nowrap}
 .group{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:28px 0 8px}
 .group .m.s{text-align:right;font-weight:400}
 .fd-toggle::after{content:" \25B8";color:var(--muted)}
-.clause-group.fd-open .fd-toggle::after{content:" \25BE"}
+.citizens.fd-open .fd-toggle::after{content:" \25BE"}
 table.t td pre.elo{margin:4px 0 0;padding:6px 10px;font-size:12.5px}
 table.t td .m.s{white-space:nowrap}
 table.t .mk{display:inline-block;width:18px;line-height:1.45;font-size:13px}

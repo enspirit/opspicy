@@ -1,8 +1,9 @@
 // The small notations of a specification file, each read from a text: an entry, a Background,
-// an answer, a way of violating a condition, a clause. Pure: a text that cannot be read throws
-// what is wrong with it.
+// an answer, a way of violating a condition, the mark of a sentence, what a predicate or a
+// function is given, the route of a state. Pure: a text that cannot be read throws what is wrong
+// with it. The forms a citizen is written in are in citizens.ts.
 import { MARKS } from './suite.ts';
-import type { ClauseKind, Definition, DefinitionKind, Entry, Given, Mark, Then } from './suite.ts';
+import type { Entry, Given, Mark, Then } from './suite.ts';
 
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE'];
 
@@ -35,33 +36,28 @@ export function violatedOf(text: unknown): { actor: string; then: Then } {
 }
 
 /**
- * A sentence may say whether it is checked: `(x) the requester is signed in` is one a meaning
+ * A sentence may say whether it is checked: `(x) the requester is signed in` is one a formaldef
  * decides, `( ) the origin is not locked out` one that is told and that nothing decides, and
- * `(+) only the hash of the token is kept` one a meaning decides in the complete run only.
+ * `(+) only the hash of the token is kept` one a formaldef decides in the complete run only.
  */
-export function marked(sentence: string): { says: string; mark?: Mark } {
-  const [, mark, says] = sentence.match(/^\s*\((x|\+| )\)\s+(.*)$/s) ?? [];
-  return mark === undefined || !says ? { says: sentence.trim() } : { says: says.trim(), mark: MARKS[mark] };
+export function marked(sentence: string): { description: string; mark?: Mark } {
+  const [, mark, said] = sentence.match(/^\s*\((x|\+| )\)\s+(.*)$/s) ?? [];
+  return mark === undefined || !said ? { description: sentence.trim() } : { description: said.trim(), mark: MARKS[mark] };
 }
 
-/** A sentence alone, or a sentence with its meaning: `it has a name: "!isBlank(_.input.name)"`. */
-export function clauseOf(kind: ClauseKind, item: unknown): { says: string; means?: string; mark?: Mark } {
-  if (typeof item === 'string' && item.trim()) return marked(item);
-  const entries = item && typeof item === 'object' && !Array.isArray(item) ? Object.entries(item) : [];
-  const [says, means] = entries[0] ?? [];
-  if (entries.length !== 1 || !says || typeof means !== 'string' || !means.trim()) throw new Error(`${kind}: expected a sentence, or one sentence with its meaning in Elo, got ${told(item)}`);
-  return { ...marked(says), means: means.trim() };
+/** What a predicate or a function is called, and what it is given: `board(id)`, or `signedIn` with nothing. */
+export function signatureOf(text: unknown): { name: string; parameters: string[] } {
+  const [, name, parameters] = String(text ?? '').match(/^\s*([a-z]\w*)\s*(?:\(([\w\s,]*)\))?\s*$/) ?? [];
+  if (!name) throw new Error(`expected a name, and what it is given, as in "board(id)", got ${told(text)}`);
+  return { name, parameters: (parameters ?? '').split(',').map((parameter) => parameter.trim()).filter(Boolean) };
 }
 
-const AS_IN: Record<DefinitionKind, string> = { predicate: 'seesBoard(id): any(boards, b ~> b.id == id)', function: 'board(id): find(boards, b ~> b.id == id)' };
-
-/** A predicate or a function with its meaning: `board(id): find(boards, b ~> b.id == id)`, or `signedIn: …` with nothing to give it. */
-export function definitionOf(kind: DefinitionKind, item: unknown): Definition {
-  const entries = item && typeof item === 'object' && !Array.isArray(item) ? Object.entries(item) : [];
-  const [signature, means] = entries[0] ?? [];
-  const [, name, parameters] = String(signature ?? '').match(/^\s*([a-z]\w*)\s*(?:\(([\w\s,]*)\))?\s*$/) ?? [];
-  if (entries.length !== 1 || !name || typeof means !== 'string' || !means.trim()) throw new Error(`a ${kind}: expected a name, what it is given, and its meaning in Elo, as in "${AS_IN[kind]}", got ${told(item)}`);
-  return { kind, name, parameters: (parameters ?? '').split(',').map((parameter) => parameter.trim()).filter(Boolean), means: means.trim() };
+/** `GET /api/boards -> Boards`: state is observed by reading, and by nothing else; the type of what is told may follow. */
+export function observedOf(text: unknown): { path: string; type?: string } {
+  const [, way, type] = String(text ?? '').match(/^\s*(GET\s+\/\S*?)(?:\s*->\s*([A-Z]\w*))?\s*$/) ?? [];
+  const path = way ? entryOf(way).path : '';
+  if (!path || placeholders(path).length) throw new Error(`observed by a GET route with nothing to fill in, then "-> Type" for the type of what it tells if any, got ${told(text)}`);
+  return type ? { path, type } : { path };
 }
 
 /**

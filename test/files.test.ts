@@ -16,19 +16,26 @@ function suiteOf(files: Record<string, string>): string {
   return root;
 }
 
+/** A citizen in its long form, as a file lists it. */
+const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;
+const STATE = `state:\n${said('me', 'Who looks.', '  formaldef: GET /api/me\n')}${said('boards', 'The boards who looks sees.', '  formaldef: GET /api/boards\n')}`.replace(/^(-| ) /gm, '  $1 ');
+
 const SUITE = {
-  'world.yml': 'actors:\n  member: { email: m@x.example }\n',
-  'state.yml': 'state:\n  me: GET /api/me\n  boards: GET /api/boards\n',
-  '_shared/predicates.yml': '- signedIn: me != null\n',
-  '_shared/conditions.yml': '- says: the requester is signed in\n  means: signedIn\n',
-  '_shared/types.elo': 'Named = { id: Int }\n',
-  'boards/predicates.yml': '- seesBoard(id): board(id) != null\n',
-  'boards/functions.yml': '- board(id): find(boards, b ~> b.id == id)\n',
-  'boards/conditions.yml': '- says: it is a board the member sees\n  means: seesBoard(input.id)\n',
-  'boards/types.elo': 'Board = { id: Int, name: String }\nBoards = [Board]\nBoardNamed = Named\n',
-  'boards/operations/ReadBoard.yml': 'operation: ReadBoard\nagent: Member\nentry: GET /api/boards/:id\ninput: BoardNamed\noutput: Board\nDomPre:\n  - (x) it is a board the member sees\nReqPre:\n  - (x) the requester is signed in\n',
-  'boards/observations/ListBoards.yml': 'operation: ListBoards\nagent: Member\nentry: GET /api/boards\noutput: Boards\nReqPre:\n  - (x) the requester is signed in\n',
-  'emails/observations/ListEmails.yml': 'operation: ListEmails\nagent: Member\nentry: GET /api/emails\nReqPre:\n  - (x) the requester is signed in\n',
+  'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards.') + said('emails', 'The emails.'),
+  'agents.yml': said('Member', 'Somebody who signed in.'),
+  'backgrounds.yml': said('test/base', 'An organisation, and its members.'),
+  'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example }\n',
+  'state.yml': STATE,
+  '_shared/predicates.yml': said('signedIn', 'Who looks is signed in.', '  formaldef: me != null\n'),
+  '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: signedIn\n',
+  '_shared/types.elo': '# Something named by its number.\nNamed = { id: Int }\n',
+  'boards/predicates.yml': said('seesBoard(id)', 'There is a board of this number.', '  formaldef: board(id) != null\n'),
+  'boards/functions.yml': said('board(id)', 'The board of this number.', '  formaldef: find(boards, b ~> b.id == id)\n'),
+  'boards/conditions.yml': '- it is a board the member sees: seesBoard(input.id)\n',
+  'boards/types.elo': '# A board.\nBoard = { id: Int, name: String }\n# The boards.\nBoards = [Board]\n# A board, named.\nBoardNamed = Named\n',
+  'boards/operations/ReadBoard.yml': 'name: ReadBoard\ndescription: A member reads a board.\nagent: Member\nentry: GET /api/boards/:id\ninput: BoardNamed\noutput: Board\nDomPre:\n  - (x) it is a board the member sees\nReqPre:\n  - (x) the requester is signed in\n',
+  'boards/observations/ListBoards.yml': 'name: ListBoards\ndescription: A member lists their boards.\nagent: Member\nentry: GET /api/boards\noutput: Boards\nReqPre:\n  - (x) the requester is signed in\n',
+  'emails/observations/ListEmails.yml': 'name: ListEmails\ndescription: A member lists their emails.\nagent: Member\nentry: GET /api/emails\nReqPre:\n  - (x) the requester is signed in\n',
   'backgrounds/base.ts': 'export {};\n',
 };
 
@@ -41,26 +48,33 @@ test('what a suite says is read in its specification, by area: what every area s
     ['emails/observations/ListEmails.yml', true, ['shared']],
   ]);
   assert.deepEqual(suite.model.definitions.map((one) => [one.kind, one.name]), [['predicate', 'signedIn'], ['predicate', 'seesBoard'], ['function', 'board']]);
-  assert.deepEqual(suite.model.conditions.map((condition) => condition.says), ['the requester is signed in', 'it is a board the member sees']);
-  assert.match(suite.types, /^Named = .*\nBoard = /s);
+  assert.deepEqual(suite.model.conditions.map((condition) => [condition.area, condition.description]), [['_shared', 'the requester is signed in'], ['boards', 'it is a board the member sees']]);
+  assert.deepEqual(suite.model.definitions.map((one) => one.area), ['_shared', 'boards', 'boards']);
+  assert.deepEqual(suite.model.types.map((type) => [type.area, type.name, type.description]), [['_shared', 'Named', 'Something named by its number.'], ['boards', 'Board', 'A board.'], ['boards', 'Boards', 'The boards.'], ['boards', 'BoardNamed', 'A board, named.']]);
+  assert.deepEqual([suite.model.areas.length, suite.model.agents.length, suite.model.backgrounds.length, suite.operations.map((operation) => operation.area)], [3, 1, 1, ['boards', 'boards', 'emails']]);
+  assert.match(suite.types, /Named = .*\n# A board\.\nBoard = /s);
 });
 
 test('what cannot be read is told with where it is', () => {
   const cases: [Record<string, string>, RegExp][] = [
     [{ 'state.yml': `${SUITE['state.yml']}predicates: []\n` }, /state\.yml: "predicates" is not something it says \(state, relations\)/],
-    [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds state\.yml, world\.yml and its areas/],
-    [{ 'boards/notions.yml': '- mine: boards\n' }, /boards\/notions\.yml is not read: an area holds predicates\.yml, functions\.yml, conditions\.yml/],
-    [{ 'boards/functions.yml': '- board(id): find(bords, b ~> b.id == id)\n' }, /function "board": Undefined variable: 'bords'/],
-    [{ 'boards/functions.yml': `${SUITE['boards/functions.yml']}- named(id, name): board(id).name == name\n` }, /function "named": it is true or false: it is a predicate, said in predicates\.yml/],
-    [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/predicates.yml': `${SUITE['boards/predicates.yml']}- nameOf(id): board(id).name\n` }, /predicate "nameOf": it gives something else than true or false: it is a function, said in functions\.yml/],
-    [{ 'boards/conditions.yml': '- says: it is a board the member sees\n  means: seesBoard(output.id)\n' }, /boards\/operations\/ReadBoard.yml: "it is a board the member sees": Undefined variable: 'output'/],
-    [{ 'boards/types.elo': 'Board = { id: Int }\n' }, /boards\/operations\/ReadBoard.yml: "BoardNamed" is not a type of the suite/],
-    [{ 'boards/operations/ReadBoard.yml': 'operation: [\n' }, /ReadBoard.yml: /],
+    [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds areas\.yml, agents\.yml, backgrounds\.yml, state\.yml, world\.yml and its areas/],
+    [{ 'boards/notions.yml': said('mine', 'Mine.') }, /boards\/notions\.yml is not read: an area holds predicates\.yml, functions\.yml, conditions\.yml/],
+    [{ 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(bords, b ~> b.id == id)\n') }, /function "board": Undefined variable: 'bords'/],
+    [{ 'boards/functions.yml': '- board(id): find(boards, b ~> b.id == id)\n' }, /boards\/functions\.yml: a function says its "name", its "description" and its "formaldef"/],
+    [{ 'boards/types.elo': SUITE['boards/types.elo'].replace('# The boards.\n', '') }, /boards\/types\.elo: type "Boards" says its description, in a comment right above it/],
+    [{ 'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards.') }, /areas\.yml: emails\/ is not an area it describes/],
+    [{ 'agents.yml': said('Visitor', 'Nobody.') }, /ReadBoard\.yml: "Member" is not an agent of agents\.yml/],
+    [{ 'boards/functions.yml': `${SUITE['boards/functions.yml']}${said('named(id, name)', 'It has this name.', '  formaldef: board(id).name == name\n')}` }, /function "named": it is true or false: it is a predicate, said in predicates\.yml/],
+    [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/predicates.yml': `${SUITE['boards/predicates.yml']}${said('nameOf(id)', 'Its name.', '  formaldef: board(id).name\n')}` }, /predicate "nameOf": it gives something else than true or false: it is a function, said in functions\.yml/],
+    [{ 'boards/conditions.yml': '- description: it is a board the member sees\n  formaldef: seesBoard(output.id)\n' }, /boards\/operations\/ReadBoard.yml: "it is a board the member sees": Undefined variable: 'output'/],
+    [{ 'boards/types.elo': '# A board.\nBoard = { id: Int }\n' }, /boards\/operations\/ReadBoard.yml: "BoardNamed" is not a type of the suite/],
+    [{ 'boards/operations/ReadBoard.yml': 'name: [\n' }, /ReadBoard.yml: /],
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Bords') }, /state\.yml: state "boards": "Bords" is not a type of the suite/],
-    [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/functions.yml': '- board(id): find(boards, b ~> b.idd == id)\n' }, /function "board": "idd" is not a member of what it is read of, which has: id, name/],
+    [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(boards, b ~> b.idd == id)\n') }, /function "board": "idd" is not a member of what it is read of, which has: id, name/],
     [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}DomPost:\n  - (x) it is told: output.nam == 'x'\n` }, /ReadBoard.yml: "it is told": "nam" is not a member of what it is read of, which has: id, name/],
-    [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}examples:\n  - when: one\n    given: x, as member\n    input: { id: 1 }\n    then: 200\n  - when: two\n    given: x, as member\n    input: { id: 1 }\n    then: 200\n` }, /boards\/operations\/ReadBoard.yml: line 15: an empty line sets a case apart from the one before/],
-    [{ 'bords/operation/ReadBoard.yml': 'operation: ReadBoard\n' }, /bords\/ says nothing: an area holds predicates.yml, functions.yml, conditions.yml, types.elo, operations, observations/],
+    [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}examples:\n  - when: one\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n  - when: two\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n` }, /boards\/operations\/ReadBoard.yml: line 16: an empty line sets a case apart from the one before/],
+    [{ 'bords/operation/ReadBoard.yml': 'name: ReadBoard\n' }, /bords\/ says nothing: an area holds predicates.yml, functions.yml, conditions.yml, types.elo, operations, observations/],
   ];
   for (const [change, told] of cases) assert.match(readSuite(suiteOf({ ...SUITE, ...change })).problems.join('\n'), told);
   assert.match(readSuite(suiteOf({ 'backgrounds/base.ts': '' })).problems.join('\n'), /holds no specification\/: nothing is specified/);

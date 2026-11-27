@@ -1,7 +1,7 @@
 // The small notations of a specification file, as a table of cases each.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressed, clauseOf, crowded, entryOf, givenOf, marked, queryOf, thenOf, violatedOf } from '../src/notation.ts';
+import { addressed, crowded, entryOf, givenOf, marked, observedOf, queryOf, signatureOf, thenOf, violatedOf } from '../src/notation.ts';
 
 test('an entry is a method and a path', () => {
   assert.deepEqual(entryOf('POST /api/boards'), { method: 'POST', path: '/api/boards' });
@@ -25,20 +25,24 @@ test('a condition says who violates it, and what is answered then', () => {
   for (const wrong of ['visitor -> 401', 'as visitor 401', 'as visitor -> no']) assert.throws(() => violatedOf(wrong));
 });
 
-test('a clause is a sentence, or one sentence with its meaning', () => {
-  assert.deepEqual(clauseOf('ReqPre', ' it has a name '), { says: 'it has a name' });
-  assert.deepEqual(clauseOf('ReqPre', { 'it has a name': '!isBlank(_.input.name)' }), { says: 'it has a name', means: '!isBlank(_.input.name)' });
-  for (const wrong of ['', 3, { a: 'x', b: 'y' }, { a: true }, ['a']]) assert.throws(() => clauseOf('ReqPre', wrong), /ReqPre/);
+test('a sentence may say whether it is checked', () => {
+  assert.deepEqual(marked('(x) the requester is signed in'), { description: 'the requester is signed in', mark: 'checked' });
+  assert.deepEqual(marked('( ) the origin is not locked out'), { description: 'the origin is not locked out', mark: 'told' });
+  assert.deepEqual(marked('(+) only the hash of the token is kept'), { description: 'only the hash of the token is kept', mark: 'complete' });
+  assert.deepEqual(marked(' it has a name '), { description: 'it has a name' });
+  assert.deepEqual(marked('(x)'), { description: '(x)' });
 });
 
-test('a sentence may say whether it is checked', () => {
-  assert.deepEqual(marked('(x) the requester is signed in'), { says: 'the requester is signed in', mark: 'checked' });
-  assert.deepEqual(marked('( ) the origin is not locked out'), { says: 'the origin is not locked out', mark: 'told' });
-  assert.deepEqual(marked('(+) only the hash of the token is kept'), { says: 'only the hash of the token is kept', mark: 'complete' });
-  assert.deepEqual(marked(' it has a name '), { says: 'it has a name' });
-  assert.deepEqual(marked('(x)'), { says: '(x)' });
-  assert.deepEqual(clauseOf('ReqPre', { '(x) it has a name': 'true' }), { says: 'it has a name', mark: 'checked', means: 'true' });
-  assert.deepEqual(clauseOf('ReqPre', '( ) it has a name'), { says: 'it has a name', mark: 'told' });
+test('a predicate or a function is called by a name, with what it is given', () => {
+  assert.deepEqual(signatureOf(' renamed( id , name ) '), { name: 'renamed', parameters: ['id', 'name'] });
+  assert.deepEqual(signatureOf('signedIn'), { name: 'signedIn', parameters: [] });
+  for (const wrong of ['Board(id)', 'board(id', 'two words', '', undefined]) assert.throws(() => signatureOf(wrong), /expected a name, and what it is given/);
+});
+
+test('a state is observed by a route that reads, and may say the type of what it tells', () => {
+  assert.deepEqual(observedOf('GET /api/me -> Profile'), { path: '/api/me', type: 'Profile' });
+  assert.deepEqual(observedOf('GET /api/boards'), { path: '/api/boards' });
+  for (const wrong of ['POST /api/me', 'GET /api/boards/:id', 'GET /api/me -> a profile', undefined]) assert.throws(() => observedOf(wrong), /observed by a GET route/);
 });
 
 test('a case is set apart from the one before by an empty line, with the comment that is its own', () => {

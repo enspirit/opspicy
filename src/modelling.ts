@@ -1,0 +1,125 @@
+// What a suite says apart from its operations, as it is written (YAML, already parsed), becomes
+// its model: the areas, the agents, the Backgrounds, the state, the world, and the words of each
+// area. Pure: what cannot be read is told as a problem, and never guessed.
+import { citizenOf, list, record, text } from './citizens.ts';
+import type { Says, Written } from './citizens.ts';
+import { RESERVED } from './naming.ts';
+import { observedOf } from './notation.ts';
+import { named } from './suite.ts';
+import type { Actor, Agent, Citizen, Model, Relation, StateVariable } from './suite.ts';
+import { conditionsOf, definitionsOf, typesOf } from './words.ts';
+import type { AreaSaid } from './words.ts';
+
+type Problems = string[];
+
+/** What a suite says apart from its operations, as it is written: in the files of its specification, and by area. */
+export interface Said {
+  areas?: unknown;
+  agents?: unknown;
+  backgrounds?: unknown;
+  state?: unknown;
+  world?: unknown;
+  /** What each directory of the specification says, what every area says first. */
+  words?: AreaSaid[];
+}
+
+const under = (where: string, problems: Problems): Problems => problems.map((problem) => `${where}: ${problem}`);
+
+/** The citizens of one kind a file lists, each said once. */
+function listed(what: string, written: unknown, problems: Problems, says: Says = {}): Written[] {
+  if (written !== undefined && written !== null && !Array.isArray(written)) problems.push(`expected a list, of each ${what} with its name and its description`);
+  const all = list(written).map((item) => citizenOf(what, item, problems, says)).filter((one) => one.name);
+  const names = all.map((one) => one.name);
+  for (const name of new Set(names.filter((one, at) => names.indexOf(one) !== at))) problems.push(`${what} "${name}" is said twice`);
+  return all;
+}
+
+const plain = (written: unknown, what: string, problems: Problems): Citizen[] => listed(what, written, problems).map(({ name, description }) => ({ name, description }));
+
+/** The agents, from `agents.yml`: one may be another, and none is itself in the end. */
+function agentsOf(written: unknown, problems: Problems): Agent[] {
+  const agents: Agent[] = listed('agent', written, problems, { also: ['is'] }).map(({ name, description, raw }) => ({ name, description, ...(text(raw.is) ? { is: text(raw.is) } : {}) }));
+  for (const one of agents) {
+    if (one.is && !named(agents, one.is)) problems.push(`agent "${one.name}" is a "${one.is}", which is not an agent`);
+    const chain = [one.name];
+    for (let next = one.is; next && named(agents, next); next = named(agents, next)?.is) {
+      if (chain.includes(next)) {
+        problems.push(`agent "${one.name}" is itself in the end: ${[...chain, next].join(' → ')}`);
+        break;
+      }
+      chain.push(next);
+    }
+  }
+  return agents;
+}
+
+function stateOf(item: Written, problems: Problems): StateVariable {
+  const { name, description, formaldef = '' } = item;
+  if (RESERVED.includes(name)) problems.push(`state "${name}": the name is taken by the suite`);
+  try {
+    return { name, description, formaldef, ...observedOf(formaldef) };
+  } catch (error) {
+    if (formaldef) problems.push(`state "${name}": ${error instanceof Error ? error.message : error}`);
+    return { name, description, formaldef, path: '' };
+  }
+}
+
+function relationOf({ name, description, raw }: Written, problems: Problems): Relation {
+  const names = (given: unknown): string[] => list(given).map(text).filter(Boolean);
+  const relation = { name, description, table: text(raw.table), key: names(raw.key), attributes: names(raw.attributes) };
+  const identifiers = [relation.table, ...relation.key, ...relation.attributes].every((identifier) => /^[a-z_][a-z0-9_]*$/.test(identifier));
+  if (!relation.table || !relation.key.length || !identifiers) problems.push(`relation "${name}": a table, its key and its attributes, each by its plain name`);
+  return relation;
+}
+
+/** What is observed, from `state.yml`: the routes that tell the state, and the relations behind them. */
+function observedIn(written: unknown, problems: Problems): Pick<Model, 'state' | 'relations'> {
+  const raw = record(written);
+  for (const key of Object.keys(raw)) if (!['state', 'relations'].includes(key)) problems.push(`"${key}" is not something it says (state, relations)`);
+  return {
+    state: listed('state', raw.state, problems, { formaldef: true }).map((item) => stateOf(item, problems)),
+    relations: listed('relation', raw.relations, problems, { also: ['table', 'key', 'attributes'] }).map((item) => relationOf(item, problems)),
+  };
+}
+
+function actorOf({ name, description, raw }: Written, agents: Agent[], problems: Problems): Actor {
+  const held = raw.with === undefined || raw.with === null ? null : record(raw.with);
+  if (held && (typeof raw.with !== 'object' || Array.isArray(raw.with))) problems.push(`actor "${name}": "with" is what they sign in with, or nothing for somebody who is not signed in`);
+  if (!text(raw.is)) problems.push(`actor "${name}" says the agent they are: "is"`);
+  else if (!named(agents, text(raw.is))) problems.push(`actor "${name}" is a "${text(raw.is)}", which is not an agent of agents.yml`);
+  return { name, description, is: text(raw.is), with: held };
+}
+
+/** What the runner knows, from `world.yml`: who may call, its actors, and whatever else it says. */
+function knownIn(written: unknown, agents: Agent[], problems: Problems): Pick<Model, 'actors' | 'world'> {
+  const { actors, ...world } = record(written);
+  if ('requester' in world) problems.push('"requester" is who calls, which a case says');
+  return { actors: listed('actor', actors, problems, { also: ['is', 'with'] }).map((item) => actorOf(item, agents, problems)), world };
+}
+
+/** Every directory of the specification is an area that `areas.yml` describes, and nothing else is one. */
+function unplaced(areas: Citizen[], words: AreaSaid[]): Problems {
+  const directories = words.map((said) => said.area);
+  return [
+    ...directories.filter((directory) => !named(areas, directory)).map((directory) => `${directory}/ is not an area it describes`),
+    ...areas.filter((area) => !directories.includes(area.name)).map((area) => `area "${area.name}" has no directory in the specification`),
+  ];
+}
+
+/** The model of a suite, from what it says. */
+export function modelOf(said: Said): { model: Model; problems: Problems } {
+  const [inAreas, inAgents, inBackgrounds, inState, inWorld, inWords]: Problems[] = [[], [], [], [], [], []];
+  const words = said.words ?? [];
+  const areas = plain(said.areas, 'area', inAreas);
+  inAreas.push(...unplaced(areas, words));
+  const agents = agentsOf(said.agents, inAgents);
+  const backgrounds = plain(said.backgrounds, 'background', inBackgrounds);
+  const observed = observedIn(said.state, inState);
+  const known = knownIn(said.world, agents, inWorld);
+  const conditions = conditionsOf(words, inWords);
+  const definitions = definitionsOf(words, observed.state.map((one) => one.name), inWords);
+  const types = words.flatMap((one) => typesOf(one.types ?? '', one.area, inWords));
+  for (const condition of conditions) if (condition.violated && !named(known.actors, condition.violated.actor)) inWords.push(`condition "${condition.description}": nobody is called "${condition.violated.actor}" in the world`);
+  const problems = [...under('areas.yml', inAreas), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('state.yml', inState), ...under('world.yml', inWorld), ...inWords];
+  return { model: { areas, agents, backgrounds, ...known, ...observed, definitions, conditions, types }, problems };
+}

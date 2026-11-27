@@ -2,14 +2,13 @@
 // sections. The specification itself is in pages.ts; a test page says only what happened.
 // Pure: the wiki is given, markup is what comes out.
 import { RESULT, esc, link, list, plural, table } from './html.ts';
-import type { Page } from './pages.ts';
-import { answeredOf, callerOf, sentOf } from './pages.ts';
+import { answeredOf, areaTitle, callerOf, crumbs, sentOf } from './operation.ts';
+import type { Page } from './operation.ts';
+import { idOf } from './wiki.ts';
 import type { CaseView, OperationView, Result, Wiki } from './wiki.ts';
 
-const crumbs = (...parts: string[]): string => `<p class="crumb">${parts.join('<span aria-hidden="true">›</span>')}</p>`;
 const tile = (value: number | string, label: string, cls = ''): string => `<div class="tile ${cls}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
 const seconds = (ms: number | undefined): string => (ms === undefined ? '' : `<span class="m s">${(ms / 1000).toFixed(1)} s</span>`);
-const titleOf = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Of the cases of an operation, how many ran, passed, failed. */
 function ledger(cases: CaseView[]): { ran: number; passed: number; failed: number; notRun: number } {
@@ -32,12 +31,11 @@ function overviewPage(wiki: Wiki): Page {
   }
   const failing = wiki.operations.filter((one) => one.cases.some((kase) => kase.result === 'failed'));
   const failures = failing
-    .map((one) => `<h3>${link(`#test-${one.id}`, one.name)}</h3>${list(one.cases.filter((kase) => kase.result === 'failed').map((kase) => `${esc(kase.when)}${kase.findings.length ? `<div class="fail">${list(kase.findings.map(esc))}</div>` : ''}`))}`)
+    .map((one) => `<h3>${link(`#${idOf('test', one.name)}`, one.name)}</h3>${list(one.cases.filter((kase) => kase.result === 'failed').map((kase) => `${esc(kase.description)}${kase.findings.length ? `<div class="fail">${list(kase.findings.map(esc))}</div>` : ''}`))}`)
     .join('');
-  const rows = wiki.areas.map((area) => {
-    const cases = area.operations.flatMap((one) => one.cases);
-    const of = ledger(cases);
-    return [link(`#test-area-${area.id}`, titleOf(area.id)), String(of.passed), String(of.failed), String(of.notRun), RESULT[resultOfAll(area.operations.map((one) => one.result))]];
+  const rows = performing(wiki).map((area) => {
+    const of = ledger(area.operations.flatMap((one) => one.cases));
+    return [link(`#${idOf('test-area', area.name)}`, areaTitle(area.name)), String(of.passed), String(of.failed), String(of.notRun), RESULT[resultOfAll(area.operations.map((one) => one.result))]];
   });
   const narrowed = run.narrowed.length ? `Asked: <span class="mono">${esc(run.narrowed.join(' '))}</span>. The rest was not run.` : 'The whole suite.';
   const body = `<h1>Tests</h1>
@@ -55,7 +53,7 @@ function casesOf(cases: CaseView[]): string {
   const rows = cases.map((kase) => {
     const kind = kase.kind === 'example' ? 'example' : 'counterexample';
     const findings = kase.findings.length ? `<div class="fail">${list(kase.findings.map(esc))}</div>` : '';
-    const name = `${esc(kase.when)}<br><span class="m s">${kind}${kase.generated ? ', from a condition' : ''}</span>${findings}`;
+    const name = `${esc(kase.description)}<br><span class="m s">${kind}${kase.generated ? ', from a condition' : ''}</span>${findings}`;
     return [RESULT[kase.result], name, callerOf(kase), sentOf(kase), answeredOf(kase), seconds(kase.ms)];
   });
   return table(['Result', 'Case', 'Caller', 'Sends', 'Answers', 'Time'], rows);
@@ -64,26 +62,29 @@ function casesOf(cases: CaseView[]): string {
 function operationPage(operation: OperationView): Page {
   const of = ledger(operation.cases);
   const summary = operation.result === 'notrun' ? 'Not run.' : `${plural(of.passed, 'case')} passed${of.failed ? `, ${of.failed} failed` : ''}${of.notRun ? `, ${of.notRun} not run` : ''}.`;
-  const body = `${crumbs(link('#tests', 'Tests'), link(`#test-area-${operation.area}`, titleOf(operation.area)))}
+  const body = `${crumbs(link('#tests', 'Tests'), link(`#${idOf('test-area', operation.area)}`, areaTitle(operation.area)))}
     <h1 class="code">${esc(operation.name)}</h1>
     <p class="lead">${esc(summary)} ${RESULT[operation.result]}</p>
-    <p class="sub">${link(`#op-${operation.id}`, 'Specification of this operation')}</p>
+    <p class="sub">${link(`#${idOf('op', operation.name)}`, 'Specification of this operation')}</p>
     <h2>Cases</h2>${casesOf(operation.cases)}`;
-  return { id: `test-${operation.id}`, kind: 'Tests', title: `${operation.name} · tests`, body };
+  return { id: idOf('test', operation.name), kind: 'Tests', title: `${operation.name} · tests`, body };
 }
 
-function areaPage(area: { id: string; operations: OperationView[] }): Page {
+function areaPage(area: { name: string; operations: OperationView[] }): Page {
   const rows = area.operations.map((one) => {
     const of = ledger(one.cases);
-    return [link(`#test-${one.id}`, one.name), String(of.passed), String(of.failed), String(of.notRun), RESULT[one.result]];
+    return [link(`#${idOf('test', one.name)}`, one.name), String(of.passed), String(of.failed), String(of.notRun), RESULT[one.result]];
   });
-  const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(titleOf(area.id))}</h1>
+  const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(areaTitle(area.name))}</h1>
     ${table(['Operation', 'Passed', 'Failed', 'Not run', 'Result'], rows)}`;
-  return { id: `test-area-${area.id}`, kind: 'Tests', title: `${titleOf(area.id)} · tests`, body };
+  return { id: idOf('test-area', area.name), kind: 'Tests', title: `${areaTitle(area.name)} · tests`, body };
 }
+
+/** The areas that have something to run: one that holds words only has no test. */
+const performing = (wiki: Wiki): Wiki['areas'] => wiki.areas.filter((area) => area.operations.length > 0);
 
 /** The test pages of a wiki: the overview, each area, and each operation's cases. */
 export function testPagesOf(wiki: Wiki): Page[] {
-  return [overviewPage(wiki), ...wiki.areas.map(areaPage), ...wiki.operations.map(operationPage)];
+  return [overviewPage(wiki), ...performing(wiki).map(areaPage), ...wiki.operations.map(operationPage)];
 }
 

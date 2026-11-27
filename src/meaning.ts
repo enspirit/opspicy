@@ -1,4 +1,4 @@
-// What a sentence means: an expression in Elo (elo-lang.org), compiled once and applied to what
+// What a formaldef means: an expression in Elo (elo-lang.org), compiled once and applied to what
 // was observed. It reads the names of its moment (naming.ts), over `_`: what was observed, whole.
 // It can do nothing else: Elo has no input or output of its own.
 import { compileToJavaScript, parse, typecheck, typecheckWithType } from '@enspirit/elo';

@@ -4,15 +4,18 @@ import { test } from 'node:test';
 import { operationLines, wireLines } from '../src/report.ts';
 import type { Ran } from '../src/report.ts';
 import type { Exchange, Outcome } from '../src/running.ts';
-import { modelOf, operationOf } from '../src/reading.ts';
+import { modelOf } from '../src/modelling.ts';
+import { operationOf } from '../src/reading.ts';
+import { SAID } from './said.ts';
 
 const { operation } = operationOf('boards/operations/CreateBoard.yml', {
-  operation: 'CreateBoard',
+  name: 'CreateBoard',
+  description: 'A member makes a board.',
   agent: 'Member',
   entry: 'POST /api/boards',
   ReqPost: [{ '(x) it is listed': 'true' }],
   examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }, { when: 'a member makes another', given: 'test/base, as member', input: { name: 'y' }, then: 201 }],
-}, modelOf({ world: { actors: { member: { email: 'm@x.example' } } } }).model);
+}, modelOf(SAID).model);
 
 const wire: Exchange[] = [
   { who: 'member', doing: 'signs in', method: 'POST', path: '/api/auth/login', sent: { email: 'm@x.example', password: 'a-secret' }, status: 200, body: { token: 'another-secret' } },

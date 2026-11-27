@@ -1,6 +1,6 @@
-// The names a meaning reads, and how Elo is given them. Pure.
+// The names a formaldef reads, and how Elo is given them. Pure.
 //
-// A meaning is said at a moment: a precondition of the state the call starts from, a
+// A formaldef is said at a moment: a precondition of the state the call starts from, a
 // postcondition of the state it reaches. So the state has no prefix: `boards` is the boards at
 // the moment of the clause, and a postcondition reads what was through `old`.
 //
@@ -19,10 +19,10 @@
 // `null` when it is applied. `_` is still what was observed, whole.
 import type { Definition } from './suite.ts';
 
-/** When a meaning is said: before the call, after it, or to give a case its input. */
+/** When a formaldef is said: before the call, after it, or to give a case its input. */
 export type Moment = 'pre' | 'post' | 'given';
 
-/** What a suite names, that a meaning may read. */
+/** What a suite names, that a formaldef may read. */
 export interface Names {
   states: string[];
   relations: string[];
@@ -59,7 +59,7 @@ export function definitionsUsed(source: string, definitions: Definition[]): Defi
     for (const one of definitions) {
       if (!words.has(one.name) || ordered.includes(one)) continue;
       if (path.includes(one.name)) throw new Error(`${one.kind} "${one.name}" is said in terms of itself: ${[...path, one.name].join(' → ')}`);
-      visit(one.means, [...path, one.name]);
+      visit(one.formaldef, [...path, one.name]);
       ordered.push(one);
     }
   };
@@ -70,14 +70,14 @@ export function definitionsUsed(source: string, definitions: Definition[]): Defi
 /** Whether an expression reads what only the database shows: itself, or through a predicate or a function it names. */
 export function readsDatabase(source: string, definitions: Definition[]): boolean {
   const reads = (text: string): boolean => /(?<![\w.])(?:old\.|_\.(?:before|after)\.)?db\./.test(bare(text));
-  return reads(source) || definitionsUsed(source, definitions).some((one) => reads(one.means));
+  return reads(source) || definitionsUsed(source, definitions).some((one) => reads(one.formaldef));
 }
 
 /** Those through whose eyes an expression looks: `seenBy.admin.boards`. */
 export const witnessesNamed = (source: string): string[] => [...new Set([...bare(source).matchAll(/\bseenBy\.(\w+)/g)].map((match) => match[1] ?? ''))];
 
-// The closing parenthesis is on a line of its own: a meaning may end with a comment.
-const bound = (one: Definition): string => (one.parameters.length ? `fn(${one.parameters.join(', ')} ~> ${one.means}\n)` : `(${one.means}\n)`);
+// The closing parenthesis is on a line of its own: a formaldef may end with a comment.
+const bound = (one: Definition): string => (one.parameters.length ? `fn(${one.parameters.join(', ')} ~> ${one.formaldef}\n)` : `(${one.formaldef}\n)`);
 
 /** A moment as somebody sees it: the state, and the predicates and functions said of it. */
 function view(names: Names, used: Definition[]): string {

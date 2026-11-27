@@ -32,24 +32,24 @@ const excerpt = (value: unknown): string => (JSON.stringify(value) ?? 'nothing')
 /** Whether a clause holds, or why nobody can tell. */
 function holds(meaning: Meaning, clause: Clause, context: unknown): boolean | string {
   try {
-    const value = meaning.value(clause.means ?? 'true', context, isPre(clause) ? 'pre' : 'post');
-    return typeof value === 'boolean' ? value : `${clause.kind} "${clause.says}" gives ${excerpt(value)}, which is neither true nor false`;
+    const value = meaning.value(clause.formaldef ?? 'true', context, isPre(clause) ? 'pre' : 'post');
+    return typeof value === 'boolean' ? value : `${clause.kind} "${clause.description}" gives ${excerpt(value)}, which is neither true nor false`;
   } catch (error) {
-    return `${clause.kind} "${clause.says}" could not be decided: ${error instanceof Error ? error.message : error}`;
+    return `${clause.kind} "${clause.description}" could not be decided: ${error instanceof Error ? error.message : error}`;
   }
 }
 
 /** What to say of a clause, given whether it should hold. */
 function about(meaning: Meaning, clause: Clause, context: unknown, expected: boolean, otherwise: string): string[] {
-  if (!clause.means) return [];
+  if (!clause.formaldef) return [];
   const held = holds(meaning, clause, context);
   if (typeof held === 'string') return [held];
-  return held === expected ? [] : [`${clause.kind} "${clause.says}" ${otherwise}`];
+  return held === expected ? [] : [`${clause.kind} "${clause.description}" ${otherwise}`];
 }
 
 function preconditions(operation: Operation, kase: Case, observed: Observed, meaning: Meaning): string[] {
   const context = { input: observed.input, before: observed.before, world: observed.world };
-  const violated = (clause: Clause): boolean => kase.kind === 'counterexample' && sameSentence(clause.says, kase.for ?? '');
+  const violated = (clause: Clause): boolean => kase.kind === 'counterexample' && sameSentence(clause.description, kase.for ?? '');
   return operation.clauses.filter(isPre).flatMap((clause) => {
     if (violated(clause)) return about(meaning, clause, context, false, 'holds before the call: the case does not violate what it is for');
     if (kase.generated) return [];

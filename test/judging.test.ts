@@ -4,12 +4,14 @@ import { test } from 'node:test';
 import { changed, inputMisfit, judge } from '../src/judging.ts';
 import type { Observed } from '../src/judging.ts';
 import { meaningOf } from '../src/meaning.ts';
-import { modelOf, operationOf } from '../src/reading.ts';
+import { modelOf } from '../src/modelling.ts';
+import { operationOf } from '../src/reading.ts';
+import { SAID } from './said.ts';
 
 const meaning = meaningOf('Refusal = { error: String, code: String, params: . }\nBoard = { id: Int, name: String }\nBoardGiven = { name: String }');
-const { model } = modelOf({ world: { actors: { member: { email: 'm@x.example', password: 'p' } } } });
+const { model } = modelOf(SAID);
 const { operation } = operationOf('boards/CreateBoard.yml', {
-  operation: 'CreateBoard', agent: 'Member', entry: 'POST /api/boards', input: 'BoardGiven', output: 'Board',
+  name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', input: 'BoardGiven', output: 'Board',
   DomPost: [{ 'the member has one more board': 'count(_.after.boards) == count(_.before.boards) + 1 && any(_.after.boards, b ~> b.id == _.output.id)' }],
   ReqPre: [{ 'the requester is signed in': '_.before.me != null' }, { 'it has a name': "!isBlank(_.input.name | '')" }],
   examples: [{ when: 'made', given: 'test/base, as member', then: 201 }],
@@ -57,20 +59,20 @@ test('a counterexample from a condition answers only for the condition it violat
   assert.deepEqual(judge(operation, generated, observed, meaning, refusal), []);
 });
 
-test('a meaning that cannot be decided, or gives something else than true or false, is told', () => {
-  const { operation: odd } = operationOf('f.yml', { operation: 'X', agent: 'M', entry: 'POST /x', ReqPost: [{ 'a number': 'count(_.after.boards)' }, { unreadable: 'upper(1)' }], examples: [{ when: 'x', given: 's, as member', then: 201 }] }, model);
+test('a formaldef that cannot be decided, or gives something else than true or false, is told', () => {
+  const { operation: odd } = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'a number': 'count(_.after.boards)' }, { unreadable: 'upper(1)' }], examples: [{ when: 'x', given: 'test/base, as member', then: 201 }] }, model);
   const told = judge(odd, odd.cases[0]!, made, meaning, refusal).join('\n');
   assert.match(told, /"a number" gives 1, which is neither true nor false/);
   assert.match(told, /"unreadable" could not be decided/);
 });
 
 test('a route that reads changes nothing', () => {
-  const { operation: reading } = operationOf('f.yml', { operation: 'ListBoards', agent: 'M', entry: 'GET /api/boards', examples: [{ when: 'x', given: 's, as member', then: 200 }] }, model);
+  const { operation: reading } = operationOf('f.yml', { name: 'ListBoards', description: 'x', agent: 'Member', entry: 'GET /api/boards', examples: [{ when: 'x', given: 'test/base, as member', then: 200 }] }, model);
   assert.match(judge(reading, reading.cases[0]!, { ...made, status: 200 }, meaning, refusal).join('\n'), /a route that reads changes nothing, yet this is not as it was: boards/);
 });
 
 test('an observation changes nothing, whatever the method it is entered by', () => {
-  const written = { operation: 'TryFilter', agent: 'M', entry: 'POST /api/boards/try', examples: [{ when: 'x', given: 's, as member', then: 200 }] };
+  const written = { name: 'TryFilter', description: 'x', agent: 'Member', entry: 'POST /api/boards/try', examples: [{ when: 'x', given: 'test/base, as member', then: 200 }] };
   const { operation: trying } = operationOf('boards/observations/TryFilter.yml', written, model, true);
   assert.match(judge(trying, trying.cases[0]!, { ...made, status: 200 }, meaning, refusal).join('\n'), /an observation changes nothing, yet this is not as it was: boards/);
   assert.deepEqual(judge(trying, trying.cases[0]!, { ...made, after: made.before, status: 200 }, meaning, refusal), []);

@@ -5,7 +5,7 @@
 import pg from 'pg';
 import type { Ask, Configuration } from './configuration.ts';
 import type { State } from './judging.ts';
-import type { Actor, Model, Relation } from './suite.ts';
+import type { Credentials, Model, Relation } from './suite.ts';
 
 export interface Reach {
   config: Configuration;
@@ -72,7 +72,7 @@ export function browser({ api, originHeader }: Configuration, origin: string, he
 }
 
 /** The browser of an actor: signed in when they have something to sign in with, as a visitor's otherwise. */
-export async function browserOf(config: Configuration, origin: string, name: string, actor: Actor | null, hears?: Hears): Promise<Browser> {
+export async function browserOf(config: Configuration, origin: string, name: string, actor: Credentials | null, hears?: Hears): Promise<Browser> {
   const theirs = browser(config, origin, hears);
   if (actor) await config.signIn(theirs, actor, name);
   return theirs;
@@ -112,7 +112,7 @@ async function tuples(database: pg.Client, { table, key, attributes }: Relation)
 /** What one browser is told by the routes of the state; nothing for a route that refuses it. */
 async function seenBy(model: Model, theirs: Browser): Promise<State> {
   const seen: State = {};
-  for (const [name, path] of Object.entries(model.state)) {
+  for (const { name, path } of model.state) {
     const answer = await theirs.call('GET', path);
     seen[name] = answer.status === 200 ? answer.body : null;
   }
@@ -125,6 +125,6 @@ export async function observe(reach: Reach, model: Model, requester: Browser, wi
   const others: State = {};
   for (const [name, theirs] of Object.entries(witnesses)) others[name] = await seenBy(model, theirs);
   const db: State = {};
-  for (const [name, relation] of Object.entries(model.relations)) db[name] = reach.database && reach.relations ? await tuples(reach.database, relation) : null;
+  for (const relation of model.relations) db[relation.name] = reach.database && reach.relations ? await tuples(reach.database, relation) : null;
   return { ...state, seenBy: others, db };
 }

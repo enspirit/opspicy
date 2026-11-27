@@ -63,7 +63,7 @@ const KINDS: Record<Asked['robust'], (kase: Case) => boolean> = {
 };
 
 /** The cases asked for, of those an operation has. */
-export const casesAsked = (cases: Case[], asked: Asked): Case[] => cases.filter((kase) => KINDS[asked.robust](kase) && holds(kase.when, asked.kase));
+export const casesAsked = (cases: Case[], asked: Asked): Case[] => cases.filter((kase) => KINDS[asked.robust](kase) && holds(kase.description, asked.kase));
 
 /** Whether a run is of the whole suite: one that is not says so, since it passes less. */
 export const narrowed = (asked: Asked): string[] =>

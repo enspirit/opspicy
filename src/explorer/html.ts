@@ -1,25 +1,25 @@
-// Small pieces of HTML, and the words a result is shown with. Pure: text in, markup out.
+// Small pieces of HTML, and the one pattern every citizen is shown with: its name, its
+// description, and its formaldef, folded. Pure: text in, markup out.
 import { eloHtml } from './elo.ts';
-import type { ClauseView, Result } from './wiki.ts';
+import type { Clause } from '../suite.ts';
+import type { Result } from './wiki.ts';
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 /** Any value, as text of a page: every name, sentence and value of the suite goes through here. */
 export const esc = (value: unknown): string => String(value).replace(/[&<>"']/g, (character) => ENTITIES[character] ?? character);
 
-/** A value as a line of JSON, for a case's input or its answer. */
+/** A value as a line of JSON, for what a case sends. */
 export const compact = (value: unknown): string => (value === undefined ? '' : JSON.stringify(value));
 
 export const link = (href: string, text: string): string => `<a href="${esc(href)}">${esc(text)}</a>`;
+export const mono = (text: string): string => `<span class="mono">${esc(text)}</span>`;
 
 /** Elo code, highlighted, as a block. */
 export const elo = (text: string): string => `<pre class="elo">${eloHtml(text)}</pre>`;
 
-/** A formal definition: the Elo that decides a sentence, folded by default. Opened one by one, or all at once from the sidebar. */
-/** A clause's formaldef, in its table cell: shown by the toggle on the heading of its table, or by the switch. */
-export const formaldefBlock = (code: string): string => `<div class="clause-formaldef">${elo(code)}</div>`;
-
-export const formaldef = (code: string): string => `<details class="formaldef"><summary>formaldef</summary>${elo(code)}</details>`;
+/** A description, as its file says it: what it sets between backticks is code. */
+export const said = (description: string): string => esc(description).replace(/`([^`]+)`/g, '<code>$1</code>');
 
 export const RESULT: Record<Result, string> = {
   passed: '<span class="res ok">✓ passed</span>',
@@ -27,24 +27,71 @@ export const RESULT: Record<Result, string> = {
   notrun: '<span class="res nr">○ not run</span>',
 };
 
-/** How a clause is checked, as a mark and its words. */
-export const HOW: Record<ClauseView['how'], { mark: string; words: string }> = {
+type How = 'checked' | 'complete' | 'told';
+
+const HOW: Record<How, { mark: string; words: string }> = {
   checked: { mark: '✔', words: 'Checked' },
   complete: { mark: '✚', words: 'Checked in the complete run only, by reading the database' },
-  told: { mark: '○', words: 'Told, not checked: no meaning says it' },
+  told: { mark: '○', words: 'Told, not checked: nothing decides it' },
 };
+
+/** How a clause is checked, as a mark with its words: by its formaldef, in the complete run only, or told. */
+export function markOf(clause: Clause): string {
+  const how = HOW[!clause.formaldef ? 'told' : clause.mark === 'complete' ? 'complete' : 'checked'];
+  return `<span class="mk" title="${esc(how.words)}" aria-label="${esc(how.words)}">${how.mark}</span>`;
+}
 
 export const LEGEND = '<p class="legend"><span>✔ checked</span><span>✚ checked in the complete run only</span><span>○ told, not checked</span></p>';
 
 /** A count, with the word for it, singular or plural. */
-export const plural = (count: number, word: string): string => `${count} ${count === 1 ? word : `${word}s`}`;
+export const plural = (count: number, word: string): string => `${count} ${count === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`}`;
 
 export const list = (items: string[], cls = ''): string => (items.length ? `<ul class="list ${cls}">${items.map((item) => `<li>${item}</li>`).join('')}</ul>` : '');
 
+const colgroup = (widths?: string[]): string => (widths ? `<colgroup>${widths.map((width) => `<col style="width:${width}">`).join('')}</colgroup>` : '');
+const thead = (headers: string[]): string => (headers.some(Boolean) ? `<thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead>` : '');
+
 /** A table: its headers, then its rows, each a list of cells already written. Its columns may be given their widths, so that tables of one kind line up. */
-export const table = (headers: string[], rows: string[][], widths?: string[]): string => {
-  const cols = widths ? `<colgroup>${widths.map((width) => `<col style="width:${width}">`).join('')}</colgroup>` : '';
-  const head = headers.some(Boolean) ? `<thead><tr>${headers.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead>` : '';
-  const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('');
-  return `<div class="scroll"><table class="t">${cols}${head}<tbody>${body}</tbody></table></div>`;
-};
+export const table = (headers: string[], rows: string[][], widths?: string[]): string =>
+  `<div class="scroll"><table class="t">${colgroup(widths)}${thead(headers)}<tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+/** A citizen, as a row shows it: cells already written, the first two its name and its description, and its formaldef when it has one. */
+export interface Shown {
+  /** Its anchor: the address that leads to it, and what the search finds. */
+  id?: string;
+  name: string;
+  description: string;
+  formaldef?: string;
+  /** What else its kind shows, a cell each. */
+  more?: string[];
+}
+
+export interface Showing {
+  level?: 'h2' | 'h3';
+  /** The headers of the columns: the name, the description, then what else the kind shows. */
+  columns?: string[];
+  widths?: string[];
+  /** What the heading says at its right, in place of how many there are. */
+  note?: string;
+}
+
+const TOGGLE = '<button type="button" class="fd-toggle" aria-expanded="false" title="Show or hide the formaldef of each one">formaldef</button>';
+
+function citizenRows(one: Shown, span: number): string {
+  const cells = [one.name, one.description, ...(one.more ?? [])].map((cell) => `<td>${cell}</td>`).join('');
+  const formal = one.formaldef ? `<tr class="formal-row"><td colspan="${span}"><div class="formaldef">${one.formaldef}</div></td></tr>` : '';
+  return `<tr${one.id ? ` id="${esc(one.id)}"` : ''} class="citizen">${cells}</tr>${formal}`;
+}
+
+/**
+ * The citizens of one kind, as every page shows them: a heading, then a row each with its name
+ * and its description, and its formaldef under it, folded until the heading's toggle, the
+ * sidebar's switch or its own address opens it.
+ */
+export function citizens(title: string, all: Shown[], { level = 'h2', columns = [], widths, note }: Showing = {}): string {
+  if (!all.length) return `<${level}>${esc(title)}</${level}><p class="sub">None.</p>`;
+  const span = 2 + Math.max(0, ...all.map((one) => one.more?.length ?? 0));
+  const toggle = all.some((one) => one.formaldef) ? ` ${TOGGLE}` : '';
+  const heading = `<${level} class="group"><span>${esc(title)}${toggle}</span><span class="m s">${esc(note ?? plural(all.length, 'entry'))}</span></${level}>`;
+  return `<section class="citizens">${heading}<div class="scroll"><table class="t">${colgroup(widths)}${thead(columns)}<tbody>${all.map((one) => citizenRows(one, span)).join('')}</tbody></table></div></section>`;
+}

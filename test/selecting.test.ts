@@ -2,16 +2,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { casesOf } from '../src/planning.ts';
-import { modelOf, operationOf } from '../src/reading.ts';
+import { modelOf } from '../src/modelling.ts';
+import { operationOf } from '../src/reading.ts';
 import { askedOf, casesAsked, narrowed, operationAsked } from '../src/selecting.ts';
+import { SAID } from './said.ts';
 
-const { model } = modelOf({
-  world: { actors: { member: { email: 'm@x.example' }, visitor: null } },
-  conditions: [{ says: 'the requester is signed in', means: 'true', violated: 'as visitor -> 401 auth.signedOut' }],
-});
+const { model } = modelOf({ ...SAID, words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
 const written = (file: string, name: string, entry: string) =>
   operationOf(file, {
-    operation: name,
+    name,
+    description: 'What it is for.',
     agent: 'Member',
     entry,
     input: 'Any',
@@ -44,7 +44,7 @@ test('the operations asked for are named by their name, their area or their rout
 
 test('the cases asked for are the examples, the counterexamples, those the conditions give, or those said in some words', () => {
   const all = casesOf(operations[0]!, model);
-  const whens = (env: Record<string, string>): string[] => casesAsked(all, asking(env)).map((kase) => kase.when);
+  const whens = (env: Record<string, string>): string[] => casesAsked(all, asking(env)).map((kase) => kase.description);
   const cases: [Record<string, string>, string[]][] = [
     [{}, ['a member makes one', 'the name is blank', 'called as visitor']],
     [{ ROBUST: 'no' }, ['a member makes one']],
