@@ -1,6 +1,7 @@
-// What the page does while its server has not answered, and when it never does: it says it is
-// asking, stops waiting, and lets go of what it held. The host here is a stand-in that answers
-// what the test tells it to, or nothing at all; the real server is in served.test.ts.
+// What the page does while its server has not answered, when it never does, and when it says
+// it runs no case: it says it is asking, stops waiting, lets go of what it held, and offers no
+// run that would be refused. The host here is a stand-in that answers what the test tells it to,
+// or nothing at all; the real server is in served.test.ts.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { Server, ServerResponse } from 'node:http';
@@ -93,4 +94,14 @@ test('an answer that is not the telling of a run is told as such, and lets anoth
   await box().locator('.outcome .err').waitFor();
   assert.equal(await box().locator('.outcome').innerText(), 'What the server answered is not the telling of a run.');
   assert.equal(await box().locator('[data-go]').isEnabled(), true);
+});
+
+test('a server whose database is not one that may be emptied runs no case: the panel says so, with the command, and no button that would be refused', async () => {
+  answers = { '/api/health': { ...HEALTH, protected: true } };
+  await reader.open('op-CreateBoard');
+  await reader.page.click(`${CASE} .rb.run`);
+  await box().locator('pre.cmd').waitFor();
+  assert.match(await box().innerText(), /^This server runs no case: its configuration does not say that the database of 127\.0\.0\.1:4000 may be emptied, and a run begins by replacing what it holds\. From a terminal, where it may be:/);
+  assert.match(await box().locator('pre.cmd').innerText(), /^O='CreateBoard' CASE='a member makes one' ROBUST=no /);
+  assert.equal(await box().locator('[data-go]').count(), 0);
 });

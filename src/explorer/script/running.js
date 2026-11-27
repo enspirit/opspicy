@@ -33,6 +33,9 @@ function runCommand(entry, runner, lastMode) {
 /** Why nothing can be run from this page, as one sentence: it was opened as a file, or it is not served. */
 const whyNotServed = (protocol) => (protocol === 'file:' ? 'This page was opened as a file: nothing can be run from it. From a terminal:' : 'This page is not served by the explorer, so nothing can be run from it. From a terminal:');
 
+/** Why a server of the explorer runs no case, as one sentence: nothing told it that the database of the system may be emptied, which a run begins by doing. */
+const whyNoRunHere = (host) => `This server runs no case: its configuration does not say that the database of ${host} may be emptied, and a run begins by replacing what it holds. From a terminal, where it may be:`;
+
 /** The result of a run, in a glyph and a word, so that colour is never the only thing that says it. */
 function verdictOf(result) {
   if (result === 'passed') return { glyph: '✓', word: 'passed', cls: 'ok' };

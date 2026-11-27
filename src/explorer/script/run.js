@@ -34,12 +34,12 @@ function addRunRow(row) {
   return runRow;
 }
 
-/** What the panel says when nothing can be run: why, and the command, with its button to copy. */
-function commandHtml(ref) {
+/** What the panel says when nothing can be run from the page: why, and the command, with its button to copy. */
+function commandHtml(ref, why) {
   const entry = byAnchor.get(ref);
   const { runner, run } = runMeta();
   if (!entry) return '<p class="err">This case is not in the index of the document: nothing says how to run it.</p>';
-  return `<p>${esc(whyNotServed(location.protocol))}</p><pre class="cmd">${esc(runCommand(entry, runner, run && run.mode))}</pre><div class="line"><button type="button" class="tb sm" data-copy-run>Copy</button></div>`;
+  return `<p>${esc(why)}</p><pre class="cmd">${esc(runCommand(entry, runner, run && run.mode))}</pre><div class="line"><button type="button" class="tb sm" data-copy-run>Copy</button></div>`;
 }
 
 /** Whether the system the suite runs against is on another machine, or cannot be told. */
@@ -144,7 +144,9 @@ async function fillRun(box, ref) {
   box.innerHTML = '<p class="m">Asking whether this page is served by the explorer…</p>';
   await servedKnown;
   const health = served();
-  box.innerHTML = health ? beforeHtml(ref, health) : commandHtml(ref);
+  // A server whose database is somebody's refuses every run: the panel says so, rather than offer one to be refused.
+  if (!health) box.innerHTML = commandHtml(ref, whyNotServed(location.protocol));
+  else box.innerHTML = health.protected ? commandHtml(ref, whyNoRunHere(servedHost())) : beforeHtml(ref, health);
   const go = $('[data-go]', box);
   if (go) go.addEventListener('click', () => goRun(box, ref, health));
   const copying = $('[data-copy-run]', box);
