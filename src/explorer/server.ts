@@ -83,6 +83,8 @@ const READ_ONLY = async (): Promise<Told> => refused(404, 'This explorer is serv
 
 function page(request: IncomingMessage, response: ServerResponse, path: string, options: Options): void {
   if (request.method !== 'GET' && request.method !== 'HEAD') return void response.writeHead(405, { ...TEXT, allow: 'GET, HEAD' }).end('Read-only.\n');
+  // A browser asks for an icon whatever the page says: there is none, and that is no error of the page.
+  if (path === '/favicon.ico') return void response.writeHead(204, SECURED).end();
   if (path !== '/' && path !== '/index.html') return void response.writeHead(404, TEXT).end('Not found: the explorer is one page, at /.\n');
   response.writeHead(200, { ...SECURED, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : documentAt(options));
 }

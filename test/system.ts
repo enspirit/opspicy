@@ -2,7 +2,8 @@
 // a front door, a way to sign in and a way to be put back in a seed. It is a real server, small:
 // what runs a case against it goes over the wire as it does against any other.
 //
-// It has one fault, on purpose: renaming a board answers as if it had, and renames nothing.
+// It has one fault, on purpose: renaming a board answers as if it had, and renames nothing. And
+// it lets any page call it, as a system that is called from an explorer opened as a file must.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -14,6 +15,7 @@ interface Board {
 }
 
 const PASSWORDS: Record<string, string> = { member: 's3cret-of-member' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
 async function sentTo(request: IncomingMessage): Promise<Record<string, unknown>> {
   let text = '';
@@ -27,11 +29,12 @@ export async function boardKeeper(): Promise<{ origin: string; seeded(): number;
   let seeds = 0;
   const answer = async (request: IncomingMessage): Promise<[number, unknown, Record<string, string>?]> => {
     const { pathname } = new URL(request.url ?? '/', 'http://x');
+    if (request.method === 'OPTIONS') return [204, null];
     const who = /who=(\w+)/.exec(request.headers.cookie ?? '')?.[1];
     const sent = request.method === 'GET' ? {} : await sentTo(request);
     const id = Number(/^\/api\/boards\/(\d+)$/.exec(pathname)?.[1]);
     if (pathname === '/seed') return [200, { installed: ((boards = [{ id: 1, name: 'Invoices' }]), ++seeds) }];
-    if (pathname === '/login') return sent.pass === PASSWORDS[String(sent.name)] ? [200, { name: sent.name }, { 'set-cookie': `who=${String(sent.name)}; Path=/` }] : [401, { code: 'auth.wrong' }];
+    if (pathname === '/login') return (sent.pass ?? sent.password) === PASSWORDS[String(sent.name)] ? [200, { name: sent.name }, { 'set-cookie': `who=${String(sent.name)}; Path=/` }] : [401, { code: 'auth.wrong' }];
     if (!who) return [401, { code: 'auth.signedOut' }];
     if (pathname === '/api/boards' && request.method === 'GET') return [200, boards];
     if (pathname === '/api/boards' && String(sent.name ?? '').trim() === '') return [400, { code: 'boards.nameRequired' }];
@@ -40,7 +43,7 @@ export async function boardKeeper(): Promise<{ origin: string; seeded(): number;
     return board ? [200, board] : [404, { code: 'boards.unknown' }];
   };
   const server: Server = createServer((request, response) => {
-    answer(request).then(([status, body, headers]) => response.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body)));
+    answer(request).then(([status, body, headers]) => response.writeHead(status, { ...CORS, 'content-type': 'application/json', ...headers }).end(body === null ? undefined : JSON.stringify(body)));
   });
   await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
   return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seeded: () => seeds, close: () => new Promise((closed) => server.close(() => closed())) };
@@ -74,7 +77,22 @@ export const boardsSuite = (): string =>
     '_shared/types.elo': '# Why something is refused.\nRefusal = { code: String }\n',
     '_shared/conditions.yml': lines('- description: the requester is signed in', '  formaldef: boards != null', '  violated: as visitor -> 401 auth.signedOut'),
     'boards/functions.yml': said('board(id)', 'The board of this number.', '  formaldef: first(filter(boards, b ~> b.id == id))\n'),
-    'boards/types.elo': lines('# A board.', 'Board = { id: Int, name: String }', '# The boards.', 'Boards = [Board]', '# What a board is made of.', 'BoardGiven = { name :? String }', '# A board, and the name to give it.', 'BoardRenamed = { id: Int, name: String }'),
+    'boards/types.elo': lines('# A board.', 'Board = { id: Int, name: String }', '# The boards.', 'Boards = [Board]', '# What a board is made of.', 'BoardGiven = { name :? String }', '# A board, and the name to give it.', 'BoardRenamed = { id: Int, name: String }', '# Who enters, and what proves it.', 'Entering = { name: String, password: String }'),
+    'boards/operations/Enter.yml': lines(
+      'name: Enter',
+      'description: Somebody signs in.',
+      'agent: Visitor',
+      'entry: POST /login',
+      'input: Entering',
+      'ReqPre:',
+      '  - ( ) the password is theirs',
+      'counterexamples:',
+      '  - when: the password is wrong',
+      '    for: the password is theirs',
+      '    given: test/base, as visitor',
+      '    input: { name: member, password: wrong }',
+      '    then: 401 auth.wrong',
+    ),
     'boards/operations/CreateBoard.yml': lines(
       'name: CreateBoard',
       'description: A member makes a board.',
