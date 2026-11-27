@@ -12,7 +12,7 @@
 //     <area>/predicates.yml, functions.yml, conditions.yml, types.elo    what one area says
 //     <area>/operations/<Operation>.yml     what changes the state
 //     <area>/observations/<Observation>.yml what only reads it
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { linesOf } from './lines.ts';
@@ -68,6 +68,15 @@ const BACKGROUNDS = 'backgrounds.yml';
 const HELD = [AREAS, AGENTS, BACKGROUNDS, STATE, WORLD];
 const SAID = ['predicates.yml', 'functions.yml', 'conditions.yml', 'types.elo', OPERATIONS, OBSERVATIONS];
 
+/** What is filed with the operations or the observations of an area and is not a `.yml` file: it would be there, and not read. */
+function strays(root: string, area: string, problems: string[]): void {
+  for (const as of [OPERATIONS, OBSERVATIONS]) {
+    const filed = existsSync(join(root, area, as)) ? readdirSync(join(root, area, as), { recursive: true, encoding: 'utf8' }).sort() : [];
+    const others = filed.filter((file) => !file.endsWith('.yml') && !statSync(join(root, area, as, file)).isDirectory());
+    for (const file of others) problems.push(`${join(area, as, file)} is not read: what is filed in ${as}/ is a file each, <Name>.yml`);
+  }
+}
+
 /** The areas of a suite: the directories of its specification, what every area says first. What is there and is not read is told. */
 function areasOf(root: string, problems: string[]): string[] {
   const held = (directory: string): string[] => readdirSync(join(root, directory), { withFileTypes: true }).map((entry) => entry.name).sort();
@@ -77,6 +86,7 @@ function areasOf(root: string, problems: string[]): string[] {
     const others = held(area).filter((name) => !SAID.includes(name));
     if (others.length === held(area).length) problems.push(`${area}/ says nothing: an area holds ${SAID.join(', ')}`);
     else for (const name of others) problems.push(`${area}/${name} is not read: an area holds ${SAID.join(', ')}`);
+    strays(root, area, problems);
   }
   return [...areas.filter((area) => area === SHARED), ...areas.filter((area) => area !== SHARED)];
 }
