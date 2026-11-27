@@ -1,6 +1,7 @@
 // The command, as somebody runs it: `bin/opspicy` in a process of its own, on a suite on disk.
 // What it is told through the environment is what the test gives it and nothing else, so a
-// variable of whoever runs the tests (O, LOG_LEVEL) does not narrow a run here.
+// variable of whoever runs the tests (O, LOG_LEVEL) does not narrow a run here. The command is
+// that of this checkout, unless another is named: the one npm installed (test/package/).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -13,9 +14,9 @@ export interface Ended {
 }
 
 /** Runs the command and waits for it to end, in the directory given when one is. Not `spawnSync`: the system it calls may be in this process, which must go on answering. */
-export function opspicy(args: string[], env: Record<string, string> = {}, cwd?: string): Promise<Ended> {
+export function opspicy(args: string[], env: Record<string, string> = {}, cwd?: string, command = COMMAND): Promise<Ended> {
   return new Promise((ended, failed) => {
-    const child = spawn(COMMAND, args, { cwd, env: { PATH: process.env.PATH ?? '', ...env } });
+    const child = spawn(command, args, { cwd, env: { PATH: process.env.PATH ?? '', ...env } });
     let [out, err] = ['', ''];
     child.stdout.on('data', (chunk) => (out += chunk));
     child.stderr.on('data', (chunk) => (err += chunk));
@@ -25,8 +26,8 @@ export function opspicy(args: string[], env: Record<string, string> = {}, cwd?: 
 }
 
 /** `opspicy serve`, which does not end by itself: the address it says it is at, or nothing when it ended without saying one, how it ended, and what stops it. */
-export function serving(args: string[], env: Record<string, string> = {}): { address: Promise<string | null>; ended: Promise<Ended>; stop(): void } {
-  const child = spawn(COMMAND, ['serve', ...args], { env: { PATH: process.env.PATH ?? '', ...env } });
+export function serving(args: string[], env: Record<string, string> = {}, command = COMMAND): { address: Promise<string | null>; ended: Promise<Ended>; stop(): void } {
+  const child = spawn(command, ['serve', ...args], { env: { PATH: process.env.PATH ?? '', ...env } });
   let [out, err] = ['', ''];
   let told: (address: string | null) => void = () => {};
   const address = new Promise<string | null>((resolve) => (told = resolve));

@@ -35,6 +35,26 @@ jobs:
       # What the explorer's script does to its page, in the Google Chrome the runner has.
       - run: npm run test:browser
 
+  # The package, as it would be published: packed, installed outside the checkout, and run by the
+  # command npm made of it, where Node strips no types. On its own, since it asks the registry
+  # for what the package depends on.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['22.18', '24']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run test:package
+
   # The image, as it is used: as a tool on a suite that is mounted, and where a system is reached.
   image:
     runs-on: ubuntu-latest
@@ -54,14 +74,14 @@ jobs:
             opspicy explorer /example/suite --report=/tmp/last.json --out=/tmp/explorer.html
             test "$status" -eq 1'
 
-  # The image on Docker Hub, once both jobs above are green. From main, enspirit/opspicy:latest
+  # The image on Docker Hub, once the jobs above are green. From main, enspirit/opspicy:latest
   # and :sha-<commit>. From a version tag (v1.2.3), :1.2.3, which is the image of that commit as
   # main pushed it, given one more name: a version is what was tested, not built again.
   #
   # Only `latest` is a name that moves. The image of a commit is pushed once: a run made again
   # finds it there. The only job that reads a secret, and no pull request reaches it.
   publish:
-    needs: [test, image]
+    needs: [test, package, image]
     if: >-
       github.event_name == 'push'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
