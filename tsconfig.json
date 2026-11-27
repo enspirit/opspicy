@@ -15,5 +15,6 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["src", "test"]
+  // example/suite is type-checked where a suite is: in the image (its own tsconfig.json).
+  "include": ["src", "test", "example/keeper.ts"]
 }

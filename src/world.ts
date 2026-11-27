@@ -3,9 +3,11 @@
 // Background is set as the configuration says; the relations are read from the database,
 // behind the front door, and never written.
 import pg from 'pg';
-import type { Ask, Configuration } from './configuration.ts';
+import type { Answer, Ask, Browser, Configuration } from './configuration.ts';
 import type { State } from './judging.ts';
 import type { Credentials, Model, Relation } from './suite.ts';
+
+export type { Answer, Browser } from './configuration.ts';
 
 export interface Reach {
   config: Configuration;
@@ -13,12 +15,6 @@ export interface Reach {
   database: pg.Client | null;
   /** Whether the relations are read: the fast run sees nothing behind the front door. */
   relations: boolean;
-}
-
-export interface Answer {
-  status: number;
-  /** JSON as data, a text as it is, nothing otherwise. */
-  body: unknown;
 }
 
 /** One call as it went over the wire: what was sent, and what was answered. */
@@ -32,11 +28,6 @@ export interface Called extends Answer {
 
 /** Who is told of each call a browser makes: nobody, unless a run asks to see them. */
 export type Hears = (called: Called) => void;
-
-/** Somebody's browser: it keeps the cookies it is given, and comes from one origin. */
-export interface Browser {
-  call(method: string, path: string, body?: unknown): Promise<Answer>;
-}
 
 function remember(jar: Map<string, string>, cookies: string[]): void {
   for (const cookie of cookies) {

@@ -1,0 +1,4 @@
+state:
+  - name: boards
+    description: The boards who looks sees.
+    formaldef: GET /api/boards -> Boards

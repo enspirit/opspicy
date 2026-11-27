@@ -1,0 +1,13 @@
+name: Enter
+description: Somebody signs in.
+agent: Visitor
+entry: POST /login
+input: Entering
+ReqPre:
+  - ( ) the password is theirs
+counterexamples:
+  - when: the password is wrong
+    for: the password is theirs
+    given: test/base, as visitor
+    input: { name: member, password: wrong }
+    then: 401 auth.wrong

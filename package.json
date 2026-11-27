@@ -3,32 +3,38 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Specifies the operations of a system by their clauses, as sentences that predicates give a meaning, and runs them black-box",
+  "description": "Specifies the operations of a system by their clauses, as sentences that Elo gives a meaning, and runs them black-box",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/enspirit/opspicy.git"
+  },
+  "homepage": "https://github.com/enspirit/opspicy",
+  "bugs": {
+    "url": "https://github.com/enspirit/opspicy/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
-  "bin": {
-    "opspicy": "src/main.ts"
-  },
   "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
     "test": "node --test --test-reporter=spec \"test/*.test.ts\"",
     "test:browser": "node --test --test-reporter=spec \"test/browser/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json"
+    "example": "node example/keeper.ts"
   },
   "dependencies": {
     "@enspirit/elo": "1.2.4",
     "@enspirit/highlightjs-elo": "1.0.0",
+    "@types/node": "22.20.7",
     "highlight.js": "11.12.0",
     "luxon": "3.7.2",
     "pg": "8.23.1",
+    "typescript": "7.0.2",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@types/luxon": "3.7.6",
-    "@types/node": "^22.20.5",
-    "@types/pg": "^8.23.1",
-    "playwright-core": "1.65.1",
-    "typescript": "^7.0.2"
+    "@types/pg": "8.23.1",
+    "playwright-core": "1.65.1"
   }
 }

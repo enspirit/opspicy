@@ -1,0 +1,15 @@
+#!/bin/sh
+# opspicy [<suite>] [--check] [--fast] [--report=<file>]   runs the suite, or reads it (src/main.ts)
+# opspicy explorer [<suite>] [--out=<file>] …              writes its explorer, one file (src/explorer/build.ts)
+# opspicy serve [<suite>] [--port=<port>] [--api] …        serves its explorer (src/explorer/serve.ts)
+#
+# The suite is a directory: this one when none is named. Node runs the TypeScript files as they
+# are, which it refuses to do under a node_modules: opspicy is run from a checkout or from its
+# image, and is not installed as a package.
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+case "${1:-}" in
+  explorer) shift; exec node "$here/src/explorer/build.ts" "$@" ;;
+  serve) shift; exec node "$here/src/explorer/serve.ts" "$@" ;;
+  *) exec node "$here/src/main.ts" "$@" ;;
+esac

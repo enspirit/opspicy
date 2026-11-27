@@ -1,6 +1,6 @@
 # The image holds what runs a suite, and nothing else.
-Embfile.yml
-README.md
-.dockerignore
-test/
-node_modules/
+*
+!package.json
+!package-lock.json
+!bin
+!src

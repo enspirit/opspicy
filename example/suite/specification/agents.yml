@@ -1,0 +1,5 @@
+- name: Visitor
+  description: Anybody.
+- name: Member
+  description: Somebody who signed in.
+  is: Visitor

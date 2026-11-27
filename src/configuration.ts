@@ -3,12 +3,23 @@
 // somebody signs in, how a Background is set, what a refusal looks like.
 //
 //   // config.ts
-//   import type { Configure } from '<opspicy>/src/configuration.ts';
+//   import type { Configure } from '/opt/opspicy/src/configuration.ts';   // where the image has it
 //   const configure: Configure = ({ env, dbagent }) => ({ api: env('API'), … });
 //   export default configure;
 //
-// The file imports the type only: what it needs at run time it is handed, as a kit.
-import type { Browser } from './world.ts';
+// The file imports the type only: what it needs at run time it is handed, as a kit. And this
+// file imports nothing, so a suite's `config.ts` is type-checked with Node's types and no other.
+
+export interface Answer {
+  status: number;
+  /** JSON as data, a text as it is, nothing otherwise. */
+  body: unknown;
+}
+
+/** Somebody's browser: it keeps the cookies it is given, and comes from one origin. */
+export interface Browser {
+  call(method: string, path: string, body?: unknown): Promise<Answer>;
+}
 
 /** Asks the database, to read: one statement, its rows. */
 export type Ask = (sql: string) => Promise<Record<string, unknown>[]>;
