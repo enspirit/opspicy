@@ -4,6 +4,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { documentAt, optionsOf } from '../../src/explorer/site.ts';
 import { suiteOf } from '../disk.ts';
 
@@ -113,7 +114,7 @@ export function documentFile(): Built {
   const html = documentAt(optionsOf([suiteHere(), `--name=${NAME}`, `--version=${VERSION}`, `--report=${report}`]));
   const file = join(dir, 'explorer.html');
   writeFileSync(file, html);
-  return { file, url: `file://${file}`, html };
+  return { file, url: pathToFileURL(file).href, html };
 }
 
 /** The ids of the pages of a document, in the order it holds them: the Review page has no kind, and is not one. */

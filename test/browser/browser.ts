@@ -53,7 +53,8 @@ export async function readerOf(browser: Browser, built: Built, options: Options 
     locale: 'en-GB',
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  // A runner of CI is slower than a desk, and runs the test files side by side: a wait that is long enough there.
+  page.setDefaultTimeout(15000);
   const errors: string[] = [];
   page.on('console', (message) => message.type() === 'error' && errors.push(`console: ${message.text()}`));
   page.on('pageerror', (error) => errors.push(`page: ${error.message}`));

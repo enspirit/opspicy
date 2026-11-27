@@ -38,6 +38,12 @@ after(async () => {
   await keeper?.close();
 });
 
+/** Opens the page at an address, and returns once it knows it is served: what it says of a run or of a call waits for that. */
+async function open(hash: string): Promise<void> {
+  await reader.open(hash);
+  await reader.page.waitForFunction((host) => document.querySelector('#conf-state')?.textContent === host, new URL(keeper.origin).host);
+}
+
 /** Opens the run panel of a row, runs the case, and gives the panel once the server has answered. */
 async function ran(row: string) {
   await reader.page.click(`${row} .rb.run`);
@@ -48,12 +54,12 @@ async function ran(row: string) {
 }
 
 test('a page that is served knows it, and says the system its calls and its runs go to', async () => {
-  await reader.open('op-CreateBoard');
-  await reader.page.waitForFunction((host) => document.querySelector('#conf-state')?.textContent === host, new URL(keeper.origin).host);
+  await open('op-CreateBoard');
+  assert.equal(await reader.page.innerText('#conf-state'), new URL(keeper.origin).host);
 });
 
 test('▶ on a counterexample runs it from its Background, and tells that it passed, what was answered, and the whole log', async () => {
-  await reader.open('op-CreateBoard');
+  await open('op-CreateBoard');
   const seeded = keeper.seeded();
   await reader.page.click('#case-CreateBoard-counterexamples-1 .rb.run');
   const box = reader.page.locator('#case-CreateBoard-counterexamples-1 ~ tr.run-row .runbox').first();
@@ -70,7 +76,7 @@ test('▶ on a counterexample runs it from its Background, and tells that it pas
 });
 
 test('a case that fails says so in a word, and leads to the clause that did not hold', async () => {
-  await reader.open('op-RenameBoard');
+  await open('op-RenameBoard');
   const box = await ran('#case-RenameBoard-examples-1');
   assert.match(await box.locator('.outcome .res').innerText(), /^✗ failed$/);
   const link = box.locator('.outcome a[href="#clause-RenameBoard-DomPost-1"]');
@@ -81,7 +87,7 @@ test('a case that fails says so in a word, and leads to the clause that did not 
 });
 
 test('a case is run from its row of the tests too, in the mode chosen', async () => {
-  await reader.open('test-CreateBoard');
+  await open('test-CreateBoard');
   const row = '#test-CreateBoard tr[data-case="case-CreateBoard-examples-1"]';
   await reader.page.click(`${row} .rb.run`);
   const box = reader.page.locator(`${row} ~ tr.run-row .runbox`).first();
@@ -92,7 +98,7 @@ test('a case is run from its row of the tests too, in the mode chosen', async ()
 });
 
 test('a call goes through the server, as the actor chosen, whom the server signs in', async () => {
-  await reader.open('op-CreateBoard');
+  await open('op-CreateBoard');
   await reader.page.locator('#op-CreateBoard details.try > summary').click();
   const panel = reader.page.locator('#op-CreateBoard details.try');
   await panel.locator('.elo-form').waitFor();
@@ -106,7 +112,7 @@ test('a call goes through the server, as the actor chosen, whom the server signs
 
 test('the review is written beside the specification, and the page says where', async () => {
   rmSync(join(root, 'review.md'), { force: true });
-  await reader.open('op-CreateBoard');
+  await open('op-CreateBoard');
   await reader.page.click('#clause-CreateBoard-ReqPre-2 .rb.nt');
   await reader.page.keyboard.type('What of a name of 300 characters?');
   await reader.go('review');
