@@ -76,6 +76,27 @@ test('a case that fails says what did not hold, with the clause it is said of', 
   assert.ok(body.log.some((line: string) => /✗ example: a member renames a board/.test(line)));
 });
 
+test('a case that sends what the world holds is told without it: what was sent, what was answered, and the log', async () => {
+  const { body } = await asked(run(bench, { case: 'case-Enter-examples-1' }));
+  assert.deepEqual([body.result, body.request], ['passed', { actor: 'visitor', method: 'POST', path: '/login', sent: { name: '•••', password: '•••' } }]);
+  assert.deepEqual(body.answer, { status: 200, body: { name: '•••' } });
+  assert.ok(body.log.some((line: string) => /^ +"password": "•••"$/.test(line)));
+  assert.deepEqual(body.log.filter((line: string) => line.includes('s3cret-of-member')), []);
+  const literal = (await asked(run(bench, { case: 'case-Enter-counterexamples-1' }))).body;
+  assert.deepEqual(literal.request.sent, { name: '•••', password: 'wrong' });
+});
+
+test('a sign-in that fails is told without what it was tried with, whatever the configuration says of it', async () => {
+  const signIn: Bench['config']['signIn'] = async (_browser, { pass }, who) => {
+    throw new Error(`${who} cannot sign in with ${String(pass)}`);
+  };
+  const failing: Bench = { ...bench, config: { ...bench.config, signIn } };
+  const { body } = await asked(run(failing, { case: 'case-CreateBoard-examples-1' }));
+  assert.deepEqual([body.result, body.failed.length, /^the case could not be run/.test(body.failed[0].says)], ['error', 1, true]);
+  assert.equal(JSON.stringify(body).includes('s3cret-of-member'), false);
+  assert.deepEqual(await asked(call(failing, { operation: 'op-CreateBoard', input: { name: 'x' } })), { status: 400, body: { refused: '"member" could not be signed in.' } });
+});
+
 test('what is not a case, or not asked as one, is refused with why', async () => {
   assert.deepEqual(await asked(run(bench, { case: 'case-Nothing-examples-1' })), { status: 404, body: { refused: 'The specification has no case at "case-Nothing-examples-1".' } });
   assert.equal((await asked(run(bench, { case: 'case-CreateBoard-examples-1', mode: 'thorough' }))).status, 400);

@@ -4,7 +4,8 @@
 // the system the suite's configuration names.
 //
 // The suite is read afresh at each asking, so what was just edited is what is run. Nothing told
-// here holds what an actor signs in with: a sign-in is neither logged nor answered.
+// here holds what an actor signs in with: a sign-in is neither logged nor answered, and what a
+// run tells is told without what the world holds (telling.ts, masking.ts).
 import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Configuration } from '../configuration.ts';
@@ -12,16 +13,17 @@ import { namesOf, readSuite } from '../files.ts';
 import { meaningOf } from '../meaning.ts';
 import { addressed, queryOf } from '../notation.ts';
 import { casesOf, mustOnly } from '../planning.ts';
-import { operationLines } from '../report.ts';
 import { runCase } from '../running.ts';
-import type { Exchange, Outcome } from '../running.ts';
 import { credentialsOf, isA } from '../suite.ts';
 import type { Case, Operation, Suite } from '../suite.ts';
 import { browserOf, reader } from '../world.ts';
 import type { Reach } from '../world.ts';
+import { secretsOf } from './masking.ts';
+import { ranOf } from './telling.ts';
+import type { Mode } from './telling.ts';
 import { idOf } from './wiki.ts';
 
-export type Mode = 'fast' | 'complete';
+export type { Mode } from './telling.ts';
 
 /** What the API works on: a suite, how it meets its system, and what the page was told it is. */
 export interface Bench {
@@ -42,7 +44,6 @@ export interface Told {
 
 const refused = (status: number, why: string): Told => ({ status, body: { refused: why } });
 const PROTECTED = 'This stack does not say that its database may be emptied';
-const plain = (line: string): string => line.replace(/\u001b\[\d+m/g, '');
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 /** Whether the complete run can be made: it reads the relations, which takes a database. */
@@ -66,24 +67,6 @@ function caseAt(suite: Suite, ref: string, mode: Mode): { operation: Operation; 
   return null;
 }
 
-/** What did not hold, each with the anchor of the clause it is said of, when it is said of one. */
-function failures(operation: Operation, findings: string[]): { ref?: string; says: string }[] {
-  return findings.map((says) => {
-    const clause = operation.clauses.find((one) => says.startsWith(`${one.kind} "${one.description}"`));
-    return clause ? { ref: idOf('clause', clause.name), says } : { says };
-  });
-}
-
-/** What a run decided, as the page is told it: the result in a word, the call of the case and its answer, what did not hold, and the whole log. */
-function told(operation: Operation, outcome: Outcome, mode: Mode): Told {
-  const { kase, findings, ms, wire } = outcome;
-  const call = wire.filter((one): one is Exchange => one.doing === 'calls').at(-1);
-  const result = !findings.length ? 'passed' : findings[0]?.startsWith('the case could not be run') ? 'error' : 'failed';
-  const request = call ? { actor: call.who, method: call.method, path: call.path, ...(call.sent === undefined ? {} : { sent: call.sent }) } : null;
-  const log = operationLines({ operation, outcomes: [outcome], gaps: [] }, 'trace').map(plain).filter((line, at) => at > 0 || line !== '');
-  return { status: 200, body: { result, mode, seconds: ms / 1000, background: kase.given.seed, request, answer: call ? { status: call.status, body: call.body } : null, failed: failures(operation, findings), log } };
-}
-
 let runs = 0;
 
 /** Runs one case, by its anchor: its Background is set, which replaces what the database held, and the case is judged. */
@@ -102,7 +85,7 @@ export async function run(bench: Bench, asked: unknown): Promise<Told> {
   const reach: Reach = { config: bench.config, database, relations: mode === 'complete' };
   try {
     const outcome = await runCase(reach, suite.model, meaningOf(suite.types, namesOf(suite.model)), found.operation, found.kase, { run: process.pid, n: runs++, listening: true });
-    return told(found.operation, outcome, mode);
+    return { status: 200, body: ranOf(found.operation, outcome, mode, secretsOf(suite.model)) };
   } finally {
     await database?.end();
   }
