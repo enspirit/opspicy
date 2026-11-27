@@ -4,7 +4,8 @@
 // They are kept in this browser, apart for each specification, by the anchor of what they are
 // about: a note taken on a row that lists a citizen, or that tells the run of a case, belongs to
 // the citizen and to the case. Each keeps what its item was when it was written, so that it is
-// still told when the specification has lost the item (review.js, markdown.js).
+// still told when the specification has lost the item, and told for what it was taken on when
+// something else stands at its anchor (review.js, noting.js, markdown.js).
 
 const META = JSON.parse($('#meta').textContent);
 const NOTES = `opspicy.notes:${META.name}`;
@@ -21,12 +22,25 @@ const noteCount = () => {
   $('#note-count').textContent = Object.keys(notes).length || '';
 };
 
-/** Keeps the note of an anchor, or forgets it when it says nothing. */
+/**
+ * Keeps the note of an anchor, or forgets it when it says nothing. What its item was is kept
+ * once, when the note is first written, and not at each edit: an anchor says where an item
+ * stands (the second ReqPre), and what stands there later may be something else.
+ */
 function saveNote(ref, kind, text) {
-  if (text.trim()) notes[ref] = { kind, text, item: describe(ref) || (notes[ref] && notes[ref].item) };
+  const item = (notes[ref] && notes[ref].item) || describe(ref);
+  if (text.trim()) notes[ref] = { kind, text, ...(item ? { item } : {}) };
   else delete notes[ref];
   local.set(NOTES, notes);
   noteCount();
+}
+
+/** Says a note is about what its item says now: what the item was is replaced by what it is. */
+function noteAboutNow(ref) {
+  const item = describe(ref);
+  if (!notes[ref] || !item) return;
+  notes[ref] = { ...notes[ref], item };
+  local.set(NOTES, notes);
 }
 
 /** The field a note is written in: its kind, its text, and the button that deletes it. */

@@ -109,6 +109,25 @@ test('a note whose item is gone from the specification is listed, and written un
   assert.match(text, /It was wrong anyway\.\n$/);
 });
 
+test('a note keeps what its item was when it was taken: when the item at its anchor says something else, the review tells the item as it was, and says it changed', async () => {
+  await use().open();
+  // The note was taken when the second ReqPre was another sentence: a clause was since removed above it.
+  const then = { ref: 'clause-CreateBoard-ReqPre-2', kind: 'clause', where: 'ReqPre 2', title: 'CreateBoard · ReqPre 2', operation: 'CreateBoard', area: 'boards', source: 'boards/operations/CreateBoard.yml:10', quote: 'the board is not archived', formaldef: '!archived(input.id)' };
+  await use().page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [KEY, JSON.stringify({ [then.ref]: { kind: 'issue', text: 'An archived board', item: then } })]);
+  await use().page.reload();
+  await use().go('op-CreateBoard');
+  await use().page.locator(`#op-CreateBoard .note[data-ref="${then.ref}"] textarea`).fill('An archived board is refused nowhere.');
+  assert.deepEqual(JSON.parse((await use().stored(KEY))!)[then.ref].item, then, 'editing the note does not make it a note on what stands there now');
+  await use().go('review');
+  const item = use().page.locator('#review .review-item');
+  assert.match(await item.innerText(), /CreateBoard · ReqPre 2\s*CHANGED SINCE THE NOTE WAS TAKEN[\s\S]*“the board is not archived”\s+The specification now says “it has a name” there\./i);
+  assert.match(await review(), /\n## 1\. issue · CreateBoard · ReqPre 2\n\n- ref: `clause-CreateBoard-ReqPre-2`\n- kind: clause \(ReqPre 2\)\n- operation: `CreateBoard`\n- area: `boards`\n- source: `boards\/operations\/CreateBoard\.yml:10`\n- quote: "the board is not archived"\n- formaldef: `!archived\(input\.id\)`\n- changed: quote, formaldef\n\nAn archived board is refused nowhere\.\n$/);
+  await item.getByRole('button', { name: 'The note is about what it says now' }).click();
+  assert.equal(await item.locator('.tag').count(), 0);
+  assert.match(await review(), /\n- source: `boards\/operations\/CreateBoard\.yml:9`\n- quote: "it has a name"\n- formaldef: `input\.name != ''`\n\nAn archived board is refused nowhere\.\n$/);
+  assert.equal(JSON.parse((await use().stored(KEY))!)[then.ref].item.quote, 'it has a name');
+});
+
 test('a note edited on the Review page changes the file', async () => {
   await takeNotes();
   await use().go('review');

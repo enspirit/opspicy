@@ -26,3 +26,13 @@ const notesKept = (value) =>
       .map(([ref, note]) => [ref, noteKept(note)])
       .filter(([, note]) => note),
   );
+
+/** What an item says, and a note is taken on: its sentence or its description, and its formaldef. Where it is written and what it is called are how it is found, not what it says. */
+const SAYS = ['quote', 'formaldef'];
+
+/**
+ * What of an item is no longer what it was when a note was taken on it, among `quote` and
+ * `formaldef`: none when it says the same, or when nothing was kept of what it was. An anchor
+ * says where an item stands: a clause added above it, and the note is under another sentence.
+ */
+const changedSince = (then, now) => (then && now ? SAYS.filter((key) => asText(then[key]) !== asText(now[key])) : []);

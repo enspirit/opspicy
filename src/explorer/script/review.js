@@ -2,12 +2,21 @@
 // to its item, then the review file made of them (markdown.js), to copy or to save. A note whose
 // item the specification no longer has is listed last, as it was when the note was taken.
 
+/**
+ * One note, with the item it is told with: the item as the specification has it now, or as it
+ * was when the note was taken, when what stands at its anchor now says something else
+ * (`changed` names what) or when nothing stands there any more (`gone`).
+ */
+function noteTold(ref, note) {
+  const now = describe(ref);
+  const changed = changedSince(note.item, now);
+  const item = (changed.length ? note.item : now) || note.item || { ref, kind: 'item', title: ref };
+  return { ref, kind: note.kind, text: note.text, item, now, changed, gone: !now, element: document.getElementById(ref) };
+}
+
 /** The notes, in the order the specification shows their items; those whose item is gone, last. */
 function notesInOrder() {
-  const all = Object.entries(notes).map(([ref, note]) => {
-    const item = describe(ref);
-    return { ref, kind: note.kind, text: note.text, item: item || note.item || { ref, kind: 'item', title: ref }, gone: !item, element: document.getElementById(ref) };
-  });
+  const all = Object.entries(notes).map(([ref, note]) => noteTold(ref, note));
   const before = (a, b) => (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
   return [...all.filter((note) => !note.gone).sort(before), ...all.filter((note) => note.gone)];
 }
@@ -15,13 +24,21 @@ function notesInOrder() {
 /** The review file, as it would be written now. */
 const reviewText = () => reviewOf({ meta: META, exported: new Date(), notes: notesInOrder() });
 
+/** What the Review page says of a note whose item changed: what stands there now, and the button that says the note is about that. */
+function changedHtml(note) {
+  if (!note.changed.length) return '';
+  const says = note.changed.includes('quote') ? `The specification now says “${esc(note.now.quote)}” there.` : 'Its formaldef is no longer the one the note was taken on.';
+  return `<p class="now s">${says} <button type="button" class="tb sm" data-now>The note is about what it says now</button></p>`;
+}
+
 function reviewItem(note) {
   const { item } = note;
   const element = document.createElement('div');
   element.className = 'review-item';
-  const title = note.gone ? `<b>${esc(item.title)}</b> <span class="tag">no longer in the specification</span>` : `<a href="#${esc(note.ref)}"><b>${esc(item.title)}</b></a>`;
+  const tag = note.gone ? 'no longer in the specification' : note.changed.length ? 'changed since the note was taken' : '';
+  const title = `${note.gone ? `<b>${esc(item.title)}</b>` : `<a href="#${esc(note.ref)}"><b>${esc(item.title)}</b></a>`}${tag ? ` <span class="tag">${tag}</span>` : ''}`;
   const where = `<span class="m s">${esc(item.kind)}${item.source ? ` · <span class="mono">${esc(item.source)}</span>` : ''}</span>`;
-  element.innerHTML = `<div class="where">${title}${where}</div>${item.quote ? `<p class="quote">“${esc(item.quote)}”</p>` : ''}`;
+  element.innerHTML = `<div class="where">${title}${where}</div>${item.quote ? `<p class="quote">“${esc(item.quote)}”</p>` : ''}${changedHtml(note)}`;
   element.append(noteBox(note.ref));
   return element;
 }
@@ -87,3 +104,9 @@ function clearNotes(button) {
 $('#copy-md').addEventListener('click', () => copy(reviewText(), 'Review copied as Markdown'));
 $('#save-md').addEventListener('click', saveReview);
 $('#clear-notes').addEventListener('click', (event) => clearNotes(event.currentTarget));
+$('#review-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-now]');
+  if (!button) return;
+  noteAboutNow($('.note', button.closest('.review-item')).dataset.ref);
+  renderReview();
+});

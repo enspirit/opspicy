@@ -24,6 +24,7 @@ interface Note {
   text: string;
   item: Item;
   gone?: boolean;
+  changed?: string[];
 }
 interface Run {
   when: string;
@@ -37,10 +38,11 @@ interface Markdown {
   itemOf(entry: Entry, source?: string): Item;
   reviewOf(review: { meta: { name: string; version?: string; run: Run | null }; exported: Date; notes: Note[] }): string;
   notesKept(value: unknown): Record<string, { kind: string; text: string; item?: Item }>;
+  changedSince(then: Partial<Item> | undefined, now: Partial<Item> | null): string[];
 }
 
 const part = (name: string): string => readFileSync(new URL(`../src/explorer/script/${name}.js`, import.meta.url), 'utf8');
-const markdown: Markdown = new Function(`${part('base')}\n${part('markdown')}\n${part('noting')}\nreturn { NOTE_KINDS, itemOf, reviewOf, notesKept };`)();
+const markdown: Markdown = new Function(`${part('base')}\n${part('markdown')}\n${part('noting')}\nreturn { NOTE_KINDS, itemOf, reviewOf, notesKept, changedSince };`)();
 
 const CLAUSE: Entry = { h: 'clause-CreateBoard-ReqPre-2', k: 'Clause', n: 'it has a name', x: 'ReqPre · refused when the name is blank', c: "!isBlank(input.name | '')", ctx: 'CreateBoard', a: 'boards', w: 'ReqPre 2' };
 const TYPE: Entry = { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board as a member sees it.', c: 'Board = {\n  id: Int,\n  count: Int\n}', ctx: 'Boards', a: 'boards', q: 'A board as a member sees it: whether they manage it, how many emails it shows them.' };
@@ -168,4 +170,22 @@ test('what the browser gives back is read as notes: a kind there is, a text that
     i: { kind: 'comment', text: 'Half an item.', item: { ref: 'x', kind: '', where: '', title: '', operation: '', area: '', source: '', quote: '', formaldef: '' } },
   });
   assert.deepEqual([null, undefined, 'notes', 3, [1], true].map(markdown.notesKept), [{}, {}, {}, {}, {}, {}]);
+});
+
+test('an item changed when it no longer says what it said: its sentence or its formaldef, and not where it is written', () => {
+  const then = markdown.itemOf(CLAUSE, 'boards/operations/CreateBoard.yml:14');
+  assert.deepEqual(markdown.changedSince(then, { ...then, source: 'boards/operations/CreateBoard.yml:19', title: 'CreateBoard · ReqPre 3' }), []);
+  assert.deepEqual(markdown.changedSince(then, { ...then, quote: 'it has a short name' }), ['quote']);
+  assert.deepEqual(markdown.changedSince(then, { ...then, formaldef: 'length(input.name) < 80' }), ['formaldef']);
+  assert.deepEqual(markdown.changedSince(then, markdown.itemOf(TYPE)), ['quote', 'formaldef']);
+  assert.deepEqual([markdown.changedSince(undefined, then), markdown.changedSince(then, null), markdown.changedSince({ ref: 'x' }, { ref: 'x', quote: '', formaldef: '' })], [[], [], []]);
+});
+
+test('a note whose item changed is told with the item as it was, and `changed` ends its keys, naming what the specification says otherwise now', () => {
+  const moved: Note = { ...question, changed: ['quote', 'formaldef'] };
+  const reworded: Note = { ...issue, changed: ['quote'] };
+  const review = markdown.reviewOf({ meta: META, exported: EXPORTED, notes: [moved, reworded] });
+  assert.match(review, /\n- quote: "it has a name"\n- formaldef: `!isBlank\(input\.name \| ''\)`\n- changed: quote, formaldef\n\nWhy only blank\?/);
+  assert.match(review, /\n  ```\n- changed: quote\n\n`count` is not said/);
+  assert.doesNotMatch(markdown.reviewOf({ meta: META, exported: EXPORTED, notes: [question, { ...issue, changed: [] }] }), /changed/);
 });

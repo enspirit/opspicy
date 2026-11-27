@@ -54,8 +54,13 @@ function countLine(notes) {
 /** A formaldef of one line is inline; a longer one is a block of Elo, under its key. */
 const formaldefLine = (formaldef) => (formaldef.includes('\n') ? `- formaldef:\n\n  \`\`\`elo\n${formaldef.replace(/^/gm, '  ')}\n  \`\`\`` : `- formaldef: \`${formaldef}\``);
 
-/** The keys of an item, always in this order; one that does not apply is left out, never written empty. */
-function keysOf(item) {
+/**
+ * The keys of an item, always in this order; one that does not apply is left out, never written
+ * empty. `changed` is last, and there when the item at this `ref` no longer says what it said
+ * when the note was taken: it names which of `quote` and `formaldef` the specification says
+ * otherwise now, and the item is then told as it was.
+ */
+function keysOf(item, changed = []) {
   return [
     `- ref: \`${item.ref}\``,
     `- kind: ${item.kind}${item.where ? ` (${item.where})` : ''}`,
@@ -64,11 +69,12 @@ function keysOf(item) {
     item.source && `- source: \`${item.source}\``,
     item.quote && `- quote: "${item.quote.replace(/"/g, '\\"')}"`,
     item.formaldef && formaldefLine(item.formaldef),
+    changed.length && `- changed: ${changed.join(', ')}`,
   ].filter(Boolean);
 }
 
 /** One note, as a section: its number, its kind and what it is about, the keys of its item, then its text as typed. */
-const sectionOf = (note, number, level) => [`${level} ${number}. ${note.kind} · ${note.item.title}`, '', ...keysOf(note.item), '', note.text.trim(), ''];
+const sectionOf = (note, number, level) => [`${level} ${number}. ${note.kind} · ${note.item.title}`, '', ...keysOf(note.item, note.changed), '', note.text.trim(), ''];
 
 const GONE = ['## No longer in the specification', '', 'The specification this explorer was written from has none of these items any more. Each is told', 'as it was when its note was taken.', ''];
 
