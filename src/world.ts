@@ -89,6 +89,10 @@ async function signedIn(config: Configuration, theirs: Browser, actor: Credentia
 export async function reader(url: string): Promise<pg.Client> {
   const client = new pg.Client({ connectionString: url, options: '-c default_transaction_read_only=on' });
   await client.connect();
+  // A connection that drops while nothing is asked of it says so to whoever listens, and stops the
+  // run where it stands when nobody does. It is heard, and told by what is next asked of it: a
+  // case that could not be run.
+  client.on('error', () => {});
   return client;
 }
 
