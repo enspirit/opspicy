@@ -77,4 +77,20 @@ test('a report reads back as the report it was, and anything else is not one', (
   assert.deepEqual(parseReport(JSON.stringify(reportOf(ran, facts))), reportOf(ran, facts));
   assert.equal(parseReport(JSON.stringify({ format: 'opspicy-report/1' })), null);
   assert.equal(parseReport('null'), null);
+  assert.equal(parseReport('{'), null);
+});
+
+test('a report that lacks a field, or has one of another shape, is not a report: nobody reads it further', () => {
+  const written = JSON.parse(JSON.stringify(reportOf(ran, facts))) as Record<string, any>;
+  const kase = written.operations[0].cases[0];
+  const one = (change: Record<string, unknown>) => ({ ...written, operations: [{ ...written.operations[0], ...change }] });
+  const wrong: unknown[] = [
+    { ...written, format: 'opspicy-report/0' }, { ...written, narrowed: undefined }, { ...written, narrowed: 'O=boards' }, { ...written, when: 1 }, { ...written, fast: 'yes' }, { ...written, stopped: undefined },
+    { ...written, operations: {} }, { ...written, operations: [null] }, { ...written, operations: ['CreateBoard'] },
+    one({ cases: undefined }), one({ cases: {} }), one({ file: undefined }), one({ name: 3 }), one({ gaps: 'none' }), one({ cases: [null] }),
+    one({ cases: [{ ...kase, findings: undefined }] }), one({ cases: [{ ...kase, findings: [1] }] }), one({ cases: [{ ...kase, kind: 'case' }] }), one({ cases: [{ ...kase, when: undefined }] }), one({ cases: [{ ...kase, ms: '42' }] }), one({ cases: [{ ...kase, for: 1 }] }), one({ cases: [{ ...kase, generated: undefined }] }),
+    [written],
+  ];
+  for (const value of wrong) assert.equal(parseReport(JSON.stringify(value)), null, JSON.stringify(value).slice(0, 200));
+  assert.deepEqual(parseReport(JSON.stringify(one({ gaps: undefined })))?.operations[0]?.gaps, []);
 });

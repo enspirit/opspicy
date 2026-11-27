@@ -71,12 +71,28 @@ export function reportOf(ran: Ran[], facts: RunFacts): Report {
   };
 }
 
-/** A report as it was written, or nothing when the text is not one. Read, never trusted: what it lacks is told by the explorer. */
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string';
+const areTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+
+const isCase = (one: unknown): boolean =>
+  isRecord(one) && (one.kind === 'example' || one.kind === 'counterexample') && isText(one.when) && (one.for === undefined || isText(one.for)) && typeof one.generated === 'boolean' && areTexts(one.findings) && typeof one.ms === 'number';
+
+/** The gaps may be absent: a report written before they were kept says none. */
+const isOperation = (one: unknown): boolean => isRecord(one) && isText(one.file) && isText(one.name) && Array.isArray(one.cases) && one.cases.every(isCase) && (one.gaps === undefined || areTexts(one.gaps));
+
+const isReport = (value: unknown): value is Report =>
+  isRecord(value) && value.format === FORMAT && isText(value.when) && areTexts(value.narrowed) && typeof value.fast === 'boolean' && typeof value.stopped === 'boolean' && Array.isArray(value.operations) && value.operations.every(isOperation);
+
+/**
+ * A report as it was written, or nothing when the text is not one. Read, never trusted: it is a
+ * file somebody else may have written, and one that lacks a field or has one of another shape is
+ * not a report, rather than one that fails whoever reads it further on.
+ */
 export function parseReport(text: string): Report | null {
   try {
-    const value = JSON.parse(text) as Partial<Report> | null;
-    if (!value || value.format !== FORMAT || !Array.isArray(value.operations)) return null;
-    return value as Report;
+    const value: unknown = JSON.parse(text);
+    return isReport(value) ? { ...value, operations: value.operations.map((one) => ({ ...one, gaps: one.gaps ?? [] })) } : null;
   } catch {
     return null;
   }
