@@ -8,3 +8,5 @@ BoardGiven = { name :? String }
 BoardRenamed = { id: Int, name: String }
 # Who enters, and what proves it.
 Entering = { name: String, password: String }
+# Who entered.
+Entered = { name: String }

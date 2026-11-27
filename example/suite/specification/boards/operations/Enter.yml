@@ -3,8 +3,18 @@ description: Somebody signs in.
 agent: Visitor
 entry: POST /login
 input: Entering
+output: Entered
 ReqPre:
   - ( ) the password is theirs
+DomPost:
+  - (x) who entered is told: output.name == input.name
+examples:
+  # What a member signs in with is the world's to know: the case reads it there, and says none of it.
+  - when: a visitor enters as the member they are
+    given: test/base, as visitor
+    input: "{ name: world.actors.member.name, password: world.actors.member.pass }"
+    then: 200
+
 counterexamples:
   - when: the password is wrong
     for: the password is theirs

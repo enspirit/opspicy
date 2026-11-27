@@ -88,6 +88,11 @@ test('where the database is somebody\'s, no case is run, and only what is entere
   assert.deepEqual([refusedRun.status, /may be emptied.*sets its Background/.test(refusedRun.body.refused)], [403, true]);
   const refusedCall = await asked(call(guarded, { operation: 'op-CreateBoard', input: { name: 'x' } }));
   assert.deepEqual([refusedCall.status, /only what is entered by GET/.test(refusedCall.body.refused)], [403, true]);
+  const read = await asked(call(guarded, { operation: 'op-ListBoards' }));
+  assert.deepEqual([read.status, read.body.status, read.body.actor, read.body.body.map((board: Body) => typeof board.name)], [200, 200, 'member', read.body.body.map(() => 'string')]);
+  assert.ok(read.body.body.length > 0);
+  const refusedRead = await asked(call(guarded, { operation: 'op-ListBoards', actor: 'visitor' }));
+  assert.deepEqual([refusedRead.body.status, refusedRead.body.body], [401, { code: 'auth.signedOut' }]);
   assert.equal(keeper.seeded(), seeded);
 });
 

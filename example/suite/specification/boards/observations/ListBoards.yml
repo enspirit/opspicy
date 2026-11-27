@@ -1,0 +1,15 @@
+name: ListBoards
+description: A member reads the boards.
+agent: Member
+entry: GET /api/boards
+output: Boards
+ReqPre:
+  - (x) the requester is signed in
+DomPost:
+  - (x) every board is told: count(output) == count(boards)
+examples:
+  - when: a member reads the boards of the seed
+    given: test/base, as member
+    then: 200
+    and:
+      - it is the one board of the seed: count(output) == 1 && first(output).name == 'Invoices'
