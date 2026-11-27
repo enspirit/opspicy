@@ -5,7 +5,7 @@
 import pg from 'pg';
 import type { Answer, Ask, Browser, Configuration } from './configuration.ts';
 import type { State } from './judging.ts';
-import type { Credentials, Model, Relation } from './suite.ts';
+import type { Credentials, Model, Relation, StateVariable } from './suite.ts';
 
 export type { Answer, Browser } from './configuration.ts';
 
@@ -116,13 +116,21 @@ async function tuples(database: pg.Client, { table, key, attributes }: Relation)
   return JSON.parse(JSON.stringify(rows));
 }
 
-/** What one browser is told by the routes of the state; nothing for a route that refuses it. */
+/**
+ * What a route of the state tells somebody: what it answers, and nothing where it refuses them.
+ * A route that fails (a 5xx) refused nobody and told nothing: read as nothing, "nothing changed"
+ * would hold of a system that is broken, before and after. The state was not observed, and the
+ * case cannot be judged.
+ */
+export function toldBy({ name, path }: Pick<StateVariable, 'name' | 'path'>, answer: Answer): unknown {
+  if (answer.status >= 500) throw new Error(`the state "${name}" could not be observed: GET ${path} answered ${answer.status}`);
+  return answer.status === 200 ? answer.body : null;
+}
+
+/** What one browser is told by the routes of the state. */
 async function seenBy(model: Model, theirs: Browser): Promise<State> {
   const seen: State = {};
-  for (const { name, path } of model.state) {
-    const answer = await theirs.call('GET', path);
-    seen[name] = answer.status === 200 ? answer.body : null;
-  }
+  for (const one of model.state) seen[one.name] = toldBy(one, await theirs.call('GET', one.path));
   return seen;
 }
 
