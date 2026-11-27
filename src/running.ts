@@ -78,9 +78,10 @@ const rested = (reach: Reach, heard: Ears): Promise<void> => (reach.database && 
 const originOf = (run: number, n: number): string => `10.${run % 256}.${Math.floor(n / 256) % 256}.${n % 256}`;
 
 /** What a formaldef reads as `world`: what the suite says of it, what each actor signs in with, and who calls. */
-function worldOf(model: Model, kase: Case): Record<string, unknown> {
+export function worldOf(model: Model, kase: Case): Record<string, unknown> {
   const actors = credentialsOf(model);
-  return { ...model.world, actors, requester: { name: kase.given.actor, ...actors[kase.given.actor] } };
+  // Their name last: somebody who signs in with a `name` is still called what the world calls them.
+  return { ...model.world, actors, requester: { ...actors[kase.given.actor], name: kase.given.actor } };
 }
 
 async function call(api: Browser, operation: Operation, input: unknown): Promise<Answer> {

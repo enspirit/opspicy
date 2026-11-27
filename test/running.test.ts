@@ -5,8 +5,8 @@ import type { Configuration } from '../src/configuration.ts';
 import { meaningOf } from '../src/meaning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { runCase } from '../src/running.ts';
-import { SAID } from './said.ts';
+import { runCase, worldOf } from '../src/running.ts';
+import { BACKGROUNDS, AGENTS, SAID, actor } from './said.ts';
 
 const { model } = modelOf(SAID);
 const { operation } = operationOf('boards/operations/CreateBoard.yml', { name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', examples: [{ when: 'made', given: 'test/base, as member', input: { name: 'x' }, then: 201 }] }, model);
@@ -25,4 +25,11 @@ test('no Background is set where the configuration does not say, as true, that t
     assert.match(outcome.findings.join('\n'), /^the case could not be run: the configuration does not say that the database may be emptied/, String(said));
     assert.deepEqual(asked, [], String(said));
   }
+});
+
+test('the world a formaldef reads names who calls by the name the world gives them, whatever they sign in with', () => {
+  const byName = modelOf({ agents: AGENTS, backgrounds: BACKGROUNDS, world: { actors: [actor('member', 'Member', { name: 'milo', pass: 'p' }), actor('visitor', 'Visitor', null)], token: 't' } }).model;
+  const as = (name: string): unknown => worldOf(byName, { ...operation.cases[0]!, given: { seed: 'test/base', actor: name } });
+  assert.deepEqual(as('member'), { token: 't', actors: { member: { name: 'milo', pass: 'p' }, visitor: null }, requester: { name: 'member', pass: 'p' } });
+  assert.deepEqual((as('visitor') as { requester: unknown }).requester, { name: 'visitor' });
 });
