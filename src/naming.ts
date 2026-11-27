@@ -1,4 +1,5 @@
-// The names a formaldef reads, and how Elo is given them. Pure.
+// The names a formaldef reads, and how Elo is given them. Pure: Elo is asked how an expression
+// reads, and nothing is run.
 //
 // A formaldef is said at a moment: a precondition of the state the call starts from, a
 // postcondition of the state it reaches. So the state has no prefix: `boards` is the boards at
@@ -17,6 +18,7 @@
 // Elo gets all this as one `let` around the expression, which binds what the expression names
 // and nothing else: a name nobody bound is refused when the expression is read, not met as a
 // `null` when it is applied. `_` is still what was observed, whole.
+import { parse } from '@enspirit/elo';
 import type { Definition } from './suite.ts';
 
 /** When a formaldef is said: before the call, after it, or to give a case its input. */
@@ -67,10 +69,54 @@ export function definitionsUsed(source: string, definitions: Definition[]): Defi
   return ordered;
 }
 
+type Tree = Record<string, unknown>;
+const isTree = (value: unknown): value is Tree => Boolean(value) && typeof value === 'object';
+
+/** Where the relations are, beside the name `db`: in what there was, `old`, and in what was observed, `_.before` and `_.after`. */
+const holdsRelations = (node: unknown): boolean =>
+  isTree(node) && ((node.type === 'variable' && node.name === 'old') || (node.type === 'member_access' && ['before', 'after'].includes(String(node.property)) && isTree(node.object) && node.object.name === '_'));
+
+/** `fetch(old, 'db')`: the member read by its key. */
+const fetchesRelations = (args: unknown): boolean => Array.isArray(args) && holdsRelations(args[0]) && isTree(args[1]) && args[1].type === 'string' && args[1].value === 'db';
+
+/**
+ * Whether a tree of Elo reads the relations: it names `db` where nothing it binds itself is called
+ * so, or reads it of `old` or of what was observed. As Elo's parser reads it: a member `.db` of
+ * anything else, a text and a comment are not it. `_` handed whole to something is not followed.
+ */
+function reads(node: unknown, bound: ReadonlySet<string>): boolean {
+  if (Array.isArray(node)) return node.some((one) => reads(one, bound));
+  if (!isTree(node)) return false;
+  if (node.type === 'variable') return node.name === 'db' && !bound.has('db');
+  if (node.type === 'member_access' && node.property === 'db' && holdsRelations(node.object)) return true;
+  if (node.type === 'function_call' && node.name === 'fetch' && fetchesRelations(node.args)) return true;
+  if (node.type === 'lambda') return reads(node.body, new Set([...bound, ...(node.params as string[])]));
+  if (node.type === 'let') return readsLet(node.bindings as { name: string; value: unknown }[], node.body, bound);
+  return Object.values(node).some((child) => reads(child, bound));
+}
+
+/** A `let`: each name is bound for those after it, and in its body. */
+function readsLet(bindings: { name: string; value: unknown }[], body: unknown, bound: ReadonlySet<string>): boolean {
+  let inner = bound;
+  for (const one of bindings) {
+    if (reads(one.value, inner)) return true;
+    inner = new Set([...inner, one.name]);
+  }
+  return reads(body, inner);
+}
+
+/** The same of a text. One Elo cannot read is told elsewhere: here it reads the database if it says the word at all. */
+function readsRelations(text: string, given: string[]): boolean {
+  try {
+    return reads(parse(text), new Set(given));
+  } catch {
+    return /(?<![\w.])db\b/.test(bare(text));
+  }
+}
+
 /** Whether an expression reads what only the database shows: itself, or through a predicate or a function it names. */
 export function readsDatabase(source: string, definitions: Definition[]): boolean {
-  const reads = (text: string): boolean => /(?<![\w.])(?:old\.|_\.(?:before|after)\.)?db\./.test(bare(text));
-  return reads(source) || definitionsUsed(source, definitions).some((one) => reads(one.formaldef));
+  return readsRelations(source, []) || definitionsUsed(source, definitions).some((one) => readsRelations(one.formaldef, one.parameters));
 }
 
 /** Those through whose eyes an expression looks: `seenBy.admin.boards`. */

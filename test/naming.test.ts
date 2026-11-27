@@ -120,9 +120,18 @@ test('a member that no type has is told, through whatever eyes and at whatever m
 });
 
 test('an expression reads the database when it names a relation, or a predicate or a function that does', () => {
-  const kept = [...definitions, defined('function', 'row(id)', 'find(db.boards, b ~> b.id == id)'), defined('predicate', 'kept(id)', 'row(id) != null')];
+  const kept = [...definitions, defined('function', 'row(id)', 'find(db.boards, b ~> b.id == id)'), defined('predicate', 'kept(id)', 'row(id) != null'), defined('function', 'rows(db)', 'count(db)')];
   for (const said of ['count(db.boards) == 2', 'ids(old.db.boards)', '_.before.db.boards', 'kept(input.id)', 'old.row(2).id']) assert.equal(readsDatabase(said, kept), true, said);
   for (const said of ['seesBoard(2)', "input.name == 'db.boards'", 'input.db.boards', 'ids(mine)']) assert.equal(readsDatabase(said, kept), false, said);
+});
+
+test('the database is read by its name, however the expression comes to it, and by nothing that only looks like it', () => {
+  const kept = [...definitions, defined('function', 'rows(db)', 'count(db)')];
+  const reading = ["count(fetch(db, 'boards')) == 1", "fetch(db, 'boards') == fetch(old.db, 'boards')", 'let d = db in count(d.boards) == 1', 'db .boards != null', "fetch(old, 'db').boards != null", "fetch(_.after, 'db') == fetch(_.before, 'db')", 'any(boards, b ~> count(db.boards) == b.id)', 'count(db.boards) == 1 # as many as before'];
+  for (const said of reading) assert.equal(readsDatabase(said, kept), true, said);
+  const not = ['count(map(boards, db ~> db.id)) == 1', 'let db = boards in count(db) == 1', "{ db: 1 }.db == 1", "input.name == 'db'", 'count(boards) == 1 # and not db.boards', 'seenBy.member.db == null', 'rows(boards) == 1', 'nothingChanged', '_.after == _.before', "fetch(input, 'db') == null"];
+  for (const said of not) assert.equal(readsDatabase(said, kept), false, said);
+  assert.deepEqual([readsDatabase('', kept), readsDatabase('count(db.boards', kept), readsDatabase('count(boards', kept)], [false, true, false]);
 });
 
 test('a predicate or a function is not said in terms of itself, nor under a name that is taken', () => {

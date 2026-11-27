@@ -62,6 +62,7 @@ test('what a specification says wrong is told, with its file', () => {
     [{ ReqPost: ['(+) the filter is kept reduced'] }, /ReqPost "the filter is kept reduced" is marked \(\+\), and nothing gives it a formaldef/],
     [{ ReqPost: [{ '(x) nobody else has one more': 'count(db.boards) == count(old.db.boards) + 1' }] }, /ReqPost "nobody else has one more" reads the database, behind the front door: .* says so with \(\+\)/],
     [{ examples: [{ ...WRITTEN.examples[0], and: [{ 'it is kept': '_.after.db.boards != null' }] }] }, /example "a member makes one": and "it is kept" reads the database/],
+    [{ ReqPost: [{ '(x) nobody else has one more': "fetch(db, 'boards') == fetch(old.db, 'boards')" }] }, /ReqPost "nobody else has one more" reads the database, behind the front door/],
     [{ examples: [{ when: 'x', given: 'test/base, as nobody', then: 201 }] }, /nobody is called "nobody"/],
     [{ examples: [{ when: 'x', given: 'test/bse, as member', then: 201 }] }, /example "x": "test\/bse" is not a Background of backgrounds\.yml/],
     [{ agent: 'Administrator' }, /example "a member makes one": it is called by "member", who is a Member: the operation is performed by an Administrator/],
