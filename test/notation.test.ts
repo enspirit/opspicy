@@ -63,6 +63,19 @@ test('the input gives the parts of the path, and the rest is what is sent', () =
   assert.throws(() => addressed('/api/boards/:id', { name: 'x' }), /gives no "id"/);
 });
 
+test('an input that is no record fills no part of the route, and is sent whole', () => {
+  assert.deepEqual(addressed('/api/boards/order', [3, 1, 2]), { path: '/api/boards/order', rest: [3, 1, 2] });
+  assert.deepEqual(addressed('/api/note', 'a text'), { path: '/api/note', rest: 'a text' });
+  assert.deepEqual([addressed('/api/count', 0).rest, addressed('/api/flag', false).rest, addressed('/api/public', undefined).rest], [0, false, null]);
+  for (const input of [[7], 'id', 7, null]) assert.throws(() => addressed('/api/boards/:id', input), /gives no "id"/, JSON.stringify(input));
+  assert.deepEqual([queryOf([3, 1, 2]), queryOf('a text'), queryOf(7)], ['', '', '']);
+});
+
+test('a part of the route is one the input itself gives, and not what every record has', () => {
+  for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) assert.throws(() => addressed(`/api/boards/:${name}`, { id: 7 }), new RegExp(`gives no "${name}"`), name);
+  assert.deepEqual(addressed('/api/boards/:constructor', { constructor: 'x' }), { path: '/api/boards/x', rest: {} });
+});
+
 test('what is left of the input of a route that reads is its query', () => {
   assert.equal(queryOf({ box: 'todo', search: 'a b' }), '?box=todo&search=a%20b');
   assert.equal(queryOf({ box: null }), '');

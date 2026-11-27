@@ -94,21 +94,28 @@ export function crowded(text: string): number[] {
 /** The parts of a path the input gives: `/api/boards/:id` names `id`. */
 export const placeholders = (path: string): string[] => [...path.matchAll(/:(\w+)/g)].map((match) => match[1] ?? '');
 
-/** The path with its parts filled from the input, and what is left of the input to send. */
-export function addressed(path: string, input: unknown): { path: string; rest: Record<string, unknown> | null } {
-  const given: Record<string, unknown> = input && typeof input === 'object' ? { ...(input as Record<string, unknown>) } : {};
+/** Data that has names: what a route takes its parts from, and what a query is made of. A list or a text has none. */
+const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * The path with its parts filled from the input, and what is left of the input to send. An input
+ * that is no record (a list, a text, a number) fills no part and is left whole. A part is one the
+ * input itself gives: `:constructor` is not found in what every record is made from.
+ */
+export function addressed(path: string, input: unknown): { path: string; rest: unknown } {
+  const given: Record<string, unknown> = isRecord(input) ? { ...input } : {};
   const filled = path.replace(/:(\w+)/g, (_all, name: string) => {
-    if (given[name] === undefined || given[name] === null) throw new Error(`the input gives no "${name}" for ${path}`);
+    if (!Object.hasOwn(given, name) || given[name] === undefined || given[name] === null) throw new Error(`the input gives no "${name}" for ${path}`);
     const part = encodeURIComponent(String(given[name]));
     delete given[name];
     return part;
   });
-  return { path: filled, rest: input === null || input === undefined ? null : given };
+  return { path: filled, rest: isRecord(input) ? given : input ?? null };
 }
 
-/** What is left of the input as a query, for a route that is only read. */
-export function queryOf(rest: Record<string, unknown> | null): string {
-  const pairs = Object.entries(rest ?? {}).filter(([, value]) => value !== undefined && value !== null);
+/** What is left of the input as a query, for a route that is only read: its names, and nothing of an input that has none. */
+export function queryOf(rest: unknown): string {
+  const pairs = Object.entries(isRecord(rest) ? rest : {}).filter(([, value]) => value !== undefined && value !== null);
   return pairs.length ? `?${pairs.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`).join('&')}` : '';
 }
 
