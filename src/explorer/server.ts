@@ -80,7 +80,18 @@ function page(request: IncomingMessage, response: ServerResponse, path: string, 
   // A browser asks for an icon whatever the page says: there is none, and that is no error of the page.
   if (path === '/favicon.ico') return void response.writeHead(204, SECURED).end();
   if (path !== '/' && path !== '/index.html') return void response.writeHead(404, TEXT).end('Not found: the explorer is one page, at /.\n');
-  response.writeHead(200, { ...SECURED, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : documentAt(options));
+  // Written before anything is said of it: a document that cannot be written is not answered as one.
+  const document = documentAt(options);
+  response.writeHead(200, { ...SECURED, 'content-type': 'text/html; charset=utf-8' }).end(request.method === 'HEAD' ? undefined : document);
+}
+
+/** What went wrong is said in the log of the server, and the answer says only that something did: as text for the page, as a refusal for the API. */
+function failing(response: ServerResponse, type: string, said: string): (error: unknown) => void {
+  return (error) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    if (!response.headersSent) response.writeHead(500, { ...SECURED, 'content-type': type });
+    response.end(said);
+  };
 }
 
 /** The server of an explorer: of its page, and of the API when a bench is given to run on. */
@@ -88,19 +99,14 @@ export function serverOf(options: Options, bench: Bench | null): Server {
   const api = bench ? apiOf(bench) : READ_ONLY;
   return createServer((request, response) => {
     const path = (request.url ?? '/').split('?')[0] ?? '/';
-    const failed = (error: unknown): void => {
-      console.error(error instanceof Error ? error.message : String(error));
-      if (!response.headersSent) response.writeHead(500, { ...SECURED, 'content-type': 'application/json' });
-      response.end(JSON.stringify({ refused: 'The server failed: see its log.' }));
-    };
-    if (!path.startsWith('/api/')) {
-      try {
-        page(request, response, path, options);
-      } catch (error) {
-        failed(error);
-      }
-      return;
+    if (path.startsWith('/api/')) {
+      const failed = failing(response, 'application/json', JSON.stringify({ refused: 'The server failed: see its log.' }));
+      return void api(request, path).then(({ status, body }) => response.writeHead(status, { ...SECURED, 'content-type': 'application/json' }).end(JSON.stringify(body)), failed);
     }
-    api(request, path).then(({ status, body }) => response.writeHead(status, { ...SECURED, 'content-type': 'application/json' }).end(JSON.stringify(body)), failed);
+    try {
+      page(request, response, path, options);
+    } catch (error) {
+      failing(response, TEXT['content-type'], 'The explorer could not be written: see the log of its server.\n')(error);
+    }
   });
 }

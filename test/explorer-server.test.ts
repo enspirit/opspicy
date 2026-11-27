@@ -2,6 +2,8 @@
 // it answers, and what it answers when its document cannot be written. A suite on disk, a server
 // of this process, and requests whose headers say what a browser would not let a page say.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { Server } from 'node:http';
 import type { Bench } from '../src/explorer/api.ts';
@@ -37,5 +39,25 @@ test('nothing it serves can be framed by another page, and every answer says so:
     assert.match(String(headers['content-security-policy']), /(^|; )frame-ancestors 'none'(;|$)/);
     assert.equal(headers['x-frame-options'], 'DENY');
     assert.deepEqual([headers['x-content-type-options'], headers['referrer-policy'], headers['cache-control']], ['nosniff', 'no-referrer', 'no-store']);
+  }
+});
+
+test('a document that cannot be written is answered as a failure, in a sentence, and never as a page: a report that is none, or not of the shape of one', async () => {
+  const report = join(root, 'last.json');
+  const withReport = serverOf(optionsOf([root, `--report=${report}`]), null);
+  const at = await listening(withReport);
+  try {
+    for (const written of ['not JSON', '{"format":"another"}', '{"format":"opspicy-report/1","operations":[null]}', '{"format":"opspicy-report/1","operations":[{"file":"boards/operations/CreateBoard.yml","cases":7}]}']) {
+      writeFileSync(report, written);
+      for (const method of ['GET', 'HEAD']) {
+        const answer = await over(at, method, '/');
+        assert.deepEqual([answer.status, answer.headers['content-type']], [500, 'text/plain; charset=utf-8'], `${method} with ${written}`);
+        assert.deepEqual(answer.body, { text: method === 'GET' ? 'The explorer could not be written: see the log of its server.\n' : '' }, written);
+      }
+    }
+    writeFileSync(report, JSON.stringify({ format: 'opspicy-report/1', when: '2026-11-27T07:30:00.000Z', narrowed: [], fast: true, stopped: false, operations: [] }));
+    assert.deepEqual(await over(at, 'GET', '/').then((one) => [one.status, one.headers['content-type']]), [200, 'text/html; charset=utf-8']);
+  } finally {
+    withReport.close();
   }
 });
