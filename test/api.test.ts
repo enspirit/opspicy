@@ -131,6 +131,15 @@ test('an operation is called once as an actor of the world, the route filled fro
   assert.equal((await asked(call(bench, { operation: 'op-Nothing', input: {} }))).status, 404);
 });
 
+test('who calls is somebody of the world, by their name: what every record has is nobody, and nothing is called', async () => {
+  const boards = async (): Promise<number> => (await call(bench, { operation: 'op-ListBoards' }).then((told) => told.body as Body)).body.length;
+  const before = await boards();
+  for (const actor of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+    assert.deepEqual(await asked(call(bench, { operation: 'op-CreateBoard', input: { name: 'Nobody\'s' }, actor })), { status: 400, body: { refused: `Nobody is called "${actor}" in the world.` } });
+  }
+  assert.equal(await boards(), before);
+});
+
 test('the review is written beside the specification, which still reads, and nothing else is', async () => {
   const told = await asked(Promise.resolve(review(bench, '# Specification review\n\n- specification: boards\n')));
   assert.deepEqual(told, { status: 200, body: { path: join(root, 'review.md') } });

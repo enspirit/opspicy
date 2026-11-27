@@ -102,7 +102,8 @@ export async function call(bench: Bench, asked: unknown): Promise<Told> {
   if (!operation) return refused(404, `The specification has no operation at "${String(ref)}".`);
   const actor = typeof wanted === 'string' ? wanted : performer(suite, operation);
   const held = credentialsOf(suite.model);
-  if (actor === undefined || !(actor in held)) return refused(400, actor === undefined ? `Nobody of the world is ${operation.agent}: say who calls.` : `Nobody is called "${actor}" in the world.`);
+  // Theirs by name, and not what every record has: `constructor` is nobody of the world.
+  if (actor === undefined || !Object.hasOwn(held, actor)) return refused(400, actor === undefined ? `Nobody of the world is ${operation.agent}: say who calls.` : `Nobody is called "${actor}" in the world.`);
   if (!bench.config.mayEmptyTheDatabase && operation.entry.method !== 'GET') return refused(403, `${PROTECTED}: only what is entered by GET is called on it.`);
   let sent: ReturnType<typeof addressed>;
   try {
