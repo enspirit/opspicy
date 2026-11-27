@@ -20,7 +20,7 @@ const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Arra
 /** A value read back from the browser, when it is a text; nothing otherwise. What a store gives back was written by a page, and not always by this one. */
 const asText = (value) => (typeof value === 'string' ? value : '');
 
-/** A store of the browser, read and written as JSON. One that refuses (a private window) is not an error: the page forgets. */
+/** A store of the browser, read and written as JSON. One that refuses (a private window, a store that is full) is not an error: the page forgets, and `set` says whether it kept. */
 const keep = (area) => ({
   get(key, fallback) {
     try {
@@ -33,8 +33,9 @@ const keep = (area) => ({
   set(key, value) {
     try {
       area.setItem(key, JSON.stringify(value));
+      return true;
     } catch {
-      /* refused: nothing is kept */
+      return false;
     }
   },
 });
@@ -43,15 +44,20 @@ function storeOf(name) {
   try {
     return keep(window[name]);
   } catch {
-    return keep({ getItem: () => null, setItem() {} });
+    return keep({
+      getItem: () => null,
+      setItem() {
+        throw new Error('this browser has no such store for this page');
+      },
+    });
   }
 }
 
 /** What outlives the tab: choices of how to read, never anything secret. */
 const local = storeOf('localStorage');
 
-/** Says something for a moment, at the foot of the window. */
-function toast(message) {
+/** Says something for a moment, at the foot of the window: a longer one for what must not be missed. */
+function toast(message, moment = 1800) {
   let said = $('#toast');
   if (!said) {
     said = document.createElement('div');
@@ -64,7 +70,7 @@ function toast(message) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => {
     said.hidden = true;
-  }, 1800);
+  }, moment);
 }
 
 /** Copies a text, and says so; where the browser refuses, says what to do instead. */

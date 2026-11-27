@@ -11,6 +11,19 @@ const META = JSON.parse($('#meta').textContent);
 const NOTES = `opspicy.notes:${META.name}`;
 let notes = notesKept(local.get(NOTES, {}));
 
+let toldNotKept = false;
+
+/**
+ * Writes the notes where the browser keeps them. Where it keeps nothing (a private window, a
+ * store that is full, a file in a browser that gives files none), the reader is told, once and
+ * for long enough to read it: notes typed for an hour must not be found gone at the next visit.
+ */
+function keepNotes() {
+  if (local.set(NOTES, notes) || toldNotKept || !Object.keys(notes).length) return;
+  toldNotKept = true;
+  toast('This browser keeps nothing for this page: your notes will be gone when it is closed. Copy the review before you leave.', 12000);
+}
+
 /** What an anchor names, as a note tells it: nothing when the specification has no such item. */
 function describe(ref) {
   const entry = byAnchor.get(ref);
@@ -31,7 +44,7 @@ function saveNote(ref, kind, text) {
   const item = (notes[ref] && notes[ref].item) || describe(ref);
   if (text.trim()) notes[ref] = { kind, text, ...(item ? { item } : {}) };
   else delete notes[ref];
-  local.set(NOTES, notes);
+  keepNotes();
   noteCount();
 }
 
@@ -40,7 +53,7 @@ function noteAboutNow(ref) {
   const item = describe(ref);
   if (!notes[ref] || !item) return;
   notes[ref] = { ...notes[ref], item };
-  local.set(NOTES, notes);
+  keepNotes();
 }
 
 /** The field a note is written in: its kind, its text, and the button that deletes it. */

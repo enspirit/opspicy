@@ -93,7 +93,7 @@ function clearNotes(button) {
     return;
   }
   notes = {};
-  local.set(NOTES, notes);
+  keepNotes();
   noteCount();
   for (const row of $$('tr.note-row')) row.remove();
   for (const box of $$('.pagenote')) box.remove();

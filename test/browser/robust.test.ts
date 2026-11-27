@@ -78,3 +78,38 @@ test('a script that throws while the page loads leaves a page that reads as with
     await browser.close();
   }
 });
+
+/** What a browser does when it keeps nothing for a page: it has no store to give, or the store it gives takes nothing more. */
+const REFUSALS = {
+  'has no store': () => {
+    for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(window, name, { get: () => { throw new DOMException('denied', 'SecurityError'); } });
+  },
+  'has a store that is full': () => {
+    Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  },
+};
+
+for (const [refusal, refuse] of Object.entries(REFUSALS)) {
+  test(`a browser that ${refusal} breaks nothing, and the reader is told, once, that the notes will not be kept`, async () => {
+    const browser = await launch();
+    try {
+      const reader = await readerOf(browser, built);
+      await reader.context.addInitScript(refuse);
+      await reader.page.goto(`${built.url}#op-CreateBoard`);
+      await reader.page.click('#clause-CreateBoard-ReqPre-2 .rb.nt');
+      await reader.page.keyboard.type('A');
+      const toast = reader.page.locator('#toast');
+      assert.equal(await toast.innerText(), 'This browser keeps nothing for this page: your notes will be gone when it is closed. Copy the review before you leave.');
+      assert.equal(await reader.page.locator('#note-count').innerText(), '1');
+      // Told once: the sentence is not said again at each letter.
+      await toast.evaluate((said) => (said.textContent = 'said, and read'));
+      await reader.page.keyboard.type(' note that is typed all the same.');
+      assert.equal(await toast.innerText(), 'said, and read');
+      await reader.page.evaluate(() => (location.hash = '#review'));
+      assert.match(await reader.page.locator('#review-md').inputValue(), /\nA note that is typed all the same\.\n$/);
+      assert.deepEqual(reader.errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
