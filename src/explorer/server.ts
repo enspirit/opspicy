@@ -61,12 +61,14 @@ async function jsonOf(request: IncomingMessage): Promise<{ asked: unknown } | To
   }
 }
 
-/** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs or an operation is called. */
-function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told> {
+/**
+ * One at a time. A call changes the state a case is judged on, and a case puts back the state a
+ * call was made on: whatever reaches the system is alone to do so, and what is asked meanwhile
+ * is refused.
+ */
+function oneAtATime(): (work: () => Promise<Told>) => Promise<Told> {
   let busy = false;
-  // A call changes the state a case is judged on, and a case puts back the state a call was made
-  // on: whatever reaches the system is alone to do so.
-  const alone = async (work: () => Promise<Told>): Promise<Told> => {
+  return async (work) => {
     if (busy) return refused(409, 'A case is being run, or an operation called: one at a time.');
     busy = true;
     try {
@@ -75,6 +77,11 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
       busy = false;
     }
   };
+}
+
+/** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs or an operation is called. */
+function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told> {
+  const alone = oneAtATime();
   return async (request, path) => {
     if (!ownPage(request.headers.host, request.headers.origin)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
     const asked = `${request.method} ${path}`;
