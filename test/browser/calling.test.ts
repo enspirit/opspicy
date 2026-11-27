@@ -100,6 +100,24 @@ test('the connection keeps the target in the browser, and the token and the head
   assert.match(kept[1]!, /key-456/);
 });
 
+test('Enter in a field of the connection saves it, as Save does; Cancel and Esc close it and keep nothing', async () => {
+  await calling('CreateBoard');
+  const kept = (): Promise<(string | null)[]> => reader.page.evaluate(() => [(document.querySelector('#conf') as HTMLDialogElement).open ? 'open' : 'closed', localStorage.getItem('opspicy.target:boards'), sessionStorage.getItem('opspicy.token:boards')]);
+  for (const leave of ['Escape', 'Cancel']) {
+    await reader.page.click('.side button[data-conf]');
+    await reader.page.fill('#c-target', 'http://localhost:3000');
+    await reader.page.fill('#c-token', 'tok-typed');
+    await (leave === 'Cancel' ? reader.page.click('#conf button[value=cancel]') : reader.page.press('#c-token', leave));
+    assert.deepEqual(await kept(), ['closed', null, null], leave);
+  }
+  await reader.page.click('.side button[data-conf]');
+  await reader.page.fill('#c-token', 'tok-typed');
+  await reader.page.fill('#c-target', 'http://localhost:3000');
+  await reader.page.press('#c-target', 'Enter');
+  assert.deepEqual(await kept(), ['closed', '"http://localhost:3000"', '"tok-typed"']);
+  assert.equal(await reader.page.innerText('#conf-state'), 'localhost:3000');
+});
+
 test('a call is sent straight to the target and its answer shown; the command copied says the same, with a variable for each secret', async () => {
   const panel = await calling('CreateBoard');
   await connect(keeper.origin, 'tok-123', 'X-Api-Key: key-456');

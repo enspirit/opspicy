@@ -100,7 +100,7 @@ const CONNECTION = `<dialog id="conf" aria-labelledby="conf-t"><form method="dia
   <label>Token, sent as <span class="mono">Authorization: Bearer</span><input type="password" id="c-token" autocomplete="off"></label>
   <label>Other headers, a line each, as <span class="mono">Name: value</span><textarea id="c-headers" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
   <p class="err s" id="c-problem" role="alert"></p>
-  <div class="bar"><button class="tb" value="cancel" formnovalidate>Cancel</button><button class="tb primary" value="save">Save</button></div>
+  <div class="bar"><button type="button" class="tb" value="cancel">Cancel</button><button class="tb primary" value="save">Save</button></div>
 </form></dialog>`;
 
 /** A JSON text that cannot close the script it sits in, nor break the line it is read from. */

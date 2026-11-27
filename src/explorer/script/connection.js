@@ -38,9 +38,11 @@ function openConnection() {
   dialog.showModal();
 }
 
-/** Keeps what the dialog says, unless a line of its headers is none: then it says which, and stays open. */
+/**
+ * Keeps what the dialog says, unless a line of its headers is none: then it says which, and stays
+ * open. Save is the one button that submits, so Enter in a field saves; Cancel and Esc close and keep nothing.
+ */
 function saveConnection(event) {
-  if (!event.submitter || event.submitter.value !== 'save') return;
   const { headers, problems } = headersOf($('#c-headers').value);
   if (problems.length) {
     event.preventDefault();
@@ -57,6 +59,7 @@ $('form', dialog).addEventListener('submit', saveConnection);
 
 document.addEventListener('click', (event) => {
   if (event.target.closest('button[data-conf]')) openConnection();
+  else if (event.target.closest('#conf button[value=cancel]')) dialog.close();
 });
 
 sayConnection();
