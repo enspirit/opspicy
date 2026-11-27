@@ -39,28 +39,30 @@ test('asked for what fails only, an operation that passes is not told, and of an
   assert.doesNotMatch(lines, /a member makes one|ReqPost|no counterexample/);
 });
 
-test('what put a case where it starts is told with how long it took: the Background it was set in when its call is, the waits for the server with everything else', () => {
-  const heard: Heard[] = [{ doing: 'waits for the server', ms: 40 }, { doing: 'sets the Background', seed: 'test/base', ms: 1840 }, ...wire.slice(0, 3), { doing: 'waits for the server', ms: 25 }, wire[3]!];
+test('each line of what a case did begins with how long that step took: the Background it was set in and its call, and with everything else the waits for the server', () => {
+  const heard: Heard[] = [{ doing: 'waits for the server', ms: 40 }, { doing: 'sets the Background', seed: 'test/base', ms: 1840 }, { ...wire[0]!, ms: 12 }, { ...wire[1]!, ms: 3 }, { ...wire[2]!, ms: 7 }, { doing: 'waits for the server', ms: 25 }, wire[3]!];
   assert.deepEqual(wireLines(heard, 'info'), []);
-  assert.deepEqual(wireLines(heard, 'debug').slice(0, 2), ['      · the Background test/base is set  in 1.8 s', '      → POST /api/boards  as member']);
+  assert.deepEqual(wireLines(heard, 'debug').slice(0, 3), ['    1.8 s  · the Background test/base is set', '     7 ms  → POST /api/boards  as member', '               {']);
   assert.doesNotMatch(wireLines(heard, 'debug').join('\n'), /at rest|signs in|observes/);
-  assert.deepEqual(wireLines(heard, 'trace').filter((line) => line.startsWith('      ·')), [
-    '      · the server is at rest  in 40 ms',
-    '      · the Background test/base is set  in 1.8 s',
-    '      · member signs in: POST /api/auth/login ← 200',
-    '      · member observes, before: GET /api/boards ← 200 []',
-    '      · the server is at rest  in 25 ms',
-    '      · admin observes, after: GET /api/boards ← 403 null',
+  assert.deepEqual(wireLines(heard, 'trace').filter((line) => /^ +(\S+ m?s  )?[·→←]/.test(line)), [
+    '    40 ms  · the server is at rest',
+    '    1.8 s  · the Background test/base is set',
+    '    12 ms  · member signs in: POST /api/auth/login ← 200',
+    '     3 ms  · member observes, before: GET /api/boards ← 200 []',
+    '     7 ms  → POST /api/boards  as member',
+    '           ← 201',
+    '    25 ms  · the server is at rest',
+    '           · admin observes, after: GET /api/boards ← 403 null',
   ]);
   const told = operationLines({ operation, outcomes: [{ kase: operation.cases[0]!, findings: [], ms: 12, wire: heard }], gaps: [] }, 'debug').join('\n');
-  assert.match(told, /✓ example: a member makes one\n +· the Background test\/base is set {2}in 1\.8 s\n +→ POST \/api\/boards/);
+  assert.match(told, /✓ example: a member makes one\n {4}1\.8 s {2}· the Background test\/base is set\n {5}7 ms {2}→ POST \/api\/boards/);
 });
 
 test('the wire of a case is its own call, laid out, when asked; and every call around it when asked for all', () => {
   assert.deepEqual(wireLines(wire, 'info'), []);
-  assert.deepEqual(wireLines(wire, 'debug'), ['      → POST /api/boards  as member', '          {', '            "name": "x"', '          }', '      ← 201', '          {', '            "id": 5001,', '            "name": "x"', '          }']);
+  assert.deepEqual(wireLines(wire, 'debug'), ['           → POST /api/boards  as member', '               {', '                 "name": "x"', '               }', '           ← 201', '               {', '                 "id": 5001,', '                 "name": "x"', '               }']);
   const all = wireLines(wire, 'trace');
-  assert.deepEqual([all[0], all[1], all.at(-1)], ['      · member signs in: POST /api/auth/login ← 200', '      · member observes, before: GET /api/boards ← 200 []', '      · admin observes, after: GET /api/boards ← 403 null']);
+  assert.deepEqual([all[0], all[1], all.at(-1)], ['           · member signs in: POST /api/auth/login ← 200', '           · member observes, before: GET /api/boards ← 200 []', '           · admin observes, after: GET /api/boards ← 403 null']);
   assert.doesNotMatch(all.join('\n'), /secret/);
   assert.match(operationLines(ran([]), 'debug').join('\n'), /✓ example: a member makes one\n +→ POST \/api\/boards {2}as member/);
 });

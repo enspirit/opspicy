@@ -51,7 +51,7 @@ What of the suite is run, and how much of it is told, is asked through the envir
 | `ROBUST=no\|only\|generated` | Only the examples; only the counterexamples; only those the conditions give. |
 | `FAILFAST=yes` | Stops at the first case that fails. |
 | `FAST=yes` | [The fast run](#two-runs); `--fast` says the same. |
-| `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, with how long putting the database in that seed took, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest and how long it lasted, who signed in, and what each route of the state told whom, before and after. What is sent and answered to sign in is never shown. `WARN` tells only the cases that fail. |
+| `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest, who signed in, and what each route of the state told whom, before and after. Each of these lines begins with how long that step took: putting the database in the seed, a wait, a call. What is sent and answered to sign in is never shown. `WARN` tells only the cases that fail. |
 
 They combine: `O=boards ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood (`ROBUST=maybe`) stops the run before anything is called, and so does asking for what no case is. A run that was narrowed says so in its last lines.
 

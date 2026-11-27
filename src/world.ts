@@ -26,6 +26,8 @@ export interface Called extends Answer {
   method: string;
   path: string;
   sent?: unknown;
+  /** How long it took to be answered. */
+  ms?: number;
 }
 
 /** Who is told of each call a browser makes: nobody, unless a run asks to see them. */
@@ -62,10 +64,11 @@ export function browser({ api, originHeader }: Configuration, origin: string, he
     const headers: Record<string, string> = { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join('; ') };
     if (originHeader) headers[originHeader] = origin;
     if (body !== undefined) headers['content-type'] = 'application/json';
+    const started = Date.now();
     const response = await fetch(`${api}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
     remember(jar, response.headers.getSetCookie());
     const answer = { status: response.status, body: await bodyOf(response) };
-    hears?.({ method, path, sent: body, ...answer });
+    hears?.({ method, path, sent: body, ...answer, ms: Date.now() - started });
     return answer;
   };
   return { call };

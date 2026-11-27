@@ -23,20 +23,24 @@ const clauseLine = (clause: Clause): string => `  ${clause.kind.padEnd(7)} ${cla
 /** A case that takes a second or more says so: it waited for something. */
 const slow = (ms: number): string => (ms >= 1000 ? dim(`  ${(ms / 1000).toFixed(1)} s`) : '');
 
-/** What was sent or answered, laid out to be read; nothing for nothing. */
-const laid = (value: unknown): string[] => (value === undefined || value === null ? [] : (typeof value === 'string' ? value : JSON.stringify(value, null, 2)).split('\n').map((line) => `          ${line}`));
-
-/** The call of the case: what it sent, and what it was answered. */
-const called = (one: Exchange): string[] => [`      → ${one.method} ${one.path}${dim(`  as ${one.who}`)}`, ...laid(one.sent), `      ← ${one.status}`, ...laid(one.body)];
-
-/** A call around it, in a line: who observed what. What is sent and answered to sign in is not shown. */
-const around = (one: Exchange): string => dim(`      · ${one.who} ${one.doing}: ${one.method} ${one.path} ← ${one.status}${one.doing === 'signs in' ? '' : ` ${JSON.stringify(one.body)}`}`);
-
 const took = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+
+/** How a line of what a case did begins: how long that took, in a column of its own, empty for a line that goes on with the one above. */
+const timed = (ms?: number): string => `${(ms === undefined ? '' : took(ms)).padStart(9)}  `;
+
+/** What was sent or answered, laid out to be read; nothing for nothing. */
+const laid = (value: unknown): string[] => (value === undefined || value === null ? [] : (typeof value === 'string' ? value : JSON.stringify(value, null, 2)).split('\n').map((line) => `${timed()}    ${line}`));
+
+/** The call of the case: how long it took, what it sent, and what it was answered. */
+const called = (one: Exchange): string[] => [`${dim(timed(one.ms))}→ ${one.method} ${one.path}${dim(`  as ${one.who}`)}`, ...laid(one.sent), `${timed()}← ${one.status}`, ...laid(one.body)];
+
+/** A call around it, in a line: how long it took, and who observed what. What is sent and answered to sign in is not shown. */
+const around = (one: Exchange): string => dim(`${timed(one.ms)}· ${one.who} ${one.doing}: ${one.method} ${one.path} ← ${one.status}${one.doing === 'signs in' ? '' : ` ${JSON.stringify(one.body)}`}`);
+
 const isStep = (one: Heard): one is Step => !('method' in one);
 
-/** A step that put the case where it starts, in a line: the Background set, the server waited for, and how long it took. */
-const step = (one: Step): string => dim(`      · ${one.doing === 'sets the Background' ? `the Background ${one.seed} is set` : 'the server is at rest'}  in ${took(one.ms)}`);
+/** A step that put the case where it starts, in a line: how long it took, and what it was, the Background set or the server waited for. */
+const step = (one: Step): string => dim(`${timed(one.ms)}· ${one.doing === 'sets the Background' ? `the Background ${one.seed} is set` : 'the server is at rest'}`);
 
 const line = (one: Heard): string[] => (isStep(one) ? [step(one)] : one.doing === 'calls' ? called(one) : [around(one)]);
 
