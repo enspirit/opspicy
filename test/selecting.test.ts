@@ -17,7 +17,7 @@ const written = (file: string, name: string, entry: string) =>
     input: 'Any',
     ReqPre: ['the requester is signed in', { 'it has a name': 'true' }],
     examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { id: 1 }, then: 200 }],
-    counterexamples: [{ when: 'the name is blank', for: 'it has a name', given: 'test/base, as member', input: { id: 1 }, then: 400 }],
+    counterexamples: [{ when: 'the name is blank', for: 'it has a name', given: 'test/base, as member', input: { id: 1 }, then: '400 boards.nameRequired' }],
   }, model).operation;
 const operations = [written('boards/operations/CreateBoard.yml', 'CreateBoard', 'POST /api/boards'), written('boards/operations/DeleteBoard.yml', 'DeleteBoard', 'DELETE /api/boards/:id'), written('prompts/operations/DeletePrompt.yml', 'DeletePrompt', 'DELETE /api/prompts/:id')];
 const asking = (env: Record<string, string>) => askedOf(env).asked;

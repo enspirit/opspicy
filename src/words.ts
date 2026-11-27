@@ -4,7 +4,7 @@ import { citizenOf, listOf, sentenceOf } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines } from './lines.ts';
 import { RESERVED, definitionsUsed } from './naming.ts';
-import { signatureOf, violatedOf } from './notation.ts';
+import { NO_REFUSAL, refuses, signatureOf, violatedOf } from './notation.ts';
 import { sameSentence } from './suite.ts';
 import type { Condition, Definition, DefinitionKind, Type } from './suite.ts';
 
@@ -66,6 +66,7 @@ function conditionOf(item: unknown, area: string, at: number, problems: Problems
     if (!formaldef) throw new Error(`condition "${description}" says its "formaldef": what several operations say in the same words is decided once`);
     if (mark) problems.push(`condition "${description}" says no mark: the clause that says it does`);
     const violated = raw.violated === undefined ? undefined : violatedOf(raw.violated);
+    if (violated && !refuses(violated.then)) problems.push(`condition "${description}": "violated": ${NO_REFUSAL}`);
     return { name: name ?? `${area}/conditions/${at + 1}`, description, formaldef, area, source, ...(violated ? { violated } : {}) };
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));

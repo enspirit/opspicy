@@ -69,6 +69,8 @@ test('what a specification says wrong is told, with its file', () => {
     [{ examples: [{ given: 'test/base, as member', then: 201 }] }, /a case says "when"/],
     [{ counterexamples: [{ when: 'x', given: 'test/base, as member', then: 400 }] }, /says which precondition it is "for"/],
     [{ counterexamples: [{ when: 'x', for: 'something else', given: 'test/base, as member', then: 400 }] }, /is not a precondition of the operation/],
+    [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: 400 }] }, /f\.yml: counterexample "no name": "then": what is answered is a refusal: a status of 400 or more, and its code, as in "400 boards\.nameRequired"/],
+    [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: '200 boards.nameRequired' }] }, /counterexample "no name": "then": what is answered is a refusal/],
     [{ entry: 'PUT /api/boards/:id' }, /takes id from the input/],
     [{ ReqTrig: [{ 'on the clock': 'true' }] }, /ReqTrig "on the clock" is told, and has no formaldef/],
     [{ ReqPost: [{ description: 'x', means: 'true' }] }, /ReqPost: "means" is not something it says in its long form/],
@@ -82,6 +84,11 @@ test('what a specification says wrong is told, with its file', () => {
     [{ examples: [{ ...WRITTEN.examples[0], and: { 'it is kept': 'true' } }] }, /f\.yml: example "a member makes one": "and" says a list, got \{"it is kept":"true"\}/],
   ];
   for (const [change, told] of cases) assert.match(problemsOf(change).join('\n'), told);
+});
+
+test('an example says the status it is answered with, whatever it is, and a counterexample that cannot say "then" is told once', () => {
+  assert.deepEqual(operationOf('f.yml', { ...WRITTEN, examples: [{ ...WRITTEN.examples[0], then: 404 }] }, model).problems, []);
+  assert.deepEqual(operationOf('f.yml', { ...WRITTEN, counterexamples: [{ ...WRITTEN.counterexamples[0], then: 'refused' }] }, model).problems, ['f.yml: counterexample "no name": then: expected a status, and the code of a refusal, as in "400 boards.nameRequired", got "refused"']);
 });
 
 test('a key that says nothing is an empty list, and so is one that is absent', () => {

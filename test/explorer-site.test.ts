@@ -41,7 +41,7 @@ const SUITE = suiteOf({
     '    for: it has a name',
     '    given: test/base, as member',
     "    input: { id: 1, name: '' }",
-    '    then: 400',
+    '    then: 400 boards.nameRequired',
     '',
   ].join('\n'),
 });

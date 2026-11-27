@@ -45,7 +45,7 @@ const { operation, problems: inOperation } = operationOf(
     ReqPost: [{ '(x) it is listed': 'true' }, { '(+) it is in the database': 'db.boards != null' }],
     ReqTrig: ['when a member asks'],
     examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201, and: [{ 'it is theirs': 'output.id > 0' }] }],
-    counterexamples: [{ when: 'the name is blank', for: 'the name is not blank', given: 'test/base, as member', input: { name: ' ' }, then: 400 }],
+    counterexamples: [{ when: 'the name is blank', for: 'the name is not blank', given: 'test/base, as member', input: { name: ' ' }, then: '400 boards.nameRequired' }],
   },
   model,
 );
@@ -166,7 +166,7 @@ test('the search finds every page and every citizen at its address, clauses and 
     { h: 'clause-CreateBoard-DomPre-1', k: 'Clause', n: 'the name is not blank', x: 'DomPre · refused when the name is blank', c: "trim(input.name) != ''", ctx: 'CreateBoard', a: 'boards', w: 'DomPre 1' },
     { h: 'clause-CreateBoard-ReqTrig-1', k: 'Clause', n: 'when a member asks', x: 'ReqTrig', c: '', ctx: 'CreateBoard', a: 'boards', w: 'ReqTrig 1' },
     { h: 'case-CreateBoard-examples-1', k: 'Case', n: 'a member makes one', x: 'example · member · test/base · 201 · it is theirs · {"name":"x"}', c: 'output.id > 0', ctx: 'CreateBoard', a: 'boards', w: 'example 1' },
-    { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample 1' },
+    { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 boards.nameRequired · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample 1' },
     { h: 'agent-Member', k: 'Agent', n: 'Member', x: 'Somebody who signed in.', c: '', ctx: '', q: 'Somebody who signed in.' },
     { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · GET /api/boards', c: '', ctx: 'State and world', q: 'What boards is.' },
     { h: 'relation-boards', k: 'Relation', n: 'db.boards', x: 'The boards as they are kept. · boards · name', c: '', ctx: 'State and world', q: 'The boards as they are kept.' },

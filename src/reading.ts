@@ -5,7 +5,7 @@ import { a, listOf, record, sentenceOf, text } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
 import { readsDatabase } from './naming.ts';
-import { entryOf, givenOf, marked, placeholders, thenOf } from './notation.ts';
+import { NO_REFUSAL, entryOf, givenOf, marked, placeholders, refuses, thenOf } from './notation.ts';
 import { SAID, TRIGGER, isA, isPre, named, sameSentence } from './suite.ts';
 import type { Case, Clause, ClauseKind, Mark, Model, Operation } from './suite.ts';
 
@@ -84,6 +84,8 @@ function caseProblems(kase: Case, operation: Pick<Operation, 'agent' | 'clauses'
   if (kase.kind === 'example' && kase.for) found.push('only a counterexample is "for" a precondition');
   if (kase.kind === 'counterexample' && !kase.for) found.push('a counterexample says which precondition it is "for"');
   if (kase.kind === 'counterexample' && kase.for && !operation.clauses.some((clause) => isPre(clause) && sameSentence(clause.description, kase.for ?? ''))) found.push(`it is for "${kase.for}", which is not a precondition of the operation`);
+  // A status of 0 is a `then` that could not be read, which is told already.
+  if (kase.kind === 'counterexample' && kase.then.status && !refuses(kase.then)) found.push(`"then": ${NO_REFUSAL}`);
   if (kase.kind === 'counterexample' && kase.and.length) found.push('a refusal changes nothing: there is no "and" to a counterexample');
   return found.map((problem) => `${kase.kind} "${kase.description}": ${problem}`);
 }

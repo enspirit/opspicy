@@ -28,6 +28,12 @@ export function thenOf(text: unknown): Then {
   return code ? { status: Number(status), code } : { status: Number(status) };
 }
 
+/** Whether an answer is a refusal, as a specification says one: a status of 400 or more, and the code it is refused with. */
+export const refuses = (then: Then): boolean => then.status >= 400 && Boolean(then.code);
+
+/** What a counterexample, or a condition that is violated, says instead of a refusal. */
+export const NO_REFUSAL = 'what is answered is a refusal: a status of 400 or more, and its code, as in "400 boards.nameRequired"';
+
 /** `as visitor -> 401 auth.signedOut` */
 export function violatedOf(text: unknown): { actor: string; then: Then } {
   const [, actor, then] = String(text ?? '').match(/^\s*as\s+(\w+)\s*->\s*(.+)$/) ?? [];

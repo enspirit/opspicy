@@ -133,7 +133,7 @@ test('what is said of the state, of the world and in the words is told where it 
     /world\.yml: actor "a" is a "Ghost", which is not an agent of agents\.yml/, /world\.yml: actor "b" says the agent they are: "is"/, /world\.yml: actor "c": "with" is what they sign in with/, /world\.yml: "requester" is who calls/,
     /state\.yml: state "me": observed by a GET route/, /state "db": the name is taken/, /state\.yml: state "boards" says its "description"/, /state\.yml: relation "users"/, /state\.yml: "extra" is not something it says/,
     /boards\/predicates\.yml: a predicate says its "name", its "description" and its "formaldef", got \{"signedIn":"me != null"\}/, /boards\/predicates\.yml: predicate "Sees\(id\)": expected a name, and what it is given/,
-    /condition "x": nobody is called "ghost" in the world/, /boards\/conditions\.yml: condition "no formaldef" says its "formaldef"/, /boards\/conditions\.yml: condition "marked" says no mark/, /condition "X" is said twice: its formaldef is given once/,
+    /condition "x": nobody is called "ghost" in the world/, /boards\/conditions\.yml: condition "x": "violated": what is answered is a refusal: a status of 400 or more, and its code/, /boards\/conditions\.yml: condition "no formaldef" says its "formaldef"/, /boards\/conditions\.yml: condition "marked" says no mark/, /condition "X" is said twice: its formaldef is given once/,
   ];
   for (const one of expected) assert.match(told, one);
 });
