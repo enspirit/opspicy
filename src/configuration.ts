@@ -4,12 +4,14 @@
 //
 //   // config.ts
 //   import type { Configure } from '/opt/opspicy/src/configuration.ts';   // where the image has it
+//   import type { Configure } from '@enspirit/opspicy';                   // or: the package, installed
 //   const configure: Configure = ({ env, dbagent }) => ({ api: env('API'), … });
 //   export default configure;
 //
 // The file imports the type only: what it needs at run time it is handed, as a kit. And this
 // file imports nothing but what Node has, so a suite's `config.ts` is type-checked with Node's
-// types and no other.
+// types and no other. It is what the package exports, and the one file it declares the types of
+// (tsconfig.types.json).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
