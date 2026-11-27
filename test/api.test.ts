@@ -103,6 +103,15 @@ test('what an example alone also shows is a clause with an address: when it does
   assert.match(documentAt(optionsOf([other])), /<span class="also" id="clause-ListBoards-examples-1-and-1" data-source="boards\/observations\/ListBoards\.yml:\d+">/);
 });
 
+test('what did not hold is told in the suite\'s own words, with nothing of what was answered: that is in the log, as the runner tells it', async () => {
+  const other = boardsSuite();
+  const file = join(other, 'specification/boards/operations/CreateBoard.yml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('then: 201', 'then: 200'));
+  const { body } = await asked(run({ ...bench, root: other }, { case: 'case-CreateBoard-examples-1' }));
+  assert.deepEqual([body.result, body.failed], ['failed', [{ says: 'answered 201 where 200 is said' }]]);
+  assert.ok(body.log.some((line: string) => /^ +answered 201 where 200 is said: \{"id":2,"name":"Suppliers"\}$/.test(line)));
+});
+
 test('a case that sends what the world holds is told without it: what was sent, what was answered, and the log', async () => {
   const { body } = await asked(run(bench, { case: 'case-Enter-examples-1' }));
   assert.deepEqual([body.result, body.request], ['passed', { actor: 'visitor', method: 'POST', path: '/login', sent: { name: '•••', password: '•••' } }]);
@@ -169,7 +178,7 @@ test('nothing is run from the page of a suite that cannot be read, as the runner
   rmSync(notes);
   writeFileSync(renaming, `${readFileSync(renaming, 'utf8')}nonsense: true\n`);
   writeFileSync(entering, 'name: [Enter\n');
-  assert.deepEqual([readSuite(other).problems.some((problem) => problem.startsWith(`${entering}: `)), readSuite(other).problems.some((problem) => problem.startsWith('boards/operations/Enter.yml: '))], [true, true]);
+  assert.deepEqual(readSuite(other).problems.map((problem) => problem.slice(0, problem.indexOf(': '))).filter((file, at, all) => all.indexOf(file) === at), ['boards/operations/Enter.yml', 'boards/operations/RenameBoard.yml']);
   const own = await asked(run(there, { case: 'case-RenameBoard-examples-1' }));
   assert.deepEqual([own.status, /RenameBoard\.yml: the operation: "nonsense" is not something a specification says/.test(own.body.refused), keeper.seeded()], [400, true, seeded]);
   assert.deepEqual((await asked(run(there, { case: 'case-CreateBoard-examples-1' }))).body.result, 'passed');

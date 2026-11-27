@@ -1,7 +1,6 @@
 // What a page asks of the served explorer, found in the suite: tables of what is asked, and of
 // what is found or refused. Pure: the suite of the example is read once, and given.
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { callAsked, isTold, runAsked, stopping } from '../src/explorer/asking.ts';
 import type { Told } from '../src/explorer/asking.ts';
@@ -27,7 +26,7 @@ test('a run is asked by the anchor of a case, in a mode: the one asked, that of 
     [{ case: 'case-ListBoards-examples-1' }, null, ['ListBoards', 'a member reads the boards of the seed', 'fast']],
   ];
   for (const [asked, last, expected] of cases) {
-    const found = runAsked(suite, root, asked, last);
+    const found = runAsked(suite, asked, last);
     assert.deepEqual(isTold(found) ? found : [found.operation.name, found.kase.description, found.mode], expected, JSON.stringify(asked));
   }
 });
@@ -46,34 +45,32 @@ test('what is not asked as a run, or names no case, is refused with why', () => 
     [['case-CreateBoard-examples-1'], [400, HOW]],
     [null, [400, HOW]],
   ];
-  for (const [asked, expected] of cases) assert.deepEqual(refusal(runAsked(suite, root, asked, null)), expected, JSON.stringify(asked));
+  for (const [asked, expected] of cases) assert.deepEqual(refusal(runAsked(suite, asked, null)), expected, JSON.stringify(asked));
 });
 
-test('nothing is run of a suite that cannot be read, as the runner runs nothing of it: any problem stops a case, but one of the file of another operation', () => {
-  const parsed = `${join(root, 'specification', rename.file)}: Nested mappings are not allowed in compact mappings at line 3, column 14`;
+test('nothing is run of a suite that cannot be read, as the runner asked for that operation alone runs nothing of it: any problem stops a case, but one of the file of another operation', () => {
   const cases: [string, string[], string[]][] = [
     ['none', [], []],
-    ['of its own file', [`${create.file}: "entry" is missing`], [`${create.file}: "entry" is missing`]],
-    ['of its own file, which could not be parsed', [parsed.replace(rename.file, create.file)], [parsed.replace(rename.file, create.file)]],
-    ['of the file of another operation', [`${rename.file}: "entry" is missing`, `${enter.file}: line 9: an empty line sets a case apart from the one before`, parsed], []],
-    ['of a file whose name ends as its own does', [`x${create.file}: "entry" is missing`, `other/${create.file}: x`], [`x${create.file}: "entry" is missing`, `other/${create.file}: x`]],
-    ['that names the file of another inside its sentence', [`world.yml: actor "x" says ${rename.file}: nothing`], [`world.yml: actor "x" says ${rename.file}: nothing`]],
+    ['of its own file', [`${create.file}: "entry" is missing`, `${create.file}: Nested mappings are not allowed in compact mappings at line 3, column 14`], [`${create.file}: "entry" is missing`, `${create.file}: Nested mappings are not allowed in compact mappings at line 3, column 14`]],
+    ['of the file of another operation', [`${rename.file}: "entry" is missing`, `${enter.file}: line 9: an empty line sets a case apart from the one before`], []],
+    ['of a file no operation of the suite is written in, whatever its name ends as', [`x${create.file}: "entry" is missing`, `other/${create.file}: x`], [`x${create.file}: "entry" is missing`, `other/${create.file}: x`]],
+    ['that names the file of another inside its sentence, or from somewhere else', [`world.yml: actor "x" says ${rename.file}: nothing`, `/a/suite/specification/${rename.file}: x`], [`world.yml: actor "x" says ${rename.file}: nothing`, `/a/suite/specification/${rename.file}: x`]],
     ['of what the suite says of itself', ['world.yml: actor "member" says the agent they are: "is"', 'areas.yml: boards/ is not an area it describes'], ['world.yml: actor "member" says the agent they are: "is"', 'areas.yml: boards/ is not an area it describes']],
-    ['of the words, the types, and two files of one name', ['function "board": it is true or false', 'the types: x', 'two files specify the operation "RenameBoard"'], ['function "board": it is true or false', 'the types: x', 'two files specify the operation "RenameBoard"']],
+    ['of the words, the types, two files of one name, two cases at one address', ['function "board": it is true or false', 'the types: x', 'two files specify the operation "RenameBoard"', 'the cases "a" and "b" are at the same address: name one otherwise'], ['function "board": it is true or false', 'the types: x', 'two files specify the operation "RenameBoard"', 'the cases "a" and "b" are at the same address: name one otherwise']],
   ];
-  for (const [what, problems, expected] of cases) assert.deepEqual(stopping(withProblems(...problems), create, root), expected, what);
-  const stopped = runAsked(withProblems('notes.txt is not read: a specification holds its areas', 'the types: x', `${rename.file}: y`), root, { case: 'case-CreateBoard-examples-1' }, null);
+  for (const [what, problems, expected] of cases) assert.deepEqual(stopping(withProblems(...problems), create), expected, what);
+  const stopped = runAsked(withProblems('notes.txt is not read: a specification holds its areas', 'the types: x', `${rename.file}: y`), { case: 'case-CreateBoard-examples-1' }, null);
   assert.deepEqual(refusal(stopped), [400, 'The specification cannot be read, and nothing of it is run until it is: notes.txt is not read: a specification holds its areas (and 1 more)']);
-  assert.equal(isTold(runAsked(withProblems(`${rename.file}: y`), root, { case: 'case-CreateBoard-examples-1' }, null)), false);
-  assert.deepEqual(refusal(runAsked(withProblems(`${rename.file}: y`), root, { case: 'case-RenameBoard-examples-1' }, null)), [400, `The specification cannot be read, and nothing of it is run until it is: ${rename.file}: y`]);
+  assert.equal(isTold(runAsked(withProblems(`${rename.file}: y`), { case: 'case-CreateBoard-examples-1' }, null)), false);
+  assert.deepEqual(refusal(runAsked(withProblems(`${rename.file}: y`), { case: 'case-RenameBoard-examples-1' }, null)), [400, `The specification cannot be read, and nothing of it is run until it is: ${rename.file}: y`]);
 });
 
 test('an anchor that names two cases, or two operations, runs and calls neither: a name one gives itself may be another\'s', () => {
   const named = (kase: Case, name: string): Case => ({ ...kase, name });
   const twice: Suite = { ...suite, operations: suite.operations.map((one) => (one === create || one === rename ? { ...one, cases: [named(one.cases[0]!, 'happy path'), ...one.cases.slice(1)] } : one)) };
-  assert.deepEqual(refusal(runAsked(twice, root, { case: 'case-happy-path' }, null)), [409, `The specification has 2 cases at "case-happy-path", in ${create.file} and ${rename.file}: a name one gives itself is its own.`]);
+  assert.deepEqual(refusal(runAsked(twice, { case: 'case-happy-path' }, null)), [409, `The specification has 2 cases at "case-happy-path", in ${create.file} and ${rename.file}: a name one gives itself is its own.`]);
   const once: Suite = { ...suite, operations: suite.operations.map((one) => (one === create ? { ...one, cases: [named(one.cases[0]!, 'happy path'), ...one.cases.slice(1)] } : one)) };
-  const found = runAsked(once, root, { case: 'case-happy-path' }, null);
+  const found = runAsked(once, { case: 'case-happy-path' }, null);
   assert.deepEqual(isTold(found) ? found : [found.operation.name, found.kase.description], ['CreateBoard', 'a member makes a board']);
   const alike: Suite = { ...suite, operations: [...suite.operations, { ...create, name: 'Create Board', file: 'boards/operations/Other.yml' }, { ...create, name: 'Create/Board', file: 'boards/operations/Third.yml' }] };
   assert.deepEqual(refusal(callAsked(alike, { operation: 'op-Create-Board', input: {} })), [409, 'The specification has 2 operations at "op-Create-Board", in boards/operations/Other.yml and boards/operations/Third.yml: a name one gives itself is its own.']);

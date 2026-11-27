@@ -59,7 +59,7 @@ let runs = 0;
 /** Runs one case, by its anchor: its Background is set, which replaces what the database held, and the case is judged. */
 export async function run(bench: Bench, asked: unknown): Promise<Told> {
   const suite = suiteAt(bench.root);
-  const found = runAsked(suite, bench.root, asked, bench.lastMode());
+  const found = runAsked(suite, asked, bench.lastMode());
   if (isTold(found)) return found;
   if (isProtected(bench.config)) return refused(403, `${PROTECTED}, and running a case sets its Background, which empties it.`);
   if (found.mode === 'complete' && !completes(suite, bench.config)) return refused(400, 'The complete run reads the relations, and the configuration names no database to read them from.');
