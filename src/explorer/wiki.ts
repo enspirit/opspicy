@@ -61,6 +61,8 @@ export interface Wiki {
   backgrounds: Background[];
   state: StateVariable[];
   relations: Relation[];
+  /** The types of every area, in the order they are read: one is declared before it is used. */
+  types: Type[];
   /** What the world holds, by name: never its values, which can be tokens. */
   worldKeys: string[];
   /** What a name in a formaldef leads to: the anchors of the citizens, by name. */
@@ -132,6 +134,7 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
     backgrounds: model.backgrounds,
     state: model.state,
     relations: model.relations,
+    types: model.types,
     worldKeys: Object.keys(model.world),
     refs: refsOf(model),
     run: report ? runOf(report, operations) : null,

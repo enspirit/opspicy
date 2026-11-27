@@ -221,6 +221,15 @@ test('the page knows how each operation is called, and the type of its input wit
   });
 });
 
+test('the declarations a call needs are in the order the types are read, what every area says first, whatever the order areas.yml lists the areas in', () => {
+  const words = [{ area: '_shared', types: '# Why something is refused.\nRefusal = { code: String }' }, { area: 'boards', types: '# Why a board is refused.\nBoardRefusal = { why: Refusal, about: Int }' }];
+  const listed = modelOf({ agents: AGENTS, backgrounds: BACKGROUNDS, world: { actors: [actor('member', 'Member', null)] }, areas: [{ name: 'boards', description: 'The boards.' }, { name: '_shared', description: 'What every area says.' }], words });
+  const refusing = operationOf('boards/operations/Refuse.yml', { name: 'Refuse', description: 'Refuses.', agent: 'Member', entry: 'POST /api/refusals', input: 'BoardRefusal' }, listed.model).operation;
+  const wiki = wikiOf({ model: listed.model, types: '', operations: [refusing], problems: [] }, null);
+  assert.deepEqual([listed.problems, wiki.areas.map((area) => area.name)], [[], ['boards', '_shared']]);
+  assert.deepEqual(callsOf(wiki)['op-Refuse']!.input, { type: 'BoardRefusal', source: 'Refusal = { code: String }\nBoardRefusal = { why: Refusal, about: Int }' });
+});
+
 test('the row of a case says what it sends, as data: who calls, from where, and its input, or the expression that gives it', () => {
   const body = page('op-CreateBoard');
   const requests = [...body.matchAll(/<tr id="(case-[^"]+)"[^>]* data-request="([^"]+)"/g)].map((match) => [match[1], JSON.parse(match[2]!.replace(/&quot;/g, '"'))]);
