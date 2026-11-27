@@ -81,13 +81,11 @@ test('a part of the route given as "." or ".." is refused: the call would go els
   assert.equal(calling.whyNoCall(calling.requestOf({ method: 'GET', path: '/api/:id' }, { id: 7 })), '');
 });
 
-// The three tests below hold the page against rules the runner is about to follow, in
-// `addressed` of src/notation.ts (a commit of the core to come: an input that is no record is
-// sent whole, a part is read with `Object.hasOwn`, "." and ".." are refused). Until it lands they
-// fail on the runner's side, not the page's, and are `todo`: take the option away when it has.
-const TO_COME = { todo: 'until addressed() of src/notation.ts follows the same rule: a commit of the core, to come' };
+// The page and the runner follow one rule, said twice: in `addressed` of src/notation.ts and in
+// calling.js. The three tests below hold the runner's side to it: an input that is no record is
+// sent whole, a part is read with `Object.hasOwn`, "." and ".." are refused.
 
-test('the runner sends an input that is no record as the page does: whole, and nothing of it in a route or a query', TO_COME, () => {
+test('the runner sends an input that is no record as the page does: whole, and nothing of it in a route or a query', () => {
   for (const input of [[1, 2], 'text', 5]) {
     const theirs = addressed('/api/boards', input);
     const ours = calling.addressedBy('/api/boards', input);
@@ -97,12 +95,12 @@ test('the runner sends an input that is no record as the page does: whole, and n
   }
 });
 
-test('the runner refuses a part of the route that the input does not give itself, as the page does', TO_COME, () => {
+test('the runner refuses a part of the route that the input does not give itself, as the page does', () => {
   assert.throws(() => addressed('/api/:constructor', { other: 1 }));
   assert.deepEqual(addressed('/api/:constructor', { constructor: 'mine' }), { path: '/api/mine', rest: {} });
 });
 
-test('the runner refuses a part of the route given as "." or "..", as the page does', TO_COME, () => {
+test('the runner refuses a part of the route given as "." or "..", as the page does', () => {
   for (const id of ['.', '..']) assert.throws(() => addressed('/api/nothing/:id/boards', { id }));
   assert.equal(addressed('/api/:id', { id: '...' }).path, '/api/...');
 });

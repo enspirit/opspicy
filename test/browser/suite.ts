@@ -56,7 +56,7 @@ const OPERATION = [
   '    for: it has a name',
   '    given: test/base, as member',
   "    input: { name: '' }",
-  '    then: 400',
+  '    then: 400 boards.nameRequired',
   '',
 ].join('\n');
 
