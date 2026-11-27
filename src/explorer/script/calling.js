@@ -9,8 +9,6 @@ const SECRET = /password|passwd|secret/i;
 /** A host that is this machine: a call that changes data anywhere else asks twice. */
 const isLocal = (host) => /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(host) || host.endsWith('.localhost');
 
-const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-
 /** The path with its parts filled from the input, what is left of the input, and the parts it does not give, which stay as written. */
 function addressedBy(path, input) {
   const given = isRecord(input) ? { ...input } : {};
@@ -86,6 +84,9 @@ function headersOf(text) {
   }
   return { headers, problems };
 }
+
+/** The headers read back from the browser: a value by its name, each a text; what is not is left out. */
+const headersKept = (value) => Object.fromEntries(Object.entries(isRecord(value) ? value : {}).filter(([, one]) => typeof one === 'string'));
 
 /** Whether a call asks twice before it is sent: it changes data (it is not a GET) on a host that is not this machine. */
 function asksTwice(method, target) {

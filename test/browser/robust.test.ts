@@ -30,6 +30,35 @@ test('an address that cannot be read (#%) shows the overview, with its script: n
   assert.deepEqual(use().errors, []);
 });
 
+/** Opens a page with something kept by the browser before its script reads it, as another page of the same origin would have left it. */
+async function openWith(hash: string, kept: Record<string, string>): Promise<void> {
+  await use().open(hash);
+  await use().page.evaluate((all) => Object.entries(all).forEach(([key, value]) => localStorage.setItem(key, value)), kept);
+  await use().page.reload();
+  await use().page.waitForLoadState('load');
+}
+
+test('what the browser kept is read for what it should be: a store that holds something else costs neither the page nor the notes that are notes', async () => {
+  const shapes: Record<string, string>[] = [
+    { 'opspicy.notes:boards': 'null' },
+    { 'opspicy.notes:boards': '[1]', 'opspicy.theme': '{"a":1}', 'opspicy.formal': '"no"' },
+    { 'opspicy.target:boards': '5' },
+    { 'opspicy.notes:boards': 'not JSON' },
+    { 'opspicy.notes:boards': JSON.stringify({ 'op-CreateBoard': { kind: 'comment' }, 'area-boards': 5, 'clause-CreateBoard-ReqPre-2': { kind: 'issue', text: 'Still here.' } }) },
+  ];
+  for (const kept of shapes) {
+    await openWith('op-CreateBoard', kept);
+    const said = JSON.stringify(kept);
+    assert.deepEqual([(await reading()).js, (await reading()).title, (await reading()).formaldefs], [true, 'CreateBoard · opspicy explorer', 0], said);
+    assert.ok((await reading()).buttons > 5, said);
+    await use().go('review');
+    assert.equal(await use().page.locator('#review h1').isVisible(), true, said);
+  }
+  assert.equal(await use().page.locator('#note-count').innerText(), '1');
+  assert.match(await use().page.locator('#review-md').inputValue(), /## 1\. issue · CreateBoard · ReqPre 2\n[\s\S]*\nStill here\.\n$/);
+  assert.deepEqual(use().errors, []);
+});
+
 test('a script that throws while the page loads leaves a page that reads as with no script: every formaldef shown, nothing offered that would do nothing', async () => {
   // The index is what the search reads first: one that is no JSON stops the script in its fourth part.
   const file = join(built.file, '..', 'stopped.html');

@@ -152,12 +152,13 @@ interface Calling {
   masked(value: unknown): unknown;
   curlOf(call: { method: string; path: string }, input: unknown, connection: { target: string; token: boolean; headers: string[] }): string;
   headersOf(text: string): { headers: Record<string, string>; problems: string[] };
+  headersKept(value: unknown): Record<string, string>;
   isLocal(host: string): boolean;
   asksTwice(method: string, target: string): boolean;
   whyNotSent(request: { missing: string[] }, target: string): string;
 }
 
-const calling: Calling = new Function(`${part('calling')}\nreturn { addressedBy, queryOf, requestOf, holdsSecret, masked, curlOf, headersOf, isLocal, asksTwice, whyNotSent };`)();
+const calling: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, holdsSecret, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent };`)();
 
 test('the page addresses a call as the runner does: the route filled from the input, the rest the query of a GET or the body', () => {
   const inputs: [string, unknown][] = [['/api/boards/:id', { id: 7, name: 'a b' }], ['/api/boards', { q: 'a&b', page: 2, none: null }], ['/api/a/:x/b/:y', { x: 'é/1', y: 2 }], ['/api/boards', null], ['/api/boards', {}]];
@@ -203,6 +204,11 @@ test('the headers of a connection are a line each, and a line that is none is to
   assert.deepEqual(calling.headersOf(''), { headers: {}, problems: [] });
 });
 
+test('the headers the browser gives back are a text by its name, whatever else was kept there', () => {
+  assert.deepEqual(calling.headersKept({ 'X-Api-Key': 'abc', count: 3, nested: { a: 'b' }, none: null }), { 'X-Api-Key': 'abc' });
+  assert.deepEqual([null, 'text', 5, ['a: b'], undefined].map(calling.headersKept), [{}, {}, {}, {}, {}]);
+});
+
 test('a host is this machine, or it is asked twice before data is changed on it', () => {
   assert.deepEqual(['localhost', '127.0.0.1', '[::1]', 'saras.localhost', 'saras.example', 'localhost.example', '10.0.0.1'].map(calling.isLocal), [true, true, true, true, false, false, false]);
 });
@@ -227,7 +233,7 @@ interface Running {
   modeOfRun(health: { modes?: string[]; mode: string }, asked: string): string;
 }
 
-const running: Running = new Function(`${part('calling')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun };`)();
+const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun };`)();
 
 test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
   const runner = 'emb run test:operations';

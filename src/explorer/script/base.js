@@ -14,6 +14,12 @@ const esc = (value) => String(value).replace(/[&<>"']/g, (character) => ENTITIES
 /** What an element says, on one line. */
 const txt = (element) => (element ? element.textContent.replace(/\s+/g, ' ').trim() : '');
 
+/** Whether a value is a record: an object with names, and not a list. */
+const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** A value read back from the browser, when it is a text; nothing otherwise. What a store gives back was written by a page, and not always by this one. */
+const asText = (value) => (typeof value === 'string' ? value : '');
+
 /** A store of the browser, read and written as JSON. One that refuses (a private window) is not an error: the page forgets. */
 const keep = (area) => ({
   get(key, fallback) {

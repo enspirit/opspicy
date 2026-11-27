@@ -36,10 +36,11 @@ interface Markdown {
   NOTE_KINDS: string[];
   itemOf(entry: Entry, source?: string): Item;
   reviewOf(review: { meta: { name: string; version?: string; run: Run | null }; exported: Date; notes: Note[] }): string;
+  notesKept(value: unknown): Record<string, { kind: string; text: string; item?: Item }>;
 }
 
-const part = readFileSync(new URL('../src/explorer/script/markdown.js', import.meta.url), 'utf8');
-const markdown: Markdown = new Function(`${part}\nreturn { NOTE_KINDS, itemOf, reviewOf };`)();
+const part = (name: string): string => readFileSync(new URL(`../src/explorer/script/${name}.js`, import.meta.url), 'utf8');
+const markdown: Markdown = new Function(`${part('base')}\n${part('markdown')}\n${part('noting')}\nreturn { NOTE_KINDS, itemOf, reviewOf, notesKept };`)();
 
 const CLAUSE: Entry = { h: 'clause-CreateBoard-ReqPre-2', k: 'Clause', n: 'it has a name', x: 'ReqPre · refused when the name is blank', c: "!isBlank(input.name | '')", ctx: 'CreateBoard', a: 'boards', w: 'ReqPre 2' };
 const TYPE: Entry = { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board as a member sees it.', c: 'Board = {\n  id: Int,\n  count: Int\n}', ctx: 'Boards', a: 'boards', q: 'A board as a member sees it: whether they manage it, how many emails it shows them.' };
@@ -156,3 +157,15 @@ test('a note whose item the specification no longer has is still told, last, as 
 });
 
 test('the kinds of a note are four', () => assert.deepEqual(markdown.NOTE_KINDS, ['comment', 'question', 'issue', 'suggestion']));
+
+test('what the browser gives back is read as notes: a kind there is, a text that says something, an item of texts; the rest is left out', () => {
+  const item = markdown.itemOf(CLAUSE, 'boards/operations/CreateBoard.yml:14');
+  const kept = { a: { kind: 'question', text: 'Why?', item }, b: { kind: 'shout', text: 'No kind such as this.' }, c: { kind: 'issue', text: '   ' }, d: { kind: 'issue' }, e: 5, f: null, g: ['issue', 'text'], h: { kind: 'issue', text: 'Its item is no record.', item: 'gone' }, i: { kind: 'comment', text: 'Half an item.', item: { ref: 'x', quote: 7, more: 'left out' } } };
+  assert.deepEqual(markdown.notesKept(kept), {
+    a: { kind: 'question', text: 'Why?', item },
+    b: { kind: 'comment', text: 'No kind such as this.' },
+    h: { kind: 'issue', text: 'Its item is no record.' },
+    i: { kind: 'comment', text: 'Half an item.', item: { ref: 'x', kind: '', where: '', title: '', operation: '', area: '', source: '', quote: '', formaldef: '' } },
+  });
+  assert.deepEqual([null, undefined, 'notes', 3, [1], true].map(markdown.notesKept), [{}, {}, {}, {}, {}, {}]);
+});

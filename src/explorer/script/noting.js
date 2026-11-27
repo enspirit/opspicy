@@ -1,0 +1,28 @@
+// What a note is once the browser has kept it, and gives it back. Pure: what was kept is given,
+// so a table of cases holds it outside a browser.
+//
+// The notes are kept by their anchor, each `{kind, text, item}`: its kind, its text as typed, and
+// what its item was when it was written (markdown.js). The store they come back from was written
+// by a page, and not always by this one: another version of the explorer, another document of
+// the same origin. What is not a note is left out, so that it costs neither the page nor the others.
+
+/** What an item says of itself, each a text. */
+const ITEM_KEYS = ['ref', 'kind', 'where', 'title', 'operation', 'area', 'source', 'quote', 'formaldef'];
+
+/** What an item was, read back: each of its keys a text, whatever was kept under it. */
+const itemKept = (item) => Object.fromEntries(ITEM_KEYS.map((key) => [key, asText(item[key])]));
+
+/** One note read back: a kind there is, a text that says something, and what its item was when one was kept; nothing when it is no note. */
+function noteKept(value) {
+  if (!isRecord(value) || !asText(value.text).trim()) return null;
+  const kind = NOTE_KINDS.includes(value.kind) ? value.kind : NOTE_KINDS[0];
+  return { kind, text: value.text, ...(isRecord(value.item) ? { item: itemKept(value.item) } : {}) };
+}
+
+/** The notes read back, by their anchor. */
+const notesKept = (value) =>
+  Object.fromEntries(
+    Object.entries(isRecord(value) ? value : {})
+      .map(([ref, note]) => [ref, noteKept(note)])
+      .filter(([, note]) => note),
+  );

@@ -12,7 +12,7 @@ const session = storeOf('sessionStorage');
 const dialog = $('#conf');
 
 /** Where calls go, and what they carry: a target with no slash at its end, a token, and headers by name. */
-const connection = () => ({ target: local.get(TARGET, '').replace(/\/+$/, ''), token: session.get(TOKEN, ''), headers: session.get(HEADERS, {}) });
+const connection = () => ({ target: asText(local.get(TARGET, '')).replace(/\/+$/, ''), token: asText(session.get(TOKEN, '')), headers: headersKept(session.get(HEADERS, {})) });
 
 /** The host of an address, with its port; nothing of what is not one. */
 const hostOf = (url) => {

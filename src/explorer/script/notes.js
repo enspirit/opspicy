@@ -8,7 +8,7 @@
 
 const META = JSON.parse($('#meta').textContent);
 const NOTES = `opspicy.notes:${META.name}`;
-let notes = local.get(NOTES, {});
+let notes = notesKept(local.get(NOTES, {}));
 
 /** What an anchor names, as a note tells it: nothing when the specification has no such item. */
 function describe(ref) {

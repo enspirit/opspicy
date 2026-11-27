@@ -3,8 +3,9 @@
 
 const theme = $('#thm');
 
-/** The theme: the system's, unless one is chosen, and then it is remembered. */
-function setTheme(name) {
+/** The theme: the system's, unless one of the two is chosen, and then it is remembered. */
+function setTheme(chosen) {
+  const name = ['light', 'dark'].includes(chosen) ? chosen : '';
   if (name) document.documentElement.dataset.theme = name;
   else delete document.documentElement.dataset.theme;
   theme.value = name;
@@ -76,5 +77,5 @@ theme.addEventListener('change', () => setTheme(theme.value));
 addEventListener('hashchange', route);
 
 setTheme(local.get('opspicy.theme', ''));
-setFormal(local.get('opspicy.formal', false));
+setFormal(local.get('opspicy.formal', false) === true);
 route();
