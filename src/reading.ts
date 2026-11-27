@@ -83,7 +83,7 @@ export function operationOf(file: string, written: unknown, model: Model, observ
   const cases = [...list(raw.examples).map((item) => caseOf('example', item, model, problems)), ...list(raw.counterexamples).map((item) => caseOf('counterexample', item, model, problems))];
   problems.push(...cases.flatMap((kase) => caseProblems(kase, clauses, model)));
   if (placeholders(entry.path).length && !text(raw.input)) problems.push(`the entry takes ${placeholders(entry.path).join(', ')} from the input: the operation says its "input"`);
-  const operation: Operation = { file, name: text(raw.operation) || file, agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
+  const operation: Operation = { file, name: text(raw.operation) || file, agent: text(raw.agent), observes, description: text(raw.description) || undefined, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
   return { operation, problems: problems.map((problem) => `${file}: ${problem}`) };
 }
 

@@ -3,12 +3,15 @@
 //
 // What of it is run, and how much is told, is asked through the environment (selecting.ts):
 // O, METHOD, CASE, ROBUST, FAILFAST, FAST (or --fast), LOG_LEVEL.
+// --report=<file>: also writes what the run decided, as JSON, for the explorer (report-file.ts).
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NotConfigured, configurationOf } from './configuration.ts';
 import type { Configuration } from './configuration.ts';
 import { namesOf, readSuite } from './files.ts';
 import { meaningOf } from './meaning.ts';
 import { casesOf, gapsOf, mustOnly } from './planning.ts';
+import { reportOf } from './report-file.ts';
 import { failed, operationLines, summaryLines } from './report.ts';
 import type { Ran } from './report.ts';
 import { runCase } from './running.ts';
@@ -18,6 +21,7 @@ import { reader } from './world.ts';
 import type { Reach } from './world.ts';
 
 const root = resolve(process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? '.');
+const reportFile = process.argv.find((argument) => argument.startsWith('--report='))?.slice('--report='.length);
 
 function stop(lines: string[], code: number): never {
   for (const line of lines) console.error(line);
@@ -89,4 +93,5 @@ for (const line of summaryLines(ran)) console.log(line);
 if (asked.fast) console.log('The fast run: nothing was read behind the front door.');
 if (narrowed(asked).length) console.log(`Asked: ${narrowed(asked).join(' ')}. The rest of the suite was not run.`);
 if (stopped) console.log('Stopped at the first case that fails.');
+if (reportFile) writeFileSync(reportFile, JSON.stringify(reportOf(ran, { when: new Date().toISOString(), narrowed: narrowed(asked), fast: asked.fast, stopped }), null, 2) + '\n');
 process.exit(failed(ran).length ? 1 : 0);

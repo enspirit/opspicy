@@ -35,6 +35,9 @@ A command, a notation, and an image to build a suite's image on.
 ```sh
 node src/main.ts <suite>            # runs the suite of that directory
 node src/main.ts <suite> --check    # reads it, and says what cannot be read: no system needed
+node src/main.ts <suite> --report=<file>   # also writes what the run decided, as JSON, for the explorer
+node src/explorer/build.ts <suite> [--report=<file>] [--out=explorer.html]   # the wiki of the suite, one standalone HTML file, offline
+node src/explorer/serve.ts <suite> [--report=<file>] [--host=127.0.0.1] [--port=8080]   # the same wiki, served read-only, re-read per request
 ```
 
 What of the suite is run, and how much of it is told, is asked through the environment:
@@ -205,6 +208,14 @@ export default configure;
 | `database` | Optional: where the relations are read, and never written. |
 | `originHeader` | Optional: the header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. |
 | `atRest` | Optional: whether the system has nothing under way, asked of the database. `noKeyHeld` is true when no advisory lock is held. Waited for before a Background is set, and after a call that changed something. |
+
+### The explorer
+
+A wiki of a suite, in two parts that never mix: the **specification** (areas, operations with their clauses and cases, words, state, types: what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one). Each clause shows its **formaldef**, the Elo that decides it, folded: one by one, or every one from the sidebar. Each operation shows its input and its output, side by side, as the declarations of their types. Clauses, examples, counterexamples and the cases of a run are tables. Each area lists its operations, functions and predicates in three tables, and the Words page groups predicates and functions by area, as the files keep them. Elo and JSON are highlighted. One HTML document, whether it is written to a file or served: a page per operation, navigated by its address alone, searched by a small script.
+
+It reads the suite's files and the report, and nothing else: no database, no stack, no front door. The report is what `--report=` writes: each case with what did not hold and its time. It keeps nothing of the wire, since a sign-in is sent with a password. The world is shown by its names only, since its values can be tokens.
+
+The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080 <image> node /opt/opspicy/src/explorer/serve.ts /suite --host=0.0.0.0`, with the report mounted beside it.
 
 ### The image
 

@@ -1,0 +1,89 @@
+// The pages of the tests: what the last run decided, of each case of the specification, as HTML
+// sections. The specification itself is in pages.ts; a test page says only what happened.
+// Pure: the wiki is given, markup is what comes out.
+import { RESULT, esc, link, list, plural, table } from './html.ts';
+import type { Page } from './pages.ts';
+import { answeredOf, callerOf, sentOf } from './pages.ts';
+import type { CaseView, OperationView, Result, Wiki } from './wiki.ts';
+
+const crumbs = (...parts: string[]): string => `<p class="crumb">${parts.join('<span aria-hidden="true">›</span>')}</p>`;
+const tile = (value: number | string, label: string, cls = ''): string => `<div class="tile ${cls}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+const seconds = (ms: number | undefined): string => (ms === undefined ? '' : `<span class="m s">${(ms / 1000).toFixed(1)} s</span>`);
+const titleOf = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
+
+/** Of the cases of an operation, how many ran, passed, failed. */
+function ledger(cases: CaseView[]): { ran: number; passed: number; failed: number; notRun: number } {
+  const failed = cases.filter((one) => one.result === 'failed').length;
+  const passed = cases.filter((one) => one.result === 'passed').length;
+  return { ran: passed + failed, passed, failed, notRun: cases.length - passed - failed };
+}
+
+/** The result of an area: failed when one of its operations did, passed when one ran, not run otherwise. */
+export function resultOfAll(results: Result[]): Result {
+  if (results.includes('failed')) return 'failed';
+  return results.includes('passed') ? 'passed' : 'notrun';
+}
+
+function overviewPage(wiki: Wiki): Page {
+  const run = wiki.run;
+  if (!run) {
+    const body = `<h1>Tests</h1><p class="lead">No run of this specification is known. A run writes its report beside the console (<span class="mono">--report=</span>), and the explorer shows its results here.</p>`;
+    return { id: 'tests', kind: 'Tests', title: 'Tests', body };
+  }
+  const failing = wiki.operations.filter((one) => one.cases.some((kase) => kase.result === 'failed'));
+  const failures = failing
+    .map((one) => `<h3>${link(`#test-${one.id}`, one.name)}</h3>${list(one.cases.filter((kase) => kase.result === 'failed').map((kase) => `${esc(kase.when)}${kase.findings.length ? `<div class="fail">${list(kase.findings.map(esc))}</div>` : ''}`))}`)
+    .join('');
+  const rows = wiki.areas.map((area) => {
+    const cases = area.operations.flatMap((one) => one.cases);
+    const of = ledger(cases);
+    return [link(`#test-area-${area.id}`, titleOf(area.id)), String(of.passed), String(of.failed), String(of.notRun), RESULT[resultOfAll(area.operations.map((one) => one.result))]];
+  });
+  const narrowed = run.narrowed.length ? `Asked: <span class="mono">${esc(run.narrowed.join(' '))}</span>. The rest was not run.` : 'The whole suite.';
+  const body = `<h1>Tests</h1>
+    <p class="lead">Run ${esc(new Date(run.when).toLocaleString('en-GB'))}${run.fast ? ', the fast run' : ''}${run.stopped ? ', stopped at the first failure' : ''}.</p>
+    <div class="tiles">${tile(run.ran, 'cases run')}${tile(run.ran - run.failed, 'passing', 'ok')}${tile(run.failed, 'failing', run.failed ? 'ko' : 'ok')}${tile(run.notRun, 'not run')}</div>
+    <p class="sub">${narrowed}</p>
+    <h2>Failing</h2>${failures || '<p class="sub">Nothing fails.</p>'}
+    <h2>By area</h2>${table(['Area', 'Passed', 'Failed', 'Not run', 'Result'], rows)}`;
+  return { id: 'tests', kind: 'Tests', title: 'Tests', body };
+}
+
+/** The cases of an operation, as the run met them, as a table: the result, the case with what did not hold, who called, what was sent and answered, and how long it took. */
+function casesOf(cases: CaseView[]): string {
+  if (!cases.length) return '<p class="sub">No case.</p>';
+  const rows = cases.map((kase) => {
+    const kind = kase.kind === 'example' ? 'example' : 'counterexample';
+    const findings = kase.findings.length ? `<div class="fail">${list(kase.findings.map(esc))}</div>` : '';
+    const name = `${esc(kase.when)}<br><span class="m s">${kind}${kase.generated ? ', from a condition' : ''}</span>${findings}`;
+    return [RESULT[kase.result], name, callerOf(kase), sentOf(kase), answeredOf(kase), seconds(kase.ms)];
+  });
+  return table(['Result', 'Case', 'Caller', 'Sends', 'Answers', 'Time'], rows);
+}
+
+function operationPage(operation: OperationView): Page {
+  const of = ledger(operation.cases);
+  const summary = operation.result === 'notrun' ? 'Not run.' : `${plural(of.passed, 'case')} passed${of.failed ? `, ${of.failed} failed` : ''}${of.notRun ? `, ${of.notRun} not run` : ''}.`;
+  const body = `${crumbs(link('#tests', 'Tests'), link(`#test-area-${operation.area}`, titleOf(operation.area)))}
+    <h1 class="code">${esc(operation.name)}</h1>
+    <p class="lead">${esc(summary)} ${RESULT[operation.result]}</p>
+    <p class="sub">${link(`#op-${operation.id}`, 'Specification of this operation')}</p>
+    <h2>Cases</h2>${casesOf(operation.cases)}`;
+  return { id: `test-${operation.id}`, kind: 'Tests', title: `${operation.name} · tests`, body };
+}
+
+function areaPage(area: { id: string; operations: OperationView[] }): Page {
+  const rows = area.operations.map((one) => {
+    const of = ledger(one.cases);
+    return [link(`#test-${one.id}`, one.name), String(of.passed), String(of.failed), String(of.notRun), RESULT[one.result]];
+  });
+  const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(titleOf(area.id))}</h1>
+    ${table(['Operation', 'Passed', 'Failed', 'Not run', 'Result'], rows)}`;
+  return { id: `test-area-${area.id}`, kind: 'Tests', title: `${titleOf(area.id)} · tests`, body };
+}
+
+/** The test pages of a wiki: the overview, each area, and each operation's cases. */
+export function testPagesOf(wiki: Wiki): Page[] {
+  return [overviewPage(wiki), ...wiki.areas.map(areaPage), ...wiki.operations.map(operationPage)];
+}
+

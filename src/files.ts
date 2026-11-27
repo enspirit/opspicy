@@ -17,7 +17,7 @@ import { parse } from 'yaml';
 import { meaningOf, typesDeclared } from './meaning.ts';
 import type { Meaning } from './meaning.ts';
 import { misnamed } from './naming.ts';
-import { crowded } from './notation.ts';
+import { crowded, definitionOf } from './notation.ts';
 import type { Names } from './naming.ts';
 import { modelOf, operationOf } from './reading.ts';
 import type { Said } from './reading.ts';
@@ -118,6 +118,41 @@ function duplicates(operations: Operation[]): string[] {
   return [...new Set(names.filter((name, at) => names.indexOf(name) !== at))].map((name) => `two files specify the operation "${name}"`);
 }
 
+/** The area each predicate and function is said in: the file it is written in, beside its area. */
+function areaOfDefinitions(root: string, areas: string[]): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const area of areas) {
+    for (const [kind, file] of [['predicate', 'predicates.yml'], ['function', 'functions.yml']] as const) {
+      const path = join(root, area, file);
+      if (!existsSync(path)) continue;
+      const items = written(path, []);
+      for (const item of Array.isArray(items) ? items : []) {
+        try {
+          found.set(`${kind}:${definitionOf(kind, item).name}`, area);
+        } catch {
+          /* told by the reader of the file */
+        }
+      }
+    }
+  }
+  return found;
+}
+
+/** The area each condition is said in: the file it is written in, beside its area, by the sentence it says. */
+function areaOfConditions(root: string, areas: string[]): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const area of areas) {
+    const path = join(root, area, 'conditions.yml');
+    if (!existsSync(path)) continue;
+    const items = written(path, []);
+    for (const item of Array.isArray(items) ? items : []) {
+      const says = (item as { says?: unknown } | null)?.says;
+      if (typeof says === 'string') found.set(says.trim(), area);
+    }
+  }
+  return found;
+}
+
 /** Reads the suite of a directory. */
 export function readSuite(suite: string): Suite {
   const root = join(suite, SPECIFICATION);
@@ -125,6 +160,10 @@ export function readSuite(suite: string): Suite {
   if (!existsSync(root)) return { model: modelOf({}).model, types: '', operations: [], problems: [`${suite} holds no ${SPECIFICATION}/: nothing is specified`] };
   const areas = areasOf(root, problems);
   const { model, problems: inModel } = modelOf(saidIn(root, areas, problems));
+  const areaOf = areaOfDefinitions(root, areas);
+  for (const one of model.definitions) one.area = areaOf.get(`${one.kind}:${one.name}`);
+  const conditionAreas = areaOfConditions(root, areas);
+  for (const one of model.conditions) one.area = conditionAreas.get(one.says);
   const types = typesOf(root, areas);
   for (const [name, type] of Object.entries(model.told)) {
     if (typesDeclared(types).includes(type)) continue;

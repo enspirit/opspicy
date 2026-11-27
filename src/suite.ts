@@ -66,6 +66,8 @@ export interface Operation {
   agent: string;
   /** It is an observation: it only reads, and so is checked to change nothing, whatever the method it is entered by. */
   observes: boolean;
+  /** What it is, in a sentence or two, as the specification says it. */
+  description?: string;
   entry: Entry;
   /** The names of its types. */
   input?: string;
@@ -78,6 +80,8 @@ export interface Operation {
 export interface Condition {
   says: string;
   means: string;
+  /** The area it is said in: the directory of the `conditions.yml` that holds it, `_shared` for every area. */
+  area?: string;
   /** Who calls for it not to hold, and what is answered then: a counterexample for every operation that says it. */
   violated?: { actor: string; then: Then };
 }
@@ -94,6 +98,8 @@ export interface Definition {
   kind: DefinitionKind;
   name: string;
   parameters: string[];
+  /** The area it is said in: the directory of the `predicates.yml` or `functions.yml` that holds it, `_shared` for every area. */
+  area?: string;
   /** The Elo expression that gives it, over the state, the predicates and the functions. */
   means: string;
 }
