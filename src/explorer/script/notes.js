@@ -86,12 +86,15 @@ function pageNote(page, focus) {
   if (focus) $('textarea', box).focus();
 }
 
-/** The notes already taken on a page and on its rows are shown, once, when the page is. */
+/**
+ * The notes taken on a page and on its rows are shown each time the page is, where they are not
+ * yet: a note belongs to its item, and one taken since on another row of the same item (a
+ * listing, the tests) is under this one too.
+ */
 function showNotes(page) {
-  if (page.dataset.noted || !page.dataset.kind) return;
-  page.dataset.noted = '1';
+  if (!page.dataset.kind) return;
   if (notes[page.id]) pageNote(page);
-  for (const row of $$('tr.citizen', page)) if (notes[aboutOf(row)]) noteOn(row);
+  for (const row of $$('tr.citizen', page)) if (notes[aboutOf(row)] && !noteRowOf(row)) noteOn(row);
 }
 
 /** Deletes a note, from wherever its field is: under a row, under a page, or in the review. */

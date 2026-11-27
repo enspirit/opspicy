@@ -64,6 +64,22 @@ test('a note on a row of a listing belongs to the citizen, and one on a row of t
   assert.equal(await count(), '2');
 });
 
+test('a note taken on a listing is under the row of its item at once, on a page that was shown before it was taken', async () => {
+  await use().open('area-boards');
+  assert.equal(await use().page.locator('#area-boards .note').count(), 0);
+  await use().go('types');
+  await noteOnRow('types-type-Board', 'Say what shared is.', 'question', 'type-Board');
+  await use().go('area-boards');
+  assert.equal(await box('type-Board').locator('textarea').inputValue(), 'Say what shared is.');
+  assert.equal(await box('type-Board').locator('select').inputValue(), 'question');
+  assert.equal(await use().page.locator('#type-Board .rb.nt.on').count(), 1);
+  // And one edited there is the same note on the listing, which shows it once.
+  await box('type-Board').locator('textarea').fill('Say what shared is, and to whom.');
+  await use().go('types');
+  assert.equal(await use().page.locator('#types .note[data-ref="type-Board"]').count(), 1);
+  assert.equal(await box('type-Board').locator('textarea').inputValue(), 'Say what shared is, and to whom.');
+});
+
 test('the notes are there after a reload: counted, and written under their rows', async () => {
   await use().open('op-CreateBoard');
   await noteOnRow(CLAUSE, 'Why only blank?');
