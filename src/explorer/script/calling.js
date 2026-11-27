@@ -61,15 +61,24 @@ function markFor(...texts) {
   return `opspicy.${n}.`;
 }
 
-/** Where a variable stands in a text of the command, until the command is written. */
-const standsFor = (mark, name) => `${mark}${variableOf(name)}.`;
+/** Where a variable stands in a text of the command, until the command is written; `bare` where what it stands for is no text, and takes no quotes of JSON. */
+const standsFor = (mark, name, bare = false) => `${mark}${bare ? 'bare.' : ''}${variableOf(name)}.`;
 
-/** The same value, with the place of a variable where each secret was: a command that is copied holds none. */
-function masked(value, mark) {
-  if (Array.isArray(value)) return value.map((one) => masked(one, mark));
-  if (!isRecord(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([name, one]) => [name, SECRET.test(name) && typeof one === 'string' ? standsFor(mark, name) : masked(one, mark)]));
+/**
+ * The same value, with the place of a variable where each secret was: a command that is copied
+ * holds none. Under a name a secret goes by, everything is one: a text, a number, a yes or a no,
+ * and each of them down a list or a record, its variable named after the way to it (the second
+ * of `apiSecrets` is `APISECRETS_1`, the `next` of `password` is `PASSWORD_NEXT`).
+ */
+function masked(value, mark, under = '') {
+  if (Array.isArray(value)) return value.map((one, at) => masked(one, mark, under && `${under}_${at}`));
+  if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([name, one]) => [name, masked(one, mark, under ? `${under}_${name}` : SECRET.test(name) ? name : '')]));
+  if (!under || value === null || value === undefined) return value;
+  return standsFor(mark, under, typeof value !== 'string');
 }
+
+/** A text of the command, in which a variable that stands for no text has lost the quotes JSON gave its place: the shell gives a number as one. */
+const unquoted = (text, mark) => text.replace(new RegExp(`"?${mark.replace(/\./g, '\\.')}bare\\.([A-Z0-9_]+\\.)"?`, 'g'), `${mark}$1`);
 
 /** A text as one word of a shell that reads nothing in it: single quotes, and `'\''` for a quote inside. */
 const plainWord = (text) => `'${text.replace(/'/g, "'\\''")}'`;
@@ -90,7 +99,7 @@ const shellWord = (text, mark) =>
 function curlOf(call, input, connection) {
   const sent = requestOf(call, input);
   const mark = markFor(connection.target, connection.headers.join('\n'), sent.path, JSON.stringify(sent.body) || '');
-  const word = (text) => shellWord(text, mark);
+  const word = (text) => shellWord(unquoted(text, mark), mark);
   const request = requestOf(call, masked(input, mark));
   const url = `${connection.target || standsFor(mark, 'TARGET')}${request.path}`;
   const headers = ['Accept: application/json', ...(connection.token ? [`Authorization: Bearer ${standsFor(mark, 'TOKEN')}`] : []), ...connection.headers.map((name) => `${name}: ${standsFor(mark, name)}`), ...(request.body ? ['Content-Type: application/json'] : [])];

@@ -20,6 +20,8 @@ interface Calling {
   requestOf(call: { method: string; path: string }, input: unknown): Request;
   variableOf(name: string): string;
   masked(value: unknown, mark: string): unknown;
+  /** As the tests read it: with `<NAME>` where a variable stands for a text, and `<NAME bare>` where it stands for a number, a yes or a no. */
+  hidden(value: unknown): unknown;
   curlOf(call: { method: string; path: string }, input: unknown, connection: { target: string; token: boolean; headers: string[] }): string;
   headersOf(text: string): { headers: Record<string, string>; problems: string[] };
   headersKept(value: unknown): Record<string, string>;
@@ -28,7 +30,9 @@ interface Calling {
   whyNotSent(request: { missing: string[] }, target: string): string;
 }
 
-const calling: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent };`)();
+const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent };`)();
+
+const calling: Calling = { ...loaded, hidden: (value) => JSON.parse(JSON.stringify(loaded.masked(value, '<')).replace(/<bare\.(\w+)\./g, '<$1 bare>').replace(/<(\w+)\./g, '<$1>')) };
 
 test('the page addresses a call as the runner does: the route filled from the input, the rest the query of a GET or the body', () => {
   const inputs: [string, unknown][] = [['/api/boards/:id', { id: 7, name: 'a b' }], ['/api/boards', { q: 'a&b', page: 2, none: null }], ['/api/a/:x/b/:y', { x: 'é/1', y: 2 }], ['/api/boards', null], ['/api/boards', {}]];
@@ -50,7 +54,7 @@ test('a part of the route the input does not give stays as written, and is told:
 
 test('a command that is copied holds nothing secret: a variable stands for the token, for each header and for each secret of the input', () => {
   const input = { email: "o'neil@x.example", password: 'a-password', profile: { clientSecret: 's3', age: 3 }, tokens: [{ passwd: 'p' }] };
-  assert.deepEqual(calling.masked(input, 'here.'), { email: "o'neil@x.example", password: 'here.PASSWORD.', profile: { clientSecret: 'here.CLIENTSECRET.', age: 3 }, tokens: [{ passwd: 'here.PASSWD.' }] });
+  assert.deepEqual(calling.hidden(input), { email: "o'neil@x.example", password: '<PASSWORD>', profile: { clientSecret: '<CLIENTSECRET>', age: 3 }, tokens: [{ passwd: '<PASSWD>' }] });
   const curl = calling.curlOf({ method: 'POST', path: '/api/auth/login' }, input, { target: 'https://saras.example', token: true, headers: ['X-Api-Key'] });
   assert.equal(
     curl,
@@ -65,6 +69,14 @@ test('a command that is copied holds nothing secret: a variable stands for the t
   );
   assert.doesNotMatch(curl, /a-password|s3"/);
   assert.equal(calling.curlOf({ method: 'GET', path: '/api/reset/:secret' }, { secret: 'abc', q: 1 }, { target: '', token: false, headers: [] }), `curl -X GET "$TARGET"'/api/reset/'"$SECRET"'?q=1' \\\n  -H 'Accept: application/json'`);
+});
+
+test('under a name a secret goes by, everything is secret: a text, a number, a yes or a no, and each of them down a list or a record', () => {
+  assert.deepEqual(calling.hidden({ secretPin: 1234, PassWord: '', passwdOk: false, none: 0 }), { secretPin: '<SECRETPIN bare>', PassWord: '<PASSWORD>', passwdOk: '<PASSWDOK bare>', none: 0 });
+  assert.deepEqual(calling.hidden({ apiSecrets: ['s1', 2, null], name: 'a' }), { apiSecrets: ['<APISECRETS_0>', '<APISECRETS_1 bare>', null], name: 'a' });
+  assert.deepEqual(calling.hidden({ password: { current: 'a', next: 'b', tries: [3] } }), { password: { current: '<PASSWORD_CURRENT>', next: '<PASSWORD_NEXT>', tries: ['<PASSWORD_TRIES_0 bare>'] } });
+  assert.deepEqual(calling.hidden([{ a: { secret: { deep: [{ er: true }] } } }, 'password']), [{ a: { secret: { deep: [{ er: '<SECRET_DEEP_0_ER bare>' }] } } }, 'password']);
+  assert.deepEqual([calling.hidden('secret'), calling.hidden(5), calling.hidden(null)], ['secret', 5, null]);
 });
 
 test('a variable is named after what it stands for, as a shell reads a name: a letter or "_" first, then letters, digits and "_"', () => {

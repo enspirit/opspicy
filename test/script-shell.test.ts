@@ -51,6 +51,16 @@ test('what a GET says in its address is read as written too, and a secret there 
   assert.deepEqual(words, ['-X', 'GET', `https://boards.example/api/reset/the-link?q=${encodeURIComponent('$PATH `id`')}&at=${encodeURIComponent(HOSTILE)}`, '-H', 'Accept: application/json']);
 });
 
+test('a secret that is a number is given as a number, and one down a list or a record has a variable of its own', posix, () => {
+  const input = { name: 'a', secretPin: 1234, apiSecrets: ['s1', 's2'], password: { current: 'old-one', next: 'new-one' }, passwordKept: true };
+  const curl = copied.curlOf({ method: 'POST', path: '/api/deep' }, input, { target: 'http://t', token: false, headers: [] });
+  assert.doesNotMatch(curl, /1234|s1|s2|old-one|new-one|true/);
+  const words = wordsOf(curl, { SECRETPIN: '4321', APISECRETS_0: 'first', APISECRETS_1: 'second', PASSWORD_CURRENT: 'now', PASSWORD_NEXT: 'then', PASSWORDKEPT: 'false' });
+  assert.deepEqual(JSON.parse(words.at(-1)!), { name: 'a', secretPin: 4321, apiSecrets: ['first', 'second'], password: { current: 'now', next: 'then' }, passwordKept: false });
+  const read = copied.curlOf({ method: 'GET', path: '/api/pins/:secretPin' }, { secretPin: 1234, passwords: [7] }, { target: 'http://t', token: false, headers: [] });
+  assert.deepEqual(wordsOf(read, { SECRETPIN: '4321', PASSWORDS_0: 'seven' })[2], 'http://t/api/pins/4321?passwords=seven');
+});
+
 test('a value that says what the command says a variable with is a text like any other', posix, () => {
   const input = { note: 'opspicy.0.HOME. opspicy.1.TOKEN. opspicy.2.', id: 'opspicy.0.HOME.', password: 'x' };
   const curl = copied.curlOf({ method: 'POST', path: '/api/:id' }, input, { target: 'http://t/opspicy.3.HOME.', token: false, headers: [] });
