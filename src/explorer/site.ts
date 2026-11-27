@@ -23,8 +23,15 @@ const styleHere = (): string => {
   return `@font-face{font-family:"DM Sans";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 1000;font-style:normal;font-display:swap}\n${readFileSync(here('./style.css'), 'utf8')}`;
 };
 
-/** The script, its parts in one function: nothing of it is global. */
-const scriptHere = (): string => `(() => {\n'use strict';\n${PARTS.map((part) => readFileSync(here(`./script/${part}.js`), 'utf8')).join('\n')}})();`;
+/**
+ * The script, its parts in one function: nothing of it is global. A part that throws while the
+ * page loads takes the mark of the script off the document, which then reads as it does with no
+ * script, every formaldef shown: half a script is worse than none. What was thrown is still told.
+ */
+const scriptHere = (): string => {
+  const parts = PARTS.map((part) => readFileSync(here(`./script/${part}.js`), 'utf8')).join('\n');
+  return `(() => {\n'use strict';\ntry {\n${parts}} catch (error) {\ndocument.documentElement.classList.remove('js');\nthrow error;\n}\n})();`;
+};
 
 /**
  * What builds the form an operation is called with: elo-form, the contrib of Elo, as its package

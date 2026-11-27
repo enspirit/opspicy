@@ -1,11 +1,15 @@
 // The page stands, whatever its address says and whatever the browser kept or refuses to keep:
 // what a reader cannot repair by reloading must never break it.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { useReader } from './browser.ts';
+import { launch, readerOf, useReader } from './browser.ts';
 import { documentFile } from './suite.ts';
 
-const use = useReader(documentFile());
+const built = documentFile();
+const use = useReader(built);
 
 /** How the page reads: whether its script runs, how many rows have their buttons, how many formaldefs show, and its title. */
 const reading = (): Promise<{ js: boolean; buttons: number; formaldefs: number; title: string }> =>
@@ -24,4 +28,24 @@ test('an address that cannot be read (#%) shows the overview, with its script: n
   await use().go('area-boards');
   assert.ok((await reading()).buttons > 5);
   assert.deepEqual(use().errors, []);
+});
+
+test('a script that throws while the page loads leaves a page that reads as with no script: every formaldef shown, nothing offered that would do nothing', async () => {
+  // The index is what the search reads first: one that is no JSON stops the script in its fourth part.
+  const file = join(built.file, '..', 'stopped.html');
+  writeFileSync(file, built.html.replace('<script type="application/json" id="index">', '<script type="application/json" id="index">no JSON '));
+  const browser = await launch();
+  try {
+    const reader = await readerOf(browser, { file, url: pathToFileURL(file).href, html: '' });
+    await reader.page.goto(`${pathToFileURL(file).href}#area-boards`);
+    await reader.page.waitForLoadState('load');
+    assert.equal(await reader.page.evaluate(() => document.documentElement.classList.contains('js')), false);
+    const all = await reader.page.locator('#area-boards .formaldef').count();
+    assert.ok(all > 5);
+    assert.equal(await reader.page.locator('#area-boards .formaldef:visible').count(), all);
+    for (const selector of ['#q', '#tools', '#thm', '.work', '.fd-toggle']) assert.equal(await reader.page.locator(selector).first().isVisible(), false, selector);
+    assert.equal(reader.errors.length, 1, 'what was thrown is told, once');
+  } finally {
+    await browser.close();
+  }
 });

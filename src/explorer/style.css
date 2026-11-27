@@ -32,8 +32,8 @@ mark{background:var(--yellow);color:var(--on-accent);border-radius:2px;padding:0
 .page:target,.page:has(:target){display:block}
 :root:not(:has(.page:target,.page :target)) #home{display:block}
 body.searching .page{display:none!important}
-/* Without the script, nothing that needs it is shown, and every formaldef is. */
-:root:not(.js) :is(.searchbox,.tools,#thm,.fd-toggle,.fold-all,.work){display:none}
+/* Without the script, or with one that stopped while it loaded, nothing that needs it is shown, and every formaldef is. */
+:root:not(.js) :is(.searchbox,.tools,#thm,.fd-toggle,.fold-all,.work,.rt){display:none}
 :root:not(.js) main{padding-top:40px}
 :root:not(.js) .formaldef{display:block}
 #results{display:none}body.searching #results{display:block}
