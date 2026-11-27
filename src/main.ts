@@ -12,17 +12,18 @@ import { namesOf, readSuite } from './files.ts';
 import { meaningOf } from './meaning.ts';
 import { casesOf, gapsOf, mustOnly } from './planning.ts';
 import { reportOf } from './report-file.ts';
+import type { Report } from './report-file.ts';
 import { failed, operationLines, summaryLines } from './report.ts';
 import type { Ran } from './report.ts';
 import { runCase } from './running.ts';
+import type { Outcome } from './running.ts';
 import { askedOf, casesAsked, commandOf, narrowed, operationAsked } from './selecting.ts';
-import type { Suite } from './suite.ts';
-import { reader } from './world.ts';
+import { NotStarted, answering, reachOf, why, writable } from './starting.ts';
+import type { Case, Operation, Suite } from './suite.ts';
 import type { Reach } from './world.ts';
 
 const { command, problems: misgiven } = commandOf(process.argv.slice(2));
 const root = resolve(command.suite);
-const reportFile = command.report;
 
 function stop(lines: string[], code: number): never {
   for (const line of lines) console.error(line);
@@ -38,39 +39,40 @@ function mayEmptyOrStop(config: Configuration): void {
   stop(['This stack does not say that its database may be emptied, and every case sets a Background, which empties it.', 'Run the suite on a stack whose database is the suites\' own.'], 2);
 }
 
-/** The configuration of the suite; what keeps it from being one is told, and nothing is run. */
-const configured = (): Promise<Configuration> => configurationOf(root).catch((error) => (error instanceof NotConfigured ? stop([error.message], 2) : Promise.reject(error)));
-
-async function reach(suite: Suite, config: Configuration): Promise<Reach> {
-  const relations = suite.model.relations.length > 0;
-  if (relations && !asked.fast && !config.database) stop(['The state names relations, and the configuration no database to read them from.'], 2);
-  return { config, database: config.database ? await reader(config.database) : null, relations: !asked.fast };
+/** An operation that was asked for: the cases it has, and those of them that are run. */
+interface Planned {
+  operation: Operation;
+  all: Case[];
+  cases: Case[];
 }
 
+/** What is run, decided before anything is called. */
+const planOf = (suite: Suite): Planned[] =>
+  suite.operations.filter((operation) => operationAsked(operation, asked)).map((written) => {
+    const operation = asked.fast ? mustOnly(written) : written;
+    const all = casesOf(operation, suite.model);
+    return { operation, all, cases: casesAsked(all, asked) };
+  });
+
 /** Runs what was asked of the suite, telling each operation as it is done; stops at the first case that fails when asked to. */
-async function run(suite: Suite, config: Configuration): Promise<{ ran: Ran[]; stopped: boolean }> {
-  const operations = suite.operations.filter((operation) => operationAsked(operation, asked)).map((operation) => (asked.fast ? mustOnly(operation) : operation));
+async function run(suite: Suite, where: Reach, plan: Planned[]): Promise<{ ran: Ran[]; stopped: boolean }> {
   const meaning = meaningOf(suite.types, namesOf(suite.model));
-  const where = await reach(suite, config);
   const listening = asked.log === 'debug' || asked.log === 'trace';
+  const stops = (outcomes: Outcome[]): boolean => asked.failfast && outcomes.some((outcome) => outcome.findings.length > 0);
   const ran: Ran[] = [];
   let n = 0;
-  let stopped = false;
-  for (const operation of operations) {
-    const all = casesOf(operation, suite.model);
-    const outcomes = [];
-    for (const kase of casesAsked(all, asked)) {
+  for (const { operation, all, cases } of plan) {
+    const outcomes: Outcome[] = [];
+    for (const kase of cases) {
       outcomes.push(await runCase(where, suite.model, meaning, operation, kase, { run: process.pid, n: n++, listening }));
-      stopped = asked.failfast && outcomes[outcomes.length - 1]!.findings.length > 0;
-      if (stopped) break;
+      if (stops(outcomes)) break;
     }
     if (!outcomes.length) continue;
     ran.push({ operation, outcomes, gaps: gapsOf(operation, all) });
     for (const line of operationLines(ran[ran.length - 1]!, asked.log)) console.log(line);
-    if (stopped) break;
+    if (stops(outcomes)) return { ran, stopped: true };
   }
-  await where.database?.end();
-  return { ran, stopped };
+  return { ran, stopped: false };
 }
 
 /** What cannot be read, of what is run: a run narrowed to some operations is not stopped by the file of another. */
@@ -79,20 +81,60 @@ function problemsOf(suite: Suite): string[] {
   return suite.problems.filter((problem) => !others.some((file) => problem.includes(file)));
 }
 
-const suite = readSuite(root);
-const problems = problemsOf(suite);
-if (problems.length) stop(['The specifications cannot be read:', ...problems.map((problem) => `  ${problem}`)], 2);
-if (command.check) {
+/** The suite, as it reads: what cannot be read of what is run is told, and nothing is run. Asked to check only, that is all. */
+function read(): Suite {
+  const suite = readSuite(root);
+  const problems = problemsOf(suite);
+  if (problems.length) stop(['The specifications cannot be read:', ...problems.map((problem) => `  ${problem}`)], 2);
+  if (!command.check) return suite;
   console.log(`${suite.operations.length} specifications read, ${suite.model.conditions.length} conditions, ${suite.model.definitions.length} predicates and functions`);
   process.exit(0);
 }
-const config = await configured();
-mayEmptyOrStop(config);
-const { ran, stopped } = await run(suite, config);
-if (!ran.length) stop(['Nothing of the suite is what was asked for: no case was run.'], 2);
-for (const line of summaryLines(ran)) console.log(line);
-if (asked.fast) console.log('The fast run: nothing was read behind the front door.');
-if (narrowed(asked).length) console.log(`Asked: ${narrowed(asked).join(' ')}. The rest of the suite was not run.`);
-if (stopped) console.log('Stopped at the first case that fails.');
-if (reportFile) writeFileSync(reportFile, JSON.stringify(reportOf(ran, { when: new Date().toISOString(), narrowed: narrowed(asked), fast: asked.fast, stopped }), null, 2) + '\n');
-process.exit(failed(ran).length ? 1 : 0);
+
+/**
+ * What a run needs before its first case, in the order that calls nothing for nothing: a
+ * configuration, a database that may be emptied, a case to run, somewhere to write the report,
+ * the database to read, a system that answers.
+ */
+async function start(suite: Suite): Promise<{ where: Reach; plan: Planned[] }> {
+  const config = await configurationOf(root);
+  mayEmptyOrStop(config);
+  const plan = planOf(suite);
+  if (!plan.some((one) => one.cases.length)) stop(['Nothing of the suite is what was asked for: no case was run.'], 2);
+  if (command.report) writable(command.report);
+  const where = await reachOf(suite, config, asked.fast);
+  await answering(config);
+  return { where, plan };
+}
+
+/** The report, in its file. It could be written there when the run started: what keeps it from being so now is told, and the run did not do what was asked. */
+function written(file: string, report: Report): void {
+  try {
+    writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
+  } catch (error) {
+    stop([`The report could not be written to ${file}: ${why(error)}`], 2);
+  }
+}
+
+/** The run in its last lines, its report when one was asked, and its answer: 0 when every case passes, 1 when one does not. */
+function tell(ran: Ran[], stopped: boolean): never {
+  for (const line of summaryLines(ran)) console.log(line);
+  if (asked.fast) console.log('The fast run: nothing was read behind the front door.');
+  if (narrowed(asked).length) console.log(`Asked: ${narrowed(asked).join(' ')}. The rest of the suite was not run.`);
+  if (stopped) console.log('Stopped at the first case that fails.');
+  if (command.report) written(command.report, reportOf(ran, { when: new Date().toISOString(), narrowed: narrowed(asked), fast: asked.fast, stopped }));
+  process.exit(failed(ran).length ? 1 : 0);
+}
+
+try {
+  const suite = read();
+  const { where, plan } = await start(suite);
+  const { ran, stopped } = await run(suite, where, plan);
+  await where.database?.end();
+  tell(ran, stopped);
+} catch (error) {
+  // What keeps a run from starting is a sentence. Anything else was not foreseen: it is told whole, and is no failure of a case either.
+  if (error instanceof NotConfigured || error instanceof NotStarted) stop([error.message], 2);
+  console.error(error);
+  process.exit(2);
+}

@@ -1,7 +1,13 @@
 // The command, end to end: what it answers (0, 1, 2) and what it says, on the suite of example/
 // and against its keeper of boards, which runs in this process and is called over the wire.
 import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { parseReport } from '../src/report-file.ts';
 import { opspicy } from './command.ts';
 import { CONFIG, boardKeeper, boardsSuite } from './system.ts';
 
@@ -14,6 +20,18 @@ before(async () => {
   env = { BOARDS_API: keeper.origin, BOARDS_MAY_BE_EMPTIED: 'yes' };
 });
 after(() => keeper.close());
+
+/** A port of this machine where nothing listens: one that was just let go. */
+async function closedPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((closed) => server.close(closed));
+  return port;
+}
+
+/** A sentence, and no trace of where the runner was when it gave up. */
+const sentence = (err: string): boolean => err.trim().split('\n').length === 1 && !/^\s+at /m.test(err) && !/node:internal/.test(err);
 
 test('a suite that reads is told so, and nothing is called: 0', async () => {
   const seeded = keeper.seeded();
@@ -60,4 +78,50 @@ test('where the configuration does not say the database may be emptied, nothing 
     assert.deepEqual([code, /does not say that its database may be emptied/.test(err)], [2, true], err);
   }
   assert.equal(keeper.seeded(), seeded);
+});
+
+test('a suite that is not configured is told in a sentence, and nothing is run: 2', async () => {
+  const cases: [string | null, RegExp][] = [
+    [null, /config\.ts is not there: a suite says how it meets its system in its config\.ts/],
+    ['export default {', /config\.ts cannot be read: /],
+    ["throw new Error('no such thing as BOARDS');", /config\.ts cannot be read: no such thing as BOARDS/],
+    ['export const configure = 1;', /config\.ts exports no configuration/],
+    ["export default () => { throw new Error('it was not told where'); };", /config\.ts gives no configuration: it was not told where/],
+    [CONFIG, /BOARDS_API is not set: the suite does not guess where the stack is/],
+  ];
+  for (const [config, told] of cases) {
+    const { code, err } = await opspicy([boardsSuite({ 'config.ts': config })], {});
+    assert.deepEqual([code, told.test(err), sentence(err)], [2, true, true], err);
+  }
+});
+
+test('a suite is run where its directory is, whatever its name holds', async () => {
+  const odd = join(mkdtempSync(join(tmpdir(), 'opspicy-')), 'a suite #1, 100%');
+  cpSync(root, odd, { recursive: true });
+  const { code, out, err } = await opspicy([odd], { ...env, O: 'CreateBoard' });
+  assert.equal(code, 0, out + err);
+});
+
+test('a database or a system that cannot be reached is told in a sentence, before any case: 2', async () => {
+  const seeded = keeper.seeded();
+  const nowhere = `127.0.0.1:${await closedPort()}`;
+  const withDatabase = boardsSuite({ 'config.ts': CONFIG.replace('refusal:', `database: 'postgres://reader:s3cret-of-the-database@${nowhere}/boards',\n  refusal:`) });
+  const unreached = await opspicy([withDatabase], env);
+  assert.deepEqual([unreached.code, /^The database cannot be reached: .*ECONNREFUSED/.test(unreached.err), sentence(unreached.err)], [2, true, true], unreached.err);
+  assert.doesNotMatch(unreached.out + unreached.err, /s3cret-of-the-database/);
+  const silent = await opspicy([root], { ...env, BOARDS_API: `http://${nowhere}` });
+  assert.deepEqual([silent.code, silent.err.startsWith(`The system does not answer at http://${nowhere}: `), sentence(silent.err)], [2, true, true], silent.err);
+  assert.equal(keeper.seeded(), seeded);
+});
+
+test('a report is written where it is asked, and one that cannot be is told before any case is run: 2', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'opspicy-')), 'last.json');
+  const { code } = await opspicy([root, `--report=${file}`], { ...env, O: 'CreateBoard' });
+  const report = parseReport(readFileSync(file, 'utf8'));
+  assert.deepEqual([code, report?.narrowed, report?.operations.map((one) => [one.name, one.cases.length])], [0, ['O=CreateBoard'], [['CreateBoard', 3]]]);
+  const seeded = keeper.seeded();
+  const nowhere = join(tmpdir(), 'opspicy-no-such-directory', 'last.json');
+  const refused = await opspicy([root, `--report=${nowhere}`], env);
+  assert.deepEqual([refused.code, refused.err.startsWith(`The report cannot be written to ${nowhere}: ENOENT`), sentence(refused.err)], [2, true, true], refused.err);
+  assert.deepEqual([keeper.seeded(), existsSync(nowhere)], [seeded, false]);
 });

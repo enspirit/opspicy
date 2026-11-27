@@ -8,7 +8,11 @@
 //   export default configure;
 //
 // The file imports the type only: what it needs at run time it is handed, as a kit. And this
-// file imports nothing, so a suite's `config.ts` is type-checked with Node's types and no other.
+// file imports nothing but what Node has, so a suite's `config.ts` is type-checked with Node's
+// types and no other.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export interface Answer {
   status: number;
@@ -77,9 +81,25 @@ const noKeyHeld: Kit['noKeyHeld'] = async (ask) => (await ask(KEYS_HELD))[0]?.n 
 
 export const KIT: Kit = { env, dbagent, noKeyHeld };
 
-/** The configuration of the suite under a directory. */
+const lineOf = (error: unknown): string => String(error instanceof Error ? error.message : error).split('\n')[0] ?? '';
+
+/**
+ * The configuration of the suite under a directory. Whatever keeps it from being one is a
+ * `NotConfigured`, in a sentence: a file that is not there, that Node cannot read, that exports
+ * nothing, or that throws when asked. The file is named as a URL: a path is not one where it
+ * holds a `#` or a `%`.
+ */
 export async function configurationOf(root: string): Promise<Configuration> {
-  const { default: configure } = (await import(`${root}/config.ts`)) as { default?: Configure };
-  if (typeof configure !== 'function') throw new NotConfigured(`${root}/config.ts exports no configuration`);
-  return configure(KIT);
+  const file = join(root, 'config.ts');
+  if (!existsSync(file)) throw new NotConfigured(`${file} is not there: a suite says how it meets its system in its config.ts`);
+  const read = (error: unknown): never => {
+    throw error instanceof NotConfigured ? error : new NotConfigured(`${file} cannot be read: ${lineOf(error)}`);
+  };
+  const { default: configure } = (await import(pathToFileURL(file).href).catch(read)) as { default?: Configure };
+  if (typeof configure !== 'function') throw new NotConfigured(`${file} exports no configuration`);
+  try {
+    return configure(KIT);
+  } catch (error) {
+    throw error instanceof NotConfigured ? error : new NotConfigured(`${file} gives no configuration: ${lineOf(error)}`);
+  }
 }
