@@ -1,0 +1,130 @@
+// What a suite does to the world and sees of it: it sets a Background, calls the front door as
+// somebody, and observes. Everything that specifies anything goes through the front door; the
+// Background is set as the configuration says; the relations are read from the database,
+// behind the front door, and never written.
+import pg from 'pg';
+import type { Ask, Configuration } from './configuration.ts';
+import type { State } from './judging.ts';
+import type { Actor, Model, Relation } from './suite.ts';
+
+export interface Reach {
+  config: Configuration;
+  /** The database, to read the relations of the state; none when the configuration names none. */
+  database: pg.Client | null;
+  /** Whether the relations are read: the fast run sees nothing behind the front door. */
+  relations: boolean;
+}
+
+export interface Answer {
+  status: number;
+  /** JSON as data, a text as it is, nothing otherwise. */
+  body: unknown;
+}
+
+/** One call as it went over the wire: what was sent, and what was answered. */
+export interface Called extends Answer {
+  method: string;
+  path: string;
+  sent?: unknown;
+}
+
+/** Who is told of each call a browser makes: nobody, unless a run asks to see them. */
+export type Hears = (called: Called) => void;
+
+/** Somebody's browser: it keeps the cookies it is given, and comes from one origin. */
+export interface Browser {
+  call(method: string, path: string, body?: unknown): Promise<Answer>;
+}
+
+function remember(jar: Map<string, string>, cookies: string[]): void {
+  for (const cookie of cookies) {
+    const [name = '', ...value] = (cookie.split(';')[0] ?? '').split('=');
+    if (value.join('=')) jar.set(name.trim(), value.join('='));
+    else jar.delete(name.trim());
+  }
+}
+
+async function bodyOf(response: Response): Promise<unknown> {
+  const told = await response.text();
+  const type = response.headers.get('content-type') ?? '';
+  if (!type.includes('json')) return type.startsWith('text/') ? told : null;
+  try {
+    return JSON.parse(told);
+  } catch {
+    return null;
+  }
+}
+
+/** A browser nobody is signed in on, calling from an origin when the system is told one. */
+export function browser({ api, originHeader }: Configuration, origin: string, hears?: Hears): Browser {
+  const jar = new Map<string, string>();
+  const call = async (method: string, path: string, body?: unknown): Promise<Answer> => {
+    const headers: Record<string, string> = { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join('; ') };
+    if (originHeader) headers[originHeader] = origin;
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const response = await fetch(`${api}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
+    remember(jar, response.headers.getSetCookie());
+    const answer = { status: response.status, body: await bodyOf(response) };
+    hears?.({ method, path, sent: body, ...answer });
+    return answer;
+  };
+  return { call };
+}
+
+/** The browser of an actor: signed in when they have something to sign in with, as a visitor's otherwise. */
+export async function browserOf(config: Configuration, origin: string, name: string, actor: Actor | null, hears?: Hears): Promise<Browser> {
+  const theirs = browser(config, origin, hears);
+  if (actor) await config.signIn(theirs, actor, name);
+  return theirs;
+}
+
+/** The database, to read and nothing else. */
+export async function reader(url: string): Promise<pg.Client> {
+  const client = new pg.Client({ connectionString: url, options: '-c default_transaction_read_only=on' });
+  await client.connect();
+  return client;
+}
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Waits for the server to have nothing under way, as the configuration tells it. Some
+ * operations start work that outlives their answer: seen at rest twice in a row, since such
+ * work may begin a moment after the answer.
+ */
+export async function atRest({ config, database }: Reach, forMs = 15_000): Promise<void> {
+  if (!database || !config.atRest) return;
+  const ask: Ask = async (sql) => (await database.query(sql)).rows;
+  const until = Date.now() + forMs;
+  let seenAtRest = 0;
+  while (seenAtRest < 2) {
+    if (Date.now() > until) throw new Error('the server still has work under way');
+    seenAtRest = (await config.atRest(ask)) ? seenAtRest + 1 : 0;
+    if (seenAtRest < 2) await pause(25);
+  }
+}
+
+async function tuples(database: pg.Client, { table, key, attributes }: Relation): Promise<unknown[]> {
+  const { rows } = await database.query(`SELECT ${[...key, ...attributes].join(', ')} FROM ${table} ORDER BY ${key.join(', ')}`);
+  return JSON.parse(JSON.stringify(rows));
+}
+
+/** What one browser is told by the routes of the state; nothing for a route that refuses it. */
+async function seenBy(model: Model, theirs: Browser): Promise<State> {
+  const seen: State = {};
+  for (const [name, path] of Object.entries(model.state)) {
+    const answer = await theirs.call('GET', path);
+    seen[name] = answer.status === 200 ? answer.body : null;
+  }
+  return seen;
+}
+
+/** The state, now: as the requester sees it, as the witnesses do, and the relations of the database. */
+export async function observe(reach: Reach, model: Model, requester: Browser, witnesses: Record<string, Browser>): Promise<State> {
+  const state = await seenBy(model, requester);
+  const others: State = {};
+  for (const [name, theirs] of Object.entries(witnesses)) others[name] = await seenBy(model, theirs);
+  const db: State = {};
+  for (const [name, relation] of Object.entries(model.relations)) db[name] = reach.database && reach.relations ? await tuples(reach.database, relation) : null;
+  return { ...state, seenBy: others, db };
+}

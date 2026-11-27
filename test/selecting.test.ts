@@ -1,0 +1,71 @@
+// What of a suite is run, as asked through the environment: no server, no mock.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { casesOf } from '../src/planning.ts';
+import { modelOf, operationOf } from '../src/reading.ts';
+import { askedOf, casesAsked, narrowed, operationAsked } from '../src/selecting.ts';
+
+const { model } = modelOf({
+  world: { actors: { member: { email: 'm@x.example' }, visitor: null } },
+  conditions: [{ says: 'the requester is signed in', means: 'true', violated: 'as visitor -> 401 auth.signedOut' }],
+});
+const written = (file: string, name: string, entry: string) =>
+  operationOf(file, {
+    operation: name,
+    agent: 'Member',
+    entry,
+    input: 'Any',
+    ReqPre: ['the requester is signed in', { 'it has a name': 'true' }],
+    examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { id: 1 }, then: 200 }],
+    counterexamples: [{ when: 'the name is blank', for: 'it has a name', given: 'test/base, as member', input: { id: 1 }, then: 400 }],
+  }, model).operation;
+const operations = [written('boards/operations/CreateBoard.yml', 'CreateBoard', 'POST /api/boards'), written('boards/operations/DeleteBoard.yml', 'DeleteBoard', 'DELETE /api/boards/:id'), written('prompts/operations/DeletePrompt.yml', 'DeletePrompt', 'DELETE /api/prompts/:id')];
+const asking = (env: Record<string, string>) => askedOf(env).asked;
+
+test('nothing asked is the whole suite, told as usual', () => {
+  const { asked, problems } = askedOf({});
+  assert.deepEqual([problems, asked], [[], { operation: '', method: '', kase: '', robust: 'all', failfast: false, fast: false, log: 'info' }]);
+  assert.deepEqual(narrowed(asked), []);
+  assert.deepEqual(operations.filter((operation) => operationAsked(operation, asked)).length, 3);
+});
+
+test('the operations asked for are named by their name, their area or their route, and by their method', () => {
+  const names = (env: Record<string, string>): string[] => operations.filter((operation) => operationAsked(operation, asking(env))).map((operation) => operation.name);
+  const cases: [Record<string, string>, string[]][] = [
+    [{ O: 'createboard' }, ['CreateBoard']],
+    [{ O: 'boards/' }, ['CreateBoard', 'DeleteBoard']],
+    [{ O: '/api/prompts' }, ['DeletePrompt']],
+    [{ METHOD: 'delete' }, ['DeleteBoard', 'DeletePrompt']],
+    [{ O: 'boards', METHOD: 'DELETE' }, ['DeleteBoard']],
+    [{ O: 'mailboxes' }, []],
+  ];
+  for (const [env, expected] of cases) assert.deepEqual(names(env), expected, JSON.stringify(env));
+});
+
+test('the cases asked for are the examples, the counterexamples, those the conditions give, or those said in some words', () => {
+  const all = casesOf(operations[0]!, model);
+  const whens = (env: Record<string, string>): string[] => casesAsked(all, asking(env)).map((kase) => kase.when);
+  const cases: [Record<string, string>, string[]][] = [
+    [{}, ['a member makes one', 'the name is blank', 'called as visitor']],
+    [{ ROBUST: 'no' }, ['a member makes one']],
+    [{ ROBUST: 'only' }, ['the name is blank', 'called as visitor']],
+    [{ ROBUST: 'generated' }, ['called as visitor']],
+    [{ CASE: 'Blank' }, ['the name is blank']],
+    [{ CASE: 'a', ROBUST: 'only' }, ['the name is blank', 'called as visitor']],
+  ];
+  for (const [env, expected] of cases) assert.deepEqual(whens(env), expected, JSON.stringify(env));
+});
+
+test('what is asked is understood, or nothing is run', () => {
+  const { asked } = askedOf({ FAILFAST: 'YES', FAST: '1', LOG_LEVEL: 'DEBUG', O: ' boards ' });
+  assert.deepEqual([asked.failfast, asked.fast, asked.log, asked.operation], [true, true, 'debug', 'boards']);
+  assert.deepEqual([askedOf({ FAST: 'no' }).asked.fast, askedOf({}, ['--fast']).asked.fast], [false, true]);
+  assert.deepEqual(narrowed(asking({ O: 'boards', ROBUST: 'no', FAILFAST: 'yes', FAST: 'yes' })), ['O=boards', 'ROBUST=no']);
+  const cases: [Record<string, string>, RegExp][] = [
+    [{ ROBUST: 'maybe' }, /ROBUST=maybe: one of no, only, generated/],
+    [{ METHOD: 'PATCH' }, /METHOD=PATCH: one of GET, POST, PUT, DELETE/],
+    [{ FAILFAST: 'soon' }, /FAILFAST=soon: yes or no/],
+    [{ LOG_LEVEL: 'loud' }, /LOG_LEVEL=loud: one of warn, debug, trace/],
+  ];
+  for (const [env, told] of cases) assert.match(askedOf(env).problems.join('\n'), told);
+});

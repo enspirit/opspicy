@@ -1,0 +1,74 @@
+// How a suite meets the system it specifies: its `config.ts`, beside its specification. Everything
+// that is the system's own and not the notation's is said there: where its front door is, how
+// somebody signs in, how a Background is set, what a refusal looks like.
+//
+//   // config.ts
+//   import type { Configure } from '<opspicy>/src/configuration.ts';
+//   const configure: Configure = ({ env, dbagent }) => ({ api: env('API'), … });
+//   export default configure;
+//
+// The file imports the type only: what it needs at run time it is handed, as a kit.
+import type { Browser } from './world.ts';
+
+/** Asks the database, to read: one statement, its rows. */
+export type Ask = (sql: string) => Promise<Record<string, unknown>[]>;
+
+export interface Configuration {
+  /** The front door: an origin, with no path. */
+  api: string;
+  /**
+   * Whether the database of this stack may be emptied. Setting a Background empties it, so a
+   * suite runs only where this is true: never where the database is somebody's.
+   */
+  mayEmptyTheDatabase: boolean;
+  /** Sets the Background a case starts from: puts the database in a seed. */
+  background(seed: string): Promise<void>;
+  /** Signs an actor of the world in, on their browser; throws when they cannot. */
+  signIn(browser: Browser, actor: Record<string, unknown>, name: string): Promise<void>;
+  /** What a refusal is: the type of what is answered, and the code it carries. */
+  refusal: { type: string; code(body: unknown): unknown };
+  /** The database, for the relations of the state and to know the server is at rest. */
+  database?: string;
+  /** The header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. */
+  originHeader?: string;
+  /** Whether the server has nothing under way, for work that outlives the answer that started it. */
+  atRest?(ask: Ask): Promise<boolean>;
+}
+
+/** What a configuration is handed, so that it imports nothing. */
+export interface Kit {
+  /** A variable of the environment. No default: a suite does not guess where the stack is. */
+  env(name: string): string;
+  /** Sets a Background by asking dbagent, over HTTP, to install the seed of that name. */
+  dbagent(url: string): Configuration['background'];
+  /** At rest when no key is held in the database: for a server that holds one while it works (PostgreSQL's advisory locks). */
+  noKeyHeld: NonNullable<Configuration['atRest']>;
+}
+
+export type Configure = (kit: Kit) => Configuration;
+
+/** What keeps a suite from being configured: said in a line, and nothing is run. */
+export class NotConfigured extends Error {}
+
+const env = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new NotConfigured(`${name} is not set: the suite does not guess where the stack is`);
+  return value;
+};
+
+const dbagent = (url: string): Configuration['background'] => async (seed) => {
+  const response = await fetch(`${url}/seeds/install?id=${encodeURIComponent(seed)}`, { method: 'POST' });
+  if (!response.ok) throw new Error(`the seed "${seed}" was not installed: ${response.status} ${(await response.text()).slice(0, 300)}`);
+};
+
+const KEYS_HELD = `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
+const noKeyHeld: Kit['noKeyHeld'] = async (ask) => (await ask(KEYS_HELD))[0]?.n === 0;
+
+export const KIT: Kit = { env, dbagent, noKeyHeld };
+
+/** The configuration of the suite under a directory. */
+export async function configurationOf(root: string): Promise<Configuration> {
+  const { default: configure } = (await import(`${root}/config.ts`)) as { default?: Configure };
+  if (typeof configure !== 'function') throw new NotConfigured(`${root}/config.ts exports no configuration`);
+  return configure(KIT);
+}

@@ -1,0 +1,37 @@
+// What is run for an operation, and what its specification leaves unsaid. Pure.
+import { witnessesNamed } from './naming.ts';
+import { isPre, sameSentence } from './suite.ts';
+import type { Case, Clause, Operation, Model } from './suite.ts';
+
+/** The counterexample a condition gives an operation that says it: its first example, called by who violates it. */
+function generated(operation: Operation, clause: Clause, model: Model): Case[] {
+  const condition = model.conditions.find((known) => sameSentence(known.says, clause.says));
+  const example = operation.cases.find((kase) => kase.kind === 'example');
+  if (clause.from !== 'shared' || !condition?.violated || !example || example.given.actor === condition.violated.actor) return [];
+  const { actor, then } = condition.violated;
+  return [{ kind: 'counterexample', when: `called as ${actor}`, for: clause.says, given: { seed: example.given.seed, actor }, input: example.input, then, and: [], generated: true }];
+}
+
+/** The cases of an operation: those it writes, then those its conditions give it. */
+export const casesOf = (operation: Operation, model: Model): Case[] => [...operation.cases, ...operation.clauses.filter(isPre).flatMap((clause) => generated(operation, clause, model))];
+
+/** An operation as the fast run checks it: what is checked in the complete run only is told, as if it had no meaning. */
+export function mustOnly(operation: Operation): Operation {
+  const told = (clause: Clause): Clause => (clause.mark === 'complete' ? { ...clause, means: undefined } : clause);
+  return { ...operation, clauses: operation.clauses.map(told), cases: operation.cases.map((kase) => ({ ...kase, and: kase.and.map(told) })) };
+}
+
+/** Who else must be signed in for a case: those through whose eyes a meaning looks, `seenBy.admin.boards`. */
+export function witnessesOf(operation: Operation, kase: Case): string[] {
+  const sources = [...operation.clauses, ...kase.and].map((clause) => clause.means ?? '').concat(typeof kase.input === 'string' ? kase.input : '');
+  return [...new Set(sources.flatMap(witnessesNamed))];
+}
+
+/** What a reader should know is missing: a clause nothing checks, a precondition nothing violates, an operation nothing shows. */
+export function gapsOf(operation: Operation, cases: Case[]): string[] {
+  const violated = (clause: Clause): boolean => cases.some((kase) => kase.kind === 'counterexample' && sameSentence(kase.for ?? '', clause.says));
+  return [
+    ...(cases.some((kase) => kase.kind === 'example') ? [] : ['no example shows it succeed']),
+    ...operation.clauses.filter((clause) => isPre(clause) && !violated(clause)).map((clause) => `no counterexample violates "${clause.says}"`),
+  ];
+}

@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/enspirit/emb/refs/heads/master/src/config/schema.json#/definitions/ComponentConfig
+description: opspicy — what reads a suite of specifications of operations and runs it, black-box
+
+resources:
+  image:
+    type: 'docker/image'
+    # Not published: a suite's image is built on it, and neither ships.
+    publish: false
+
+flavors:
+  dev:
+    patches:
+      - path: /resources/image/rebuildTrigger
+        op: add
+        value:
+          strategy: watch-paths
+          paths:
+            - vendor/opspicy
+
+# No compose service of its own: every task runs on the host.
+tasks:
+  setup:
+    description: Install what opspicy needs to be checked, tested and run on this machine
+    script: npm ci
+
+  lint:
+    description: Type-check opspicy
+    script: npm run typecheck
+
+  test:
+    description: Its own cases — what reads, plans and judges is pure
+    script: npm test

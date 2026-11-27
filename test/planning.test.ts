@@ -1,0 +1,54 @@
+// What is run for an operation, and what its specification leaves unsaid.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { casesOf, gapsOf, mustOnly, witnessesOf } from '../src/planning.ts';
+import { modelOf, operationOf } from '../src/reading.ts';
+
+const { model } = modelOf({
+  world: { actors: { admin: { email: 'a@x.example', password: 'p' }, member: { email: 'm@x.example', password: 'p' }, visitor: null } },
+  conditions: [
+    { says: 'the requester is signed in', means: '_.before.me != null', violated: 'as visitor -> 401 auth.signedOut' },
+    { says: 'the requester is an administrator', means: "_.before.me.role == 'admin'", violated: 'as member -> 403 auth.adminOnly' },
+  ],
+});
+
+const operation = (more: Record<string, unknown> = {}) =>
+  operationOf('f.yml', { operation: 'X', agent: 'Member', entry: 'POST /api/x', ReqPre: ['the requester is signed in', 'the requester is an administrator', { 'it has a name': 'true' }], examples: [{ when: 'made', given: 'test/base, as admin', input: { name: 'x' }, then: 201 }], ...more }, model).operation;
+
+test('a condition that says how it is violated gives a counterexample to every operation that says it', () => {
+  const generated = casesOf(operation(), model).filter((kase) => kase.generated);
+  assert.deepEqual(generated.map((kase) => [kase.for, kase.given, kase.input, kase.then]), [
+    ['the requester is signed in', { seed: 'test/base', actor: 'visitor' }, { name: 'x' }, { status: 401, code: 'auth.signedOut' }],
+    ['the requester is an administrator', { seed: 'test/base', actor: 'member' }, { name: 'x' }, { status: 403, code: 'auth.adminOnly' }],
+  ]);
+});
+
+test('none is made without an example to start from, or when the example is already called by who violates it', () => {
+  assert.deepEqual(casesOf(operation({ examples: [] }), model), []);
+  const asMember = operation({ examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] });
+  assert.deepEqual(casesOf(asMember, model).filter((kase) => kase.generated).map((kase) => kase.given.actor), ['visitor']);
+});
+
+test('who a meaning looks through the eyes of is signed in too', () => {
+  const looking = operation({ ReqPost: [{ 'others see it': 'any(_.after.seenBy.member.boards, b ~> true) && _.after.seenBy.admin.me != null' }] });
+  assert.deepEqual(witnessesOf(looking, looking.cases[0]!), ['member', 'admin']);
+  assert.deepEqual(witnessesOf(operation(), operation().cases[0]!), []);
+});
+
+test('the fast run tells what is checked in the complete run only, and looks through nobody\'s eyes for it', () => {
+  const written = operation({
+    ReqPost: [{ '(x) it is listed': 'true' }, { '(+) others see it': 'seenBy.member.me != null' }],
+    examples: [{ when: 'made', given: 'test/base, as admin', input: { name: 'x' }, then: 201, and: [{ '(+) and the other administrator': 'seenBy.admin.me != null' }, { 'it is answered': 'true' }] }],
+  });
+  const fast = mustOnly(written);
+  assert.deepEqual(fast.clauses.filter((clause) => clause.kind === 'ReqPost').map((clause) => [clause.says, clause.mark, clause.means]), [['it is listed', 'checked', 'true'], ['others see it', 'complete', undefined]]);
+  assert.deepEqual(fast.cases[0]!.and.map((clause) => clause.means), [undefined, 'true']);
+  assert.deepEqual(witnessesOf(written, written.cases[0]!), ['member', 'admin']);
+  assert.deepEqual(witnessesOf(fast, fast.cases[0]!), []);
+});
+
+test('what nothing checks is told as a gap', () => {
+  const one = operation();
+  assert.deepEqual(gapsOf(one, casesOf(one, model)), ['no counterexample violates "it has a name"']);
+  assert.deepEqual(gapsOf(operation({ examples: [] }), [])[0], 'no example shows it succeed');
+});

@@ -1,0 +1,46 @@
+// What a run is told as, and how much of it: lines of text.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { operationLines, wireLines } from '../src/report.ts';
+import type { Ran } from '../src/report.ts';
+import type { Exchange, Outcome } from '../src/running.ts';
+import { modelOf, operationOf } from '../src/reading.ts';
+
+const { operation } = operationOf('boards/operations/CreateBoard.yml', {
+  operation: 'CreateBoard',
+  agent: 'Member',
+  entry: 'POST /api/boards',
+  ReqPost: [{ '(x) it is listed': 'true' }],
+  examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }, { when: 'a member makes another', given: 'test/base, as member', input: { name: 'y' }, then: 201 }],
+}, modelOf({ world: { actors: { member: { email: 'm@x.example' } } } }).model);
+
+const wire: Exchange[] = [
+  { who: 'member', doing: 'signs in', method: 'POST', path: '/api/auth/login', sent: { email: 'm@x.example', password: 'a-secret' }, status: 200, body: { token: 'another-secret' } },
+  { who: 'member', doing: 'observes, before', method: 'GET', path: '/api/boards', status: 200, body: [] },
+  { who: 'member', doing: 'calls', method: 'POST', path: '/api/boards', sent: { name: 'x' }, status: 201, body: { id: 5001, name: 'x' } },
+  { who: 'admin', doing: 'observes, after', method: 'GET', path: '/api/boards', status: 403, body: null },
+];
+const outcome = (at: number, findings: string[]): Outcome => ({ kase: operation.cases[at]!, findings, ms: 12, wire });
+const ran = (findings: string[]): Ran => ({ operation, outcomes: [outcome(0, []), outcome(1, findings)], gaps: ['no counterexample violates "x"'] });
+
+test('a run tells each operation with its clauses, its cases and its gaps, and nothing of the wire', () => {
+  const lines = operationLines(ran(['it is not listed'])).join('\n');
+  for (const told of [/CreateBoard — Member · POST \/api\/boards/, /ReqPost ✓ it is listed/, /✓ example: a member makes one/, /✗ example: a member makes another\n +it is not listed/, /no counterexample violates "x"/]) assert.match(lines, told);
+  assert.doesNotMatch(lines, /→|←/);
+});
+
+test('asked for what fails only, an operation that passes is not told, and of another only the cases that fail', () => {
+  assert.deepEqual(operationLines(ran([]), 'warn'), []);
+  const lines = operationLines(ran(['it is not listed']), 'warn').join('\n');
+  assert.match(lines, /CreateBoard — .*\n +✗ example: a member makes another\n +it is not listed$/);
+  assert.doesNotMatch(lines, /a member makes one|ReqPost|no counterexample/);
+});
+
+test('the wire of a case is its own call, laid out, when asked; and every call around it when asked for all', () => {
+  assert.deepEqual(wireLines(wire, 'info'), []);
+  assert.deepEqual(wireLines(wire, 'debug'), ['      → POST /api/boards  as member', '          {', '            "name": "x"', '          }', '      ← 201', '          {', '            "id": 5001,', '            "name": "x"', '          }']);
+  const all = wireLines(wire, 'trace');
+  assert.deepEqual([all[0], all[1], all.at(-1)], ['      · member signs in: POST /api/auth/login ← 200', '      · member observes, before: GET /api/boards ← 200 []', '      · admin observes, after: GET /api/boards ← 403 null']);
+  assert.doesNotMatch(all.join('\n'), /secret/);
+  assert.match(operationLines(ran([]), 'debug').join('\n'), /✓ example: a member makes one\n +→ POST \/api\/boards {2}as member/);
+});
