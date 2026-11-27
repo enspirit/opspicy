@@ -11,6 +11,7 @@ import type { Bench } from '../src/explorer/api.ts';
 import { serverOf } from '../src/explorer/server.ts';
 import { documentAt, optionsOf } from '../src/explorer/site.ts';
 import { readSuite } from '../src/files.ts';
+import { operationLines } from '../src/report.ts';
 import { boardKeeper, boardsSuite } from './system.ts';
 import { listening, over } from './wire.ts';
 
@@ -44,9 +45,26 @@ test('it says what it serves: the specification, the system it runs against, whe
   assert.deepEqual((await asked(health(guarded))).body, { name: 'boards', version: '4f2c1ab', target: keeper.origin, protected: true, modes: ['fast', 'complete'], mode: 'complete' });
 });
 
-test('a case that passes is run from its Background and told: its call, its answer, and the whole log', async () => {
+/**
+ * As on a terminal, where the runner colours what it says. A test is run with no terminal, where
+ * it colours nothing: the page being told no colour is held here, where there is some to take off.
+ */
+async function onTerminal<T>(work: () => T | Promise<T>): Promise<T> {
+  const was = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+  Object.defineProperty(process.stdout, 'isTTY', { value: true, configurable: true });
+  try {
+    return await work();
+  } finally {
+    if (was) Object.defineProperty(process.stdout, 'isTTY', was);
+    else Reflect.deleteProperty(process.stdout, 'isTTY');
+  }
+}
+
+test('a case that passes is run from its Background and told: its call, its answer, and the whole log, as text with no colour of a terminal', async () => {
   const seeded = keeper.seeded();
-  const { status, body } = await asked(run(bench, { case: 'case-CreateBoard-counterexamples-1' }));
+  const coloured = await onTerminal(() => operationLines({ operation: readSuite(root).operations[0]!, outcomes: [], gaps: [] }));
+  assert.ok(coloured.some((line) => /\u001b\[\d+m/.test(line)));
+  const { status, body } = await onTerminal(() => asked(run(bench, { case: 'case-CreateBoard-counterexamples-1' })));
   assert.equal(status, 200);
   assert.deepEqual({ ...body, seconds: 0, log: [] }, { result: 'passed', mode: 'fast', seconds: 0, background: 'test/base', request: { actor: 'member', method: 'POST', path: '/api/boards', sent: { name: '  ' } }, answer: { status: 400, body: { code: 'boards.nameRequired' } }, failed: [], log: [] });
   assert.equal(keeper.seeded(), seeded + 1);
