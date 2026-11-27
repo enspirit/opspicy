@@ -1,7 +1,6 @@
 // What a specification is made of, once read: its citizens. Each has a name and a description,
-// and some a formal definition, its formaldef. What the suite speaks of (areas, agents,
-// Backgrounds, actors, the state), the words it speaks with (predicates, functions, conditions,
-// types), and each operation with its clauses and its cases. Nothing here does anything.
+// and some a formal definition, its formaldef: what the suite speaks of (areas, agents, Backgrounds,
+// actors, the state), its words (predicates, functions, conditions, types), its operations.
 
 /**
  * What every citizen is. A sentence (a clause, a condition, a case) is its own description, and
@@ -12,6 +11,8 @@ export interface Citizen {
   description: string;
   /** Its formal definition, for those that have one: an expression in Elo, a type, a route. */
   formaldef?: string;
+  /** Where it is written: its file, from the specification, and its line: `boards/conditions.yml:12`. The file alone where no line is known. */
+  source?: string;
 }
 
 /** A place to find things: a directory of the specification, `_shared` for what every area says. */
@@ -24,7 +25,6 @@ export interface Agent extends Citizen {
 
 /** A state a case starts from, by the name of its seed. */
 export type Background = Citizen;
-
 /** What somebody signs in with: whatever the configuration of the suite knows how to use. */
 export type Credentials = Record<string, unknown>;
 

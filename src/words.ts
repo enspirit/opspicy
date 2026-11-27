@@ -1,6 +1,8 @@
 // The words an area says, as they are written, become citizens: its predicates and functions,
 // its conditions, its types. Pure: what cannot be read is told as a problem, and never guessed.
 import { citizenOf, list, sentenceOf } from './citizens.ts';
+import { placeOf } from './lines.ts';
+import type { Lines } from './lines.ts';
 import { RESERVED, definitionsUsed } from './naming.ts';
 import { signatureOf, violatedOf } from './notation.ts';
 import { sameSentence } from './suite.ts';
@@ -15,17 +17,19 @@ export interface AreaSaid {
   functions?: unknown;
   conditions?: unknown;
   types?: string;
+  /** Where its files say what: by their name without `.yml`. */
+  lines?: Partial<Record<'predicates' | 'functions' | 'conditions', Lines>>;
 }
 
 const FILES: Record<DefinitionKind, 'predicates' | 'functions'> = { predicate: 'predicates', function: 'functions' };
 const under = (where: string, problems: Problems): Problems => problems.map((problem) => `${where}: ${problem}`);
 
 /** A predicate or a function: its name says what it is given, `board(id)`, and its formaldef is in Elo. */
-function definitionOf(kind: DefinitionKind, item: unknown, area: string, problems: Problems): Definition | null {
+function definitionOf(kind: DefinitionKind, item: unknown, area: string, problems: Problems, source: string): Definition | null {
   const written = citizenOf(kind, item, problems, { formaldef: true });
   if (!written.name || !written.formaldef) return null;
   try {
-    return { kind, ...signatureOf(written.name), description: written.description, formaldef: written.formaldef, area };
+    return { kind, ...signatureOf(written.name), description: written.description, formaldef: written.formaldef, area, source };
   } catch (error) {
     problems.push(`${kind} "${written.name}": ${error instanceof Error ? error.message : error}`);
     return null;
@@ -36,7 +40,8 @@ function definitionOf(kind: DefinitionKind, item: unknown, area: string, problem
 export function definitionsOf(areas: AreaSaid[], states: string[], problems: Problems): Definition[] {
   const read = (said: AreaSaid, kind: DefinitionKind): Definition[] => {
     const mine: Problems = [];
-    const found = list(said[FILES[kind]]).map((item) => definitionOf(kind, item, said.area, mine)).filter((one) => one !== null);
+    const place = placeOf(`${said.area}/${FILES[kind]}.yml`, said.lines?.[FILES[kind]]);
+    const found = list(said[FILES[kind]]).map((item, at) => definitionOf(kind, item, said.area, mine, place(at))).filter((one) => one !== null);
     problems.push(...under(`${said.area}/${FILES[kind]}.yml`, mine));
     return found;
   };
@@ -55,13 +60,13 @@ export function definitionsOf(areas: AreaSaid[], states: string[], problems: Pro
 }
 
 /** A condition: a sentence with its formaldef, and for some how it is violated. Named after where it stands when it gives itself no name. */
-function conditionOf(item: unknown, area: string, at: number, problems: Problems): Condition | null {
+function conditionOf(item: unknown, area: string, at: number, problems: Problems, source: string): Condition | null {
   try {
     const { name, description, formaldef, mark, raw } = sentenceOf('a condition', item, ['violated']);
     if (!formaldef) throw new Error(`condition "${description}" says its "formaldef": what several operations say in the same words is decided once`);
     if (mark) problems.push(`condition "${description}" says no mark: the clause that says it does`);
     const violated = raw.violated === undefined ? undefined : violatedOf(raw.violated);
-    return { name: name ?? `${area}/conditions/${at + 1}`, description, formaldef, area, ...(violated ? { violated } : {}) };
+    return { name: name ?? `${area}/conditions/${at + 1}`, description, formaldef, area, source, ...(violated ? { violated } : {}) };
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));
     return null;
@@ -72,7 +77,8 @@ function conditionOf(item: unknown, area: string, at: number, problems: Problems
 export function conditionsOf(areas: AreaSaid[], problems: Problems): Condition[] {
   const all = areas.flatMap((said) => {
     const mine: Problems = [];
-    const found = list(said.conditions).map((item, at) => conditionOf(item, said.area, at, mine)).filter((one) => one !== null);
+    const place = placeOf(`${said.area}/conditions.yml`, said.lines?.conditions);
+    const found = list(said.conditions).map((item, at) => conditionOf(item, said.area, at, mine, place(at))).filter((one) => one !== null);
     problems.push(...under(`${said.area}/conditions.yml`, mine));
     return found;
   });
@@ -98,6 +104,6 @@ export function typesOf(text: string, area: string, problems: Problems = []): Ty
     const name = (lines[at] ?? '').match(DECLARED)?.[1] ?? '';
     const description = lines.slice(first, at).map((line) => line.replace(COMMENT, '').trim()).join(' ').trim();
     if (!description) problems.push(`${area}/types.elo: type "${name}" says its description, in a comment right above it`);
-    return { name, description, formaldef: lines.slice(at, last).join('\n').replace(DECLARED, '').trimEnd(), area };
+    return { name, description, formaldef: lines.slice(at, last).join('\n').replace(DECLARED, '').trimEnd(), area, source: `${area}/types.elo:${at + 1}` };
   });
 }

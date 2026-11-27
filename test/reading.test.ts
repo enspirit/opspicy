@@ -1,6 +1,8 @@
 // A specification file as it was written becomes an operation; what cannot be read is told.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parse } from 'yaml';
+import { linesOf } from '../src/lines.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
 import { SAID, state } from './said.ts';
@@ -108,4 +110,49 @@ test('what triggers an operation is read, and told: nothing checks it', () => {
   const { operation, problems } = operationOf('f.yml', { ...WRITTEN, ReqTrig: ['( ) on the clock, for every mailbox', 'when a member asks'] }, model);
   assert.deepEqual(problems, []);
   assert.deepEqual(operation.clauses.filter((clause) => clause.kind === 'ReqTrig').map((clause) => [clause.name, clause.description, clause.formaldef, clause.mark]), [['CreateBoard/ReqTrig/1', 'on the clock, for every mailbox', undefined, 'told'], ['CreateBoard/ReqTrig/2', 'when a member asks', undefined, undefined]]);
+});
+
+const FILE = [
+  'name: CreateBoard', // 1
+  'description: A member makes a board.', // 2
+  'agent: Member', // 3
+  'entry: POST /api/boards', // 4
+  'ReqPre:', // 5
+  '  - The requester is signed in', // 6
+  '  - (x) it has a name: "!isBlank(_.input.name)"', // 7
+  'ReqPost:', // 8
+  '  - name: reduced', // 9
+  '    description: the filter is kept reduced', // 10
+  'examples:', // 11
+  '  - when: a member makes one', // 12
+  '    given: test/base, as member', // 13
+  '    input: { name: x }', // 14
+  '    then: 201', // 15
+  '    and:', // 16
+  '      - it is answered', // 17
+  '      - (x) it is kept: "true"', // 18
+  '', // 19
+  'counterexamples:', // 20
+  '  - when: no name', // 21
+  '    for: it has a name', // 22
+  '    given: test/base, as member', // 23
+  '    input: {}', // 24
+  '    then: 400 boards.nameRequired', // 25
+].join('\n');
+
+test('each citizen of an operation knows where it is written: its file and its line', () => {
+  const file = 'boards/operations/CreateBoard.yml';
+  const { operation, problems } = operationOf(file, parse(FILE), model, false, linesOf(FILE));
+  assert.deepEqual(problems, []);
+  const at = (line: number): string => `${file}:${line}`;
+  assert.equal(operation.source, at(1));
+  assert.deepEqual(operation.clauses.map((clause) => [clause.name, clause.source]), [['CreateBoard/ReqPre/1', at(6)], ['CreateBoard/ReqPre/2', at(7)], ['reduced', at(9)]]);
+  assert.deepEqual(operation.cases.map((kase) => [kase.name, kase.source]), [['CreateBoard/examples/1', at(12)], ['CreateBoard/counterexamples/1', at(21)]]);
+  assert.deepEqual(operation.cases[0]?.and.map((clause) => [clause.name, clause.source]), [['CreateBoard/examples/1/and/1', at(17)], ['CreateBoard/examples/1/and/2', at(18)]]);
+});
+
+test('read as plain data, each citizen of an operation is in its file, and no line is made up', () => {
+  const file = 'boards/operations/CreateBoard.yml';
+  const { operation } = operationOf(file, { ...WRITTEN, examples: [{ ...WRITTEN.examples[0], and: ['it is answered'] }] }, model);
+  assert.deepEqual([operation.source, ...operation.clauses.map((one) => one.source), ...operation.cases.map((one) => one.source), operation.cases[0]?.and[0]?.source], Array(7).fill(file));
 });

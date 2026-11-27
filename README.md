@@ -88,6 +88,8 @@ Everything a specification says is a **citizen**: it has a **name** and a **desc
   formaldef: find(boards, b ~> b.id == id)
 ```
 
+A citizen also knows where it is written: its file, from the specification, and its line (`boards/conditions.yml:12`). A type is at its declaration, a clause at its item in the operation that says it, and a counterexample generated from a condition at the condition. Nothing the runner does depends on it.
+
 | Citizen | Written in | Its formaldef | Its kind adds |
 | --- | --- | --- | --- |
 | **area** | `areas.yml` | | |
@@ -315,7 +317,7 @@ The image runs the server as well: `docker run -v <suite>:/suite:ro -p 8080:8080
 
 ## Harness
 
-`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
+`emb run opspicy:test`: what reads ([`src/notation.ts`](src/notation.ts), [`src/citizens.ts`](src/citizens.ts), [`src/modelling.ts`](src/modelling.ts) and [`src/words.ts`](src/words.ts) for what a suite says of itself, [`src/lines.ts`](src/lines.ts) for where it is written, [`src/reading.ts`](src/reading.ts) for an operation, and [`src/files.ts`](src/files.ts) on a directory made for the test), names ([`src/naming.ts`](src/naming.ts)), plans ([`src/planning.ts`](src/planning.ts)), chooses what is run ([`src/selecting.ts`](src/selecting.ts)), judges ([`src/judging.ts`](src/judging.ts)), tells ([`src/report.ts`](src/report.ts), [`src/report-file.ts`](src/report-file.ts)) and shows ([`src/explorer/`](src/explorer/)) is pure, and held by tables of cases with no server and no mock. So is what the page's script decides (what a search finds and in what order, [`src/explorer/script/ranking.js`](src/explorer/script/ranking.js)), read by its test as the page reads it; what it does to the page is held by no test yet, for want of a browser. `emb run opspicy:lint` type-checks it. What sets a Background, calls and observes ([`src/world.ts`](src/world.ts), [`src/running.ts`](src/running.ts)) is held by the suite that uses it.
 
 ## Status
 

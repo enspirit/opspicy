@@ -32,6 +32,8 @@ export interface Written {
   name: string;
   description: string;
   formaldef?: string;
+  /** Where it is written, when its reader knows. */
+  source?: string;
   /** What else its kind says. */
   raw: Raw;
 }

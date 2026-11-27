@@ -15,6 +15,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { linesOf } from './lines.ts';
+import type { Lines } from './lines.ts';
 import { meaningOf, typesDeclared } from './meaning.ts';
 import type { Meaning } from './meaning.ts';
 import { modelOf } from './modelling.ts';
@@ -27,12 +29,14 @@ import { NOTHING_SAID, isPre } from './suite.ts';
 import type { Definition, Model, Operation, Suite } from './suite.ts';
 import type { AreaSaid } from './words.ts';
 
-function written(path: string, problems: string[]): unknown {
+/** A YAML file as it was written, and where each thing is in it. What cannot be read is told, and is nothing. */
+function written(path: string, problems: string[]): { data: unknown; lines?: Lines } {
   try {
-    return parse(readFileSync(path, 'utf8'));
+    const text = readFileSync(path, 'utf8');
+    return { data: parse(text), lines: linesOf(text) };
   } catch (error) {
     problems.push(`${path}: ${String(error instanceof Error ? error.message : error).split('\n')[0]}`);
-    return {};
+    return { data: {} };
   }
 }
 
@@ -79,15 +83,18 @@ function areasOf(root: string, problems: string[]): string[] {
 
 /** What one area says, as it is written: its three lists, and its types as a text. */
 function saidBy(root: string, area: string, problems: string[]): AreaSaid {
-  const said = (name: string): unknown => (existsSync(join(root, area, name)) ? written(join(root, area, name), problems) : undefined);
+  const said = (name: string): { data?: unknown; lines?: Lines } => (existsSync(join(root, area, name)) ? written(join(root, area, name), problems) : {});
+  const [predicates, functions, conditions] = [said('predicates.yml'), said('functions.yml'), said('conditions.yml')];
   const types = join(root, area, 'types.elo');
-  return { area, predicates: said('predicates.yml'), functions: said('functions.yml'), conditions: said('conditions.yml'), types: existsSync(types) ? readFileSync(types, 'utf8') : undefined };
+  return { area, predicates: predicates.data, functions: functions.data, conditions: conditions.data, types: existsSync(types) ? readFileSync(types, 'utf8') : undefined, lines: { predicates: predicates.lines, functions: functions.lines, conditions: conditions.lines } };
 }
 
 /** What the suite says apart from its operations, as it is written: its own files, and the words of each area. */
 function saidIn(root: string, areas: string[], problems: string[]): Said {
-  const said = (name: string): unknown => (existsSync(join(root, name)) ? written(join(root, name), problems) : undefined);
-  return { areas: said(AREAS), agents: said(AGENTS), backgrounds: said(BACKGROUNDS), state: said(STATE), world: said(WORLD), words: areas.map((area) => saidBy(root, area, problems)) };
+  const said = (name: string): { data?: unknown; lines?: Lines } => (existsSync(join(root, name)) ? written(join(root, name), problems) : {});
+  const [areasSaid, agents, backgrounds, state, world] = [AREAS, AGENTS, BACKGROUNDS, STATE, WORLD].map(said);
+  const lines = { areas: areasSaid?.lines, agents: agents?.lines, backgrounds: backgrounds?.lines, state: state?.lines, world: world?.lines };
+  return { areas: areasSaid?.data, agents: agents?.data, backgrounds: backgrounds?.data, state: state?.data, world: world?.data, lines, words: areas.map((area) => saidBy(root, area, problems)) };
 }
 
 /** The types of the suite as one text: what every area uses first, since a type is declared before it is used. */
@@ -154,7 +161,10 @@ export function readSuite(suite: string): Suite {
   const meaning = meaningOf(types, namesOf(model));
   const typesProblem = meaning.unreadable(`${types}\ntrue`);
   const files = specified(root, areas);
-  const read = files.map((file) => operationOf(file, written(join(root, file), problems), model, observes(file)));
+  const read = files.map((file) => {
+    const { data, lines } = written(join(root, file), problems);
+    return operationOf(file, data, model, observes(file), lines);
+  });
   const operations = read.map(({ operation }) => operation);
   const inWords = unreadableWords(model, meaning);
   problems.push(...inModel, ...(typesProblem ? [`the types: ${typesProblem}`] : []), ...inWords, ...read.flatMap((one) => one.problems));

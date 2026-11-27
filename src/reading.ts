@@ -2,6 +2,8 @@
 // clauses and its cases. Pure: what cannot be read is told as a problem, and never guessed. What
 // the suite says apart from its operations is read in modelling.ts.
 import { a, list, record, sentenceOf, text } from './citizens.ts';
+import { placeOf } from './lines.ts';
+import type { Lines, Place } from './lines.ts';
 import { readsDatabase } from './naming.ts';
 import { entryOf, givenOf, marked, placeholders, thenOf } from './notation.ts';
 import { SAID, TRIGGER, isA, isPre, named, sameSentence } from './suite.ts';
@@ -38,7 +40,7 @@ function mismarked(kind: ClauseKind, says: string, mark: Mark | undefined, long:
 }
 
 /** A clause with its formaldef: its own, or the one a condition gives the same sentence. Named after where it stands, unless it names itself. */
-function meant(kind: ClauseKind, item: unknown, where: string, { conditions, definitions }: Model, problems: Problems): Clause | null {
+function meant(kind: ClauseKind, item: unknown, where: string, { conditions, definitions }: Model, problems: Problems, source: string): Clause | null {
   const said = attempt(problems, () => sentenceOf(kind, item), null);
   if (!said) return null;
   const { description, long } = said;
@@ -49,13 +51,13 @@ function meant(kind: ClauseKind, item: unknown, where: string, { conditions, def
   if (shared && said.formaldef) problems.push(`${kind} "${description}" has a formaldef here and another as a condition: keep one`);
   problems.push(...mismarked(kind, description, said.mark, long, { own: Boolean(said.formaldef), shared: Boolean(shared), behind }));
   const mark = long ? (!formaldef ? 'told' : behind ? 'complete' : 'checked') : said.mark;
-  return { kind, name: said.name ?? where, description, ...(formaldef ? { formaldef } : {}), from: said.formaldef ? 'here' : shared ? 'shared' : 'nowhere', mark };
+  return { kind, name: said.name ?? where, source, description, ...(formaldef ? { formaldef } : {}), from: said.formaldef ? 'here' : shared ? 'shared' : 'nowhere', mark };
 }
 
-const clausesOf = (raw: Raw, name: string, model: Model, problems: Problems): Clause[] =>
-  SAID.flatMap((kind) => list(raw[kind]).map((item, at) => meant(kind, item, `${name}/${kind}/${at + 1}`, model, problems))).filter((clause) => clause !== null);
+const clausesOf = (raw: Raw, name: string, model: Model, problems: Problems, place: Place): Clause[] =>
+  SAID.flatMap((kind) => list(raw[kind]).map((item, at) => meant(kind, item, `${name}/${kind}/${at + 1}`, model, problems, place(kind, at)))).filter((clause) => clause !== null);
 
-function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, problems: Problems): Case {
+function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, problems: Problems, place: Place): Case {
   const raw = record(item);
   const when = text(raw.when) || '(a case that does not say when)';
   const mine: Problems = [];
@@ -63,9 +65,9 @@ function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, 
   if (!text(raw.when)) mine.push('a case says "when"');
   const given = attempt(mine, () => givenOf(raw.given), { seed: '', actor: '' });
   const then = attempt(mine, () => thenOf(raw.then), { status: 0 });
-  const and = list(raw.and).map((more, at) => meant('and', more, `${where}/and/${at + 1}`, model, mine)).filter((clause) => clause !== null);
+  const and = list(raw.and).map((more, at) => meant('and', more, `${where}/and/${at + 1}`, model, mine, place('and', at))).filter((clause) => clause !== null);
   problems.push(...mine.map((problem) => `${kind} "${when}": ${problem}`));
-  return { kind, name: text(raw.name) || where, description: when, for: marked(text(raw.for)).description || undefined, given, input: raw.input ?? null, then, and, generated: false };
+  return { kind, name: text(raw.name) || where, source: place(), description: when, for: marked(text(raw.for)).description || undefined, given, input: raw.input ?? null, then, and, generated: false };
 }
 
 /** What a case says that its operation or the world does not bear out. */
@@ -94,17 +96,18 @@ function headProblems(raw: Raw, { agents }: Model): Problems {
 }
 
 /** An operation, from its file; an observation when it is filed as one. */
-export function operationOf(file: string, written: unknown, model: Model, observes = false): { operation: Operation; problems: Problems } {
+export function operationOf(file: string, written: unknown, model: Model, observes = false, lines?: Lines): { operation: Operation; problems: Problems } {
   const raw = record(written);
   const problems: Problems = [];
   const name = text(raw.name) || file;
   unknownKeys(raw, OPERATION_KEYS, 'the operation', problems);
   problems.push(...headProblems(raw, model));
   const entry = attempt(problems, () => entryOf(raw.entry), { method: 'GET' as const, path: '/' });
-  const clauses = clausesOf(raw, name, model, problems);
-  const cases = (['example', 'counterexample'] as const).flatMap((kind) => list(raw[`${kind}s`]).map((item, at) => caseOf(kind, item, `${name}/${kind}s/${at + 1}`, model, problems)));
+  const place = placeOf(file, lines);
+  const clauses = clausesOf(raw, name, model, problems, place);
+  const cases = (['example', 'counterexample'] as const).flatMap((kind) => list(raw[`${kind}s`]).map((item, at) => caseOf(kind, item, `${name}/${kind}s/${at + 1}`, model, problems, (...path) => place(`${kind}s`, at, ...path))));
   problems.push(...cases.flatMap((kase) => caseProblems(kase, { agent: text(raw.agent), clauses }, model)), ...twice(cases));
   if (placeholders(entry.path).length && !text(raw.input)) problems.push(`the entry takes ${placeholders(entry.path).join(', ')} from the input: the operation says its "input"`);
-  const operation: Operation = { file, area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
+  const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
   return { operation, problems: problems.map((problem) => `${file}: ${problem}`) };
 }

@@ -29,6 +29,12 @@ test('a condition that says how it is violated gives a counterexample to every o
   assert.deepEqual(generated.map((kase) => [kase.name, kase.description]), [['X/ReqPre/1/violated', 'called as visitor'], ['X/ReqPre/2/violated', 'called as member']]);
 });
 
+test('a generated counterexample is written where the condition that gives it is', () => {
+  const generated = casesOf(operation(), model).filter((kase) => kase.generated);
+  assert.deepEqual(generated.map((kase) => kase.source), model.conditions.map((condition) => condition.source));
+  assert.deepEqual(generated.map((kase) => kase.source), ['_shared/conditions.yml', '_shared/conditions.yml']);
+});
+
 test('none is made without an example to start from, or when the example is already called by who violates it', () => {
   assert.deepEqual(casesOf(operation({ examples: [] }), model), []);
   const asMember = operation({ examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] });

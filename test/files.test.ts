@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { readSuite } from '../src/files.ts';
+import { casesOf } from '../src/planning.ts';
 
 function suiteOf(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'opspicy-'));
@@ -53,6 +54,32 @@ test('what a suite says is read in its specification, by area: what every area s
   assert.deepEqual(suite.model.types.map((type) => [type.area, type.name, type.description]), [['_shared', 'Named', 'Something named by its number.'], ['boards', 'Board', 'A board.'], ['boards', 'Boards', 'The boards.'], ['boards', 'BoardNamed', 'A board, named.']]);
   assert.deepEqual([suite.model.areas.length, suite.model.agents.length, suite.model.backgrounds.length, suite.operations.map((operation) => operation.area)], [3, 1, 1, ['boards', 'boards', 'emails']]);
   assert.match(suite.types, /Named = .*\n# A board\.\nBoard = /s);
+});
+
+test('every citizen of a suite knows its file, from the specification, and its line', () => {
+  const read = 'name: ReadBoard\ndescription: A member reads a board.\nagent: Member\nentry: GET /api/boards/:id\ninput: BoardNamed\noutput: Board\nDomPre:\n  - (x) it is a board the member sees\nReqPre:\n  - (x) the requester is signed in\n';
+  const suite = readSuite(suiteOf({
+    ...SUITE,
+    'world.yml': `${SUITE['world.yml']}  - name: visitor\n    description: Nobody.\n    is: Member\n    with: null\n`,
+    'state.yml': `${SUITE['state.yml']}relations:\n${said('users', 'The accounts.', '  table: users\n  key: [email]\n  attributes: [name]\n')}`,
+    '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: signedIn\n  violated: as visitor -> 401 auth.signedOut\n',
+    'boards/operations/ReadBoard.yml': `${read}examples:\n  - when: one\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n    and:\n      - it is answered\ncounterexamples:\n  - when: unknown\n    for: it is a board the member sees\n    given: test/base, as member\n    input: { id: 99 }\n    then: 404 boards.notFound\n`,
+  }));
+  assert.deepEqual(suite.problems, []);
+  const { model } = suite;
+  const sources = (all: { source?: string }[]): (string | undefined)[] => all.map((one) => one.source);
+  assert.deepEqual(sources(model.areas), ['areas.yml:1', 'areas.yml:3', 'areas.yml:5']);
+  assert.deepEqual([sources(model.agents), sources(model.backgrounds)], [['agents.yml:1'], ['backgrounds.yml:1']]);
+  assert.deepEqual(sources(model.actors), ['world.yml:2', 'world.yml:6']);
+  assert.deepEqual([sources(model.state), sources(model.relations)], [['state.yml:2', 'state.yml:5'], ['state.yml:9']]);
+  assert.deepEqual(sources(model.definitions), ['_shared/predicates.yml:1', 'boards/predicates.yml:1', 'boards/functions.yml:1']);
+  assert.deepEqual(sources(model.conditions), ['_shared/conditions.yml:1', 'boards/conditions.yml:1']);
+  assert.deepEqual(sources(model.types), ['_shared/types.elo:2', 'boards/types.elo:2', 'boards/types.elo:4', 'boards/types.elo:6']);
+  const operation = suite.operations[0];
+  assert.ok(operation);
+  const file = 'boards/operations/ReadBoard.yml';
+  assert.deepEqual([operation.source, ...sources(operation.clauses), ...sources(operation.cases), ...sources(operation.cases[0]?.and ?? [])], [1, 8, 10, 12, 19, 17].map((line) => `${file}:${line}`));
+  assert.deepEqual(sources(casesOf(operation, model).filter((kase) => kase.generated)), ['_shared/conditions.yml:1']);
 });
 
 test('what cannot be read is told with where it is', () => {

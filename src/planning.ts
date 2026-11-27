@@ -9,7 +9,7 @@ function generated(operation: Operation, clause: Clause, model: Model): Case[] {
   const example = operation.cases.find((kase) => kase.kind === 'example');
   if (clause.from !== 'shared' || !condition?.violated || !example || example.given.actor === condition.violated.actor) return [];
   const { actor, then } = condition.violated;
-  return [{ kind: 'counterexample', name: `${clause.name}/violated`, description: `called as ${actor}`, for: clause.description, given: { seed: example.given.seed, actor }, input: example.input, then, and: [], generated: true }];
+  return [{ kind: 'counterexample', name: `${clause.name}/violated`, ...(condition.source ? { source: condition.source } : {}), description: `called as ${actor}`, for: clause.description, given: { seed: example.given.seed, actor }, input: example.input, then, and: [], generated: true }];
 }
 
 /** The cases of an operation: those it writes, then those its conditions give it. */
