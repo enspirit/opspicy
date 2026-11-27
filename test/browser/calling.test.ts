@@ -140,6 +140,34 @@ test('a call is sent straight to the target and its answer shown; the command co
   assert.equal(await copied(), [`curl -X POST '${keeper.origin}/api/boards' \\`, "  -H 'Accept: application/json' \\", `  -H 'Authorization: Bearer '"$TOKEN" \\`, `  -H 'X-Api-Key: '"$X_API_KEY" \\`, "  -H 'Content-Type: application/json' \\", `  -d '{"name":"Typed"}'`].join('\n'));
 });
 
+test('a target another page put in the browser is told at once, and gets neither the token nor the headers, which were saved for the first', async () => {
+  const panel = await calling('CreateBoard');
+  await connect(keeper.origin, 'tok-123', 'X-Api-Key: key-456');
+  assert.equal(await reader.stored('opspicy.for:boards', 'sessionStorage'), JSON.stringify(keeper.origin));
+  // Every file a Chrome opens is one origin: another document, in another tab, reads and writes what this one keeps.
+  const other = await reader.context.newPage();
+  await other.goto(pathToFileURL(file).href);
+  await other.evaluate(() => localStorage.setItem('opspicy.target:boards', JSON.stringify('https://elsewhere.example/')));
+  await other.close();
+  await reader.page.waitForFunction(() => document.querySelector('#conf-state')?.textContent === 'elsewhere.example');
+  assert.equal(await panel.locator('.conf').innerText(), 'Calls go to https://elsewhere.example, with nothing to say who calls: the token and the headers were saved for another target, and are not sent to this one. Connection');
+  const sent: Record<string, string>[] = [];
+  await reader.page.route('https://elsewhere.example/**', (route) => {
+    if (route.request().method() !== 'OPTIONS') sent.push(route.request().headers());
+    return route.fulfill({ status: 200, body: '{}', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+  });
+  await panel.locator('.json textarea').fill('{ "name": "Typed" }');
+  await panel.locator('[data-send]').click();
+  await panel.locator('[data-send]').click();
+  await panel.locator('.result .status').waitFor();
+  assert.equal(sent.length, 1);
+  assert.deepEqual([sent[0]!.authorization, sent[0]!['x-api-key'], sent[0]!['content-type']], [undefined, undefined, 'application/json']);
+  await reader.page.click('.side button[data-conf]');
+  assert.deepEqual([await reader.page.inputValue('#c-target'), await reader.page.inputValue('#c-token'), await reader.page.inputValue('#c-headers')], ['https://elsewhere.example', '', '']);
+  await reader.page.click('#conf button[value=cancel]');
+  await reader.page.unroute('https://elsewhere.example/**');
+});
+
 test('a call that changes data on another machine asks a second time, naming it, and one that only reads does not', async () => {
   const panel = await calling('CreateBoard');
   await connect('https://boards.example');

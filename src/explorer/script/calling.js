@@ -61,6 +61,19 @@ function headersOf(text) {
 /** The headers read back from the browser: a value by its name, each a text; what is not is left out. */
 const headersKept = (value) => Object.fromEntries(Object.entries(isRecord(value) ? value : {}).filter(([, one]) => typeof one === 'string'));
 
+/**
+ * What a call carries to a target, of what the tab keeps: the token and the headers, when they
+ * were saved for that target; nothing of them when they were saved for another, which `withheld`
+ * then says. The target is kept where another page of the same origin can rewrite it: what is
+ * secret goes where its reader sent it, and nowhere else.
+ */
+function carriedTo(target, kept) {
+  const token = asText(kept.token);
+  const headers = headersKept(kept.headers);
+  if (kept.target === target) return { token, headers, withheld: false };
+  return { token: '', headers: {}, withheld: Boolean(token) || Object.keys(headers).length > 0 };
+}
+
 /** Whether a call asks twice before it is sent: it changes data (it is not a GET) on a host that is not this machine. */
 function asksTwice(method, target) {
   try {

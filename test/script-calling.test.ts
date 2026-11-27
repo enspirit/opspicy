@@ -31,9 +31,10 @@ interface Calling {
   whyNotSent(request: { missing: string[]; refused: string[] }, target: string): string;
   whyNoCall(request: { refused: string[] }): string;
   whyNoTarget(text: string): string;
+  carriedTo(target: string, kept: { target: unknown; token: unknown; headers: unknown }): { token: string; headers: Record<string, string>; withheld: boolean };
 }
 
-const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall, whyNoTarget };`)();
+const loaded: Calling = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\nreturn { addressedBy, queryOf, requestOf, variableOf, masked, curlOf, headersOf, headersKept, isLocal, asksTwice, whyNotSent, whyNoCall, whyNoTarget, carriedTo };`)();
 
 const calling: Calling = { ...loaded, hidden: (value) => JSON.parse(JSON.stringify(loaded.masked(value, '<')).replace(/<bare\.(\w+)\./g, '<$1 bare>').replace(/<(\w+)\./g, '<$1>')) };
 
@@ -147,6 +148,15 @@ test('the headers of a connection are a line each, and a line that is none is to
 test('the headers the browser gives back are a text by its name, whatever else was kept there', () => {
   assert.deepEqual(calling.headersKept({ 'X-Api-Key': 'abc', count: 3, nested: { a: 'b' }, none: null }), { 'X-Api-Key': 'abc' });
   assert.deepEqual([null, 'text', 5, ['a: b'], undefined].map(calling.headersKept), [{}, {}, {}, {}, {}]);
+});
+
+test('a call carries the token and the headers to the target they were saved for, and nothing of them to another', () => {
+  const kept = { target: 'http://localhost:7230', token: 'tok-123', headers: { 'X-Api-Key': 'key-456' } };
+  assert.deepEqual(calling.carriedTo('http://localhost:7230', kept), { token: 'tok-123', headers: { 'X-Api-Key': 'key-456' }, withheld: false });
+  for (const target of ['https://evil.example', 'http://localhost:7231', 'http://localhost:7230/api', '']) assert.deepEqual(calling.carriedTo(target, kept), { token: '', headers: {}, withheld: true }, target);
+  assert.deepEqual(calling.carriedTo('http://localhost:7230', { ...kept, target: null }), { token: '', headers: {}, withheld: true });
+  assert.deepEqual(calling.carriedTo('https://boards.example', { target: 'http://localhost:7230', token: '', headers: {} }), { token: '', headers: {}, withheld: false });
+  assert.deepEqual(calling.carriedTo('http://x', { target: 'http://x', token: 5, headers: ['a'] }), { token: '', headers: {}, withheld: false });
 });
 
 test('a host is this machine, or it is asked twice before data is changed on it', () => {

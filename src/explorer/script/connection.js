@@ -3,16 +3,25 @@
 //
 // The target is kept in this browser, apart for each specification. The token and the headers
 // are kept until the tab closes and no longer (`sessionStorage`), and are written nowhere else:
-// not in a note, not in the review, not in a command that is copied.
+// not in a note, not in the review, not in a command that is copied. The target they were saved
+// for is kept beside them: they are sent to that one only, since the target itself is kept where
+// another page of the same origin can change it (every file opened in Chrome is one origin).
 
 const TARGET = `opspicy.target:${META.name}`;
 const TOKEN = `opspicy.token:${META.name}`;
 const HEADERS = `opspicy.headers:${META.name}`;
+const SAVED_FOR = `opspicy.for:${META.name}`;
 const session = storeOf('sessionStorage');
 const dialog = $('#conf');
 
-/** Where calls go, and what they carry: a target with no slash at its end, a token, and headers by name. */
-const connection = () => ({ target: asText(local.get(TARGET, '')).replace(/\/+$/, ''), token: asText(session.get(TOKEN, '')), headers: headersKept(session.get(HEADERS, {})) });
+/** A target as it is kept and compared: with no slash at its end. */
+const targetOf = (text) => asText(text).trim().replace(/\/+$/, '');
+
+/** Where calls go, and what they carry there: a target, a token, headers by name, and whether some were saved for another target and are `withheld`. */
+function connection() {
+  const target = targetOf(local.get(TARGET, ''));
+  return { target, ...carriedTo(target, { target: session.get(SAVED_FOR, null), token: session.get(TOKEN, ''), headers: session.get(HEADERS, {}) }) };
+}
 
 /** The host of an address, with its port; nothing of what is not one. */
 const hostOf = (url) => {
@@ -52,6 +61,7 @@ function saveConnection(event) {
     return;
   }
   local.set(TARGET, target);
+  session.set(SAVED_FOR, targetOf(target));
   session.set(TOKEN, $('#c-token').value);
   session.set(HEADERS, headers);
   sayConnection();
@@ -66,3 +76,8 @@ document.addEventListener('click', (event) => {
 
 sayConnection();
 document.addEventListener('opspicy:served', sayConnection);
+
+// Another page changed what this browser keeps: the connection is said again, so that nothing here names a target calls no longer go to.
+addEventListener('storage', (event) => {
+  if (event.key === null || event.key === TARGET) sayConnection();
+});

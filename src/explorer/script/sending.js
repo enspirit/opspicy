@@ -11,9 +11,10 @@ const callTarget = () => connection().target || (served() ? served().target : ''
 
 /** What the panel of a call says of where it goes. */
 function connectionLine(call) {
-  const { target, token, headers } = connection();
+  const { target, token, headers, withheld } = connection();
   const carried = [token && 'your token', Object.keys(headers).length && `${Object.keys(headers).length} header${Object.keys(headers).length > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
-  let where = target ? `Calls go to <b class="mono">${esc(target)}</b>, ${carried ? `with ${carried}` : 'with nothing to say who calls'}.` : 'No target yet: say where calls go.';
+  const nothing = `with nothing to say who calls${withheld ? ': the token and the headers were saved for another target, and are not sent to this one' : ''}`;
+  let where = target ? `Calls go to <b class="mono">${esc(target)}</b>, ${carried ? `with ${carried}` : nothing}.` : 'No target yet: say where calls go.';
   if (throughServer()) where = `Calls go through this server to <b class="mono">${esc(served().target)}</b>${call.actors.length ? ', signed in as the actor chosen' : ''}.`;
   return `${where} <button type="button" class="tb sm" data-conf>Connection</button>`;
 }
