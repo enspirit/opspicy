@@ -198,6 +198,16 @@ test('two cases named to one address are run from the page no more than by the r
   assert.deepEqual([called.status, /^The specification has 2 operations at "op-List-Boards"/.test(called.body.refused)], [409, true]);
 });
 
+test('a database that is not there keeps a case from being run, in a sentence that says nothing of its address: nothing is set, and the server did not fail', async () => {
+  const seeded = keeper.seeded();
+  const unreached: Bench = { ...bench, config: { ...bench.config, database: 'postgres://reader:a-password-of-the-database@127.0.0.1:1/boards' } };
+  for (const mode of ['fast', 'complete']) {
+    const told = await asked(run(unreached, { case: 'case-CreateBoard-examples-1', mode }));
+    assert.deepEqual([told.status, /^The database cannot be reached: /.test(told.body.refused), /a-password-of-the-database|reader:/.test(told.body.refused)], [503, true, false], mode);
+  }
+  assert.equal(keeper.seeded(), seeded);
+});
+
 test('the database may be emptied where the configuration says so in so many words, and nowhere it only seems to', async () => {
   const seeded = keeper.seeded();
   for (const said of ['yes', 'true', 1, {}, undefined, null]) {

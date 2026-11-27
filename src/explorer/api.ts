@@ -15,8 +15,8 @@ import { meaningOf } from '../meaning.ts';
 import { addressed, queryOf } from '../notation.ts';
 import { runCase } from '../running.ts';
 import type { Suite } from '../suite.ts';
-import { browserOf, reader } from '../world.ts';
-import type { Reach } from '../world.ts';
+import { NotStarted, reachOf } from '../starting.ts';
+import { browserOf } from '../world.ts';
 import { suiteAt } from './afresh.ts';
 import { callAsked, isTold, refused, runAsked } from './asking.ts';
 import type { Told } from './asking.ts';
@@ -63,13 +63,14 @@ export async function run(bench: Bench, asked: unknown): Promise<Told> {
   if (isTold(found)) return found;
   if (isProtected(bench.config)) return refused(403, `${PROTECTED}, and running a case sets its Background, which empties it.`);
   if (found.mode === 'complete' && !completes(suite, bench.config)) return refused(400, 'The complete run reads the relations, and the configuration names no database to read them from.');
-  const database = bench.config.database ? await reader(bench.config.database) : null;
-  const reach: Reach = { config: bench.config, database, relations: found.mode === 'complete' };
+  // What a run reads is reached as the runner reaches it, and a database that is not there is its sentence, not a failure of this server.
+  const reach = await reachOf(suite, bench.config, found.mode === 'fast').catch((error: unknown) => (error instanceof NotStarted ? refused(503, error.message) : Promise.reject(error)));
+  if (isTold(reach)) return reach;
   try {
     const outcome = await runCase(reach, suite.model, meaningOf(suite.types, namesOf(suite.model)), found.operation, found.kase, { run: process.pid, n: runs++, listening: true });
     return { status: 200, body: ranOf(found.operation, outcome, found.mode, secretsOf(suite.model)) };
   } finally {
-    await database?.end();
+    await reach.database?.end();
   }
 }
 
