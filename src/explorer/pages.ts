@@ -1,6 +1,7 @@
 // The pages of the specification, as HTML sections: one per page, each with its own id, and
 // every citizen at home on one of them, under an anchor of its own. What the suite says, and
 // nothing of a run: that is in tests.ts. Pure: the wiki is given, markup is what comes out.
+import { isA } from '../suite.ts';
 import type { Agent, Condition, Definition, Type } from '../suite.ts';
 import type { Refs } from './elo.ts';
 import { citizens, elo, esc, link, list, mono, plural, said } from './html.ts';
@@ -83,20 +84,24 @@ function areaPage(area: AreaView, refs: Refs): Page {
   return { id, kind: 'Area', title: areaTitle(area.name), source: area.source, said: area.description, area: area.name, quote: area.description, body };
 }
 
-/** An agent, on a page of its own: what it is, who of the Backgrounds is one, and what it performs. */
+/** What an agent performs: the operations that name it, and those that name an agent it also is. */
+const performedBy = (agent: Agent, { agents, operations }: Wiki): OperationView[] => operations.filter((one) => isA(agents, agent.name, one.agent));
+
+/** An agent, on a page of its own: what it is, who of the actors is one, and what it performs, itself or as an agent it also is. */
 function agentPage(agent: Agent, wiki: Wiki): Page {
-  const actors = wiki.actors.filter((one) => one.is === agent.name).map((one) => link(`#${idOf('actor', one.name)}`, one.name));
+  const actors = wiki.actors.filter((one) => isA(wiki.agents, one.is, agent.name)).map((one) => link(`#${idOf('actor', one.name)}`, one.name));
   const id = idOf('agent', agent.name);
-  const performed = wiki.operations.filter((one) => one.agent === agent.name).map((one) => operationListed(id, one, [link(`#${idOf('area', one.area)}`, areaTitle(one.area))]));
+  const as = (one: OperationView): string => (one.agent === agent.name ? '' : link(`#${idOf('agent', one.agent)}`, one.agent));
+  const performed = performedBy(agent, wiki).map((one) => operationListed(id, one, [link(`#${idOf('area', one.area)}`, areaTitle(one.area)), as(one)]));
   const body = `${crumbs(link('#home', 'Specification'), link('#agents', 'Agents'))}<h1>${esc(agent.name)}</h1>
     <p class="lead">${said(agent.description)}</p>
     <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd></dl>
-    ${citizens('Performs', performed, { columns: ['Operation', '', 'Area'], widths: ['24%', '62%', '14%'] })}`;
+    ${citizens('Performs', performed, { columns: ['Operation', '', 'Area', 'As'], widths: ['22%', '52%', '13%', '13%'] })}`;
   return { id, kind: 'Agent', title: agent.name, nav: 'agents', source: agent.source, said: agent.description, quote: agent.description, body };
 }
 
 function agentsPage(wiki: Wiki): Page {
-  const agents = wiki.agents.map((one) => listed('agents', idOf('agent', one.name), { source: one.source, name: '', description: said(one.description) }, link(`#${idOf('agent', one.name)}`, one.name), [one.is ? link(`#${idOf('agent', one.is)}`, one.is) : '', String(wiki.operations.filter((operation) => operation.agent === one.name).length)]));
+  const agents = wiki.agents.map((one) => listed('agents', idOf('agent', one.name), { source: one.source, name: '', description: said(one.description) }, link(`#${idOf('agent', one.name)}`, one.name), [one.is ? link(`#${idOf('agent', one.is)}`, one.is) : '', String(performedBy(one, wiki).length)]));
   const actors = wiki.actors.map((one): Shown => ({ id: idOf('actor', one.name), source: one.source, name: mono(one.name), description: said(one.description), more: [link(`#${idOf('agent', one.is)}`, one.is), one.signsIn ? 'signs in' : '<span class="m">not signed in</span>'] }));
   const lead = 'Who performs the operations, and who of the Backgrounds calls in a case. What an actor signs in with is not shown.';
   const body = `<h1>Agents and actors</h1>

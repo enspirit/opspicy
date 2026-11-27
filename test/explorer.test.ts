@@ -112,6 +112,18 @@ test('an agent has a page: what it is, who of the Backgrounds is one, and what i
   assert.match(page('op-CreateBoard'), /<dt>Performed by<\/dt><dd><a href="#agent-Member">Member<\/a><\/dd>/);
 });
 
+test('an agent is another through what it is: who is one, and what it performs, follow that as the actors of a call do', () => {
+  const [visitor, member, administrator] = ['Visitor', 'Member', 'Administrator'].map((name) => page(`agent-${name}`)) as [string, string, string];
+  assert.match(visitor, /<dt>Actors<\/dt><dd><a href="#actor-member">member<\/a>, <a href="#actor-visitor">visitor<\/a><\/dd>/);
+  assert.match(visitor, /<h2>Performs<\/h2><p class="sub">None\.<\/p>/);
+  assert.match(member, /<tr id="agent-Member-op-CreateBoard" class="citizen" data-home="op-CreateBoard"[^>]*><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td>[^<]*<\/td><td><a href="#area-boards">Boards<\/a><\/td><td><\/td><\/tr>/);
+  assert.match(administrator, /<dt>Actors<\/dt><dd><span class="m">none<\/span><\/dd>/);
+  assert.match(administrator, /<tr id="agent-Administrator-op-CreateBoard" class="citizen" data-home="op-CreateBoard"[^>]*><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td>[^<]*<\/td><td><a href="#area-boards">Boards<\/a><\/td><td><a href="#agent-Member">Member<\/a><\/td><\/tr>/);
+  const counted = [...page('agents').matchAll(/<tr id="agents-agent-(\w+)"[^>]*>(?:<td>.*?<\/td>){3}<td>(\d+)<\/td><\/tr>/g)].map((match) => [match[1], match[2]]);
+  assert.deepEqual(counted, [['Visitor', '0'], ['Member', '1'], ['Administrator', '1']]);
+  assert.deepEqual(callsOf(wikiOf(suite, null))['op-CreateBoard']!.actors, ['member']);
+});
+
 test('a clause says how it is checked, and a precondition the counterexamples that refuse it, under their own header', () => {
   const body = page('op-CreateBoard');
   assert.match(body, /<h3 class="group"><span>DomPre <button[^>]*>formaldef<\/button><\/span><span class="m s">Before the call, of the domain<\/span><\/h3>[\s\S]*?<thead><tr><th><\/th><th><\/th><th>Refused when<\/th><\/tr><\/thead>/);
