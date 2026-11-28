@@ -9,6 +9,7 @@ What changed from one version of opspicy to the next, and what a suite written f
 - **`areas.yml`, `agents.yml` and `backgrounds.yml` are maps**, no longer lists: their list is under a key of the same name, beside the `description` the file may say. A suite of 0.2 is not read until it is rewritten, which `opspicy upgrade` does: see below.
 - **The input of a counterexample is checked against the type of the operation's input**, as that of an example always was. One that is not of the type violates more than the precondition it is `for`, and fails; a counterexample that sends what is not of the type on purpose says so, `for: <the type>` (see below).
 - **`opspicy` alone says how it is used**, and no longer runs the suite of the directory it is in: `opspicy .` does. With options only, `opspicy --check`, it still reads that one.
+- **After an example, every state that changed must be one the operation controls**: one it does not is a finding. What an operation controls is derived from its postconditions where its file does not say it, generously (what a postcondition reads after the call), so a suite that passed still does, but for an operation that changes a state none of its postconditions speaks of.
 
 ### Upgrading from 0.2
 
@@ -29,6 +30,7 @@ opspicy path/to/suite --check
 - **The transition of an operation is shown first** (`DomPre`, `DomPost`, then `ReqPre`, `ReqPost`, `ReqTrig`), and an operation that says no `DomPre` or no `DomPost` is told as a gap. A `DomPre` need not be shown refused: a `ReqPre` no counterexample violates is a gap, as before. [Dom and Req](doc/suite.md#dom-and-req-the-transition-and-the-rules) says what goes where.
 - **`opspicy --help`**, `-h` or `help`, and the help of each sub-command, `opspicy serve --help`; `opspicy --version`.
 - **`opspicy upgrade [<suite>]`**: rewrites a suite of an earlier opspicy in the form this one reads.
+- **Monitor and control.** An operation says the states it `monitors` and `controls`, as an agent does in KAOS, or they are derived from its formaldefs: what it reads before the call, and what a postcondition reads after it. The explorer shows them on the page of each operation, of each state, and of each agent, as the union of what it performs; a run holds an operation to what it controls.
 - **[What opspicy derives](doc/derived.md)**: every category opspicy computes from a suite rather than reads in it (the counterexamples a condition gives, the gaps, the fast run, the kind of a type, the result of an operation, what is masked…), each with its rule and its code. A test holds the page to the code.
 - **The example is a splitter of a group's shared expenses**, whose balances always sum to zero: four specifications that say more than what one call changes, and a fault a run finds only on an amount that does not split evenly. The keeper of boards stays what opspicy's own tests run against, in `test/boards/`.
 

@@ -103,6 +103,15 @@ function areaPage(area: AreaView, refs: Refs): Page {
   return { id, kind: 'Area', title: areaTitle(area.name), source: area.source, said: area.description, area: area.name, quote: area.description, body };
 }
 
+const statesLinked = (names: string[]): string => names.map((name) => link(`#${idOf('state', name)}`, name)).join(', ') || '<span class="m">none</span>';
+const operationsLinked = (all: OperationView[]): string => all.map((one) => link(`#${idOf('op', one.name)}`, one.name)).join(', ') || '<span class="m">none</span>';
+
+/** What an agent monitors, or controls: what the operations it performs do, in the order of the state. */
+const reachOfAgent = (agent: Agent, wiki: Wiki, of: 'monitors' | 'controls'): string[] => {
+  const all = new Set(performedBy(agent, wiki).flatMap((one) => one.reach[of]));
+  return wiki.state.map((one) => one.name).filter((name) => all.has(name));
+};
+
 /** What an agent performs: the operations that name it, and those that name an agent it also is. */
 const performedBy = (agent: Agent, { agents, operations }: Wiki): OperationView[] => operations.filter((one) => isA(agents, agent.name, one.agent));
 
@@ -114,7 +123,7 @@ function agentPage(agent: Agent, wiki: Wiki): Page {
   const performed = performedBy(agent, wiki).map((one) => operationListed(id, one, [link(`#${idOf('area', one.area)}`, areaTitle(one.area)), as(one)]));
   const body = `${crumbs(link('#home', 'Specification'), link('#agents', 'Agents'))}<h1>${esc(agent.name)}</h1>
     <p class="lead">${said(agent.description)}</p>
-    <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd></dl>
+    <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd><dt>Monitors</dt><dd>${statesLinked(reachOfAgent(agent, wiki, 'monitors'))}</dd><dt>Controls</dt><dd>${statesLinked(reachOfAgent(agent, wiki, 'controls'))}</dd></dl>
     ${citizens('Performs', performed, { columns: ['Operation', '', 'Area', 'As'], widths: ['22%', '52%', '13%', '13%'] })}`;
   return { id, kind: 'Agent', title: agent.name, nav: 'agents', source: agent.source, said: agent.description, quote: agent.description, body };
 }
@@ -154,10 +163,11 @@ function typesPage(wiki: Wiki): Page {
 }
 
 function statePage(wiki: Wiki): Page {
-  const state = wiki.state.map((one): Shown => ({ id: idOf('state', one.name), source: one.source, name: mono(one.name), description: said(one.description), more: [mono(`GET ${one.path}`), one.type ? link(`#${idOf('type', one.type)}`, one.type) : ''] }));
+  const by = (name: string, of: 'monitors' | 'controls'): string => operationsLinked(wiki.operations.filter((one) => one.reach[of].includes(name)));
+  const state = wiki.state.map((one): Shown => ({ id: idOf('state', one.name), source: one.source, name: mono(one.name), description: said(one.description), more: [mono(`GET ${one.path}`), one.type ? link(`#${idOf('type', one.type)}`, one.type) : '', by(one.name, 'monitors'), by(one.name, 'controls')] }));
   const relations = wiki.relations.map((one): Shown => ({ id: idOf('relation', one.name), source: one.source, name: mono(`db.${one.name}`), description: said(one.description), more: [mono(one.table), esc(one.key.join(', ')), esc(one.attributes.join(', '))] }));
-  const how = 'What is observed: by the routes that tell it, and behind them, in the database.';
-  return homePage(wiki, 'state', 'state', 'State', how, `${citizens('State', state, { columns: ['State', '', 'Route', 'Type'], widths: ['12%', '48%', '26%', '14%'] })}
+  const how = 'What is observed: by the routes that tell it, and behind them, in the database. Each state says the operations that must read it to meet their clauses (monitored by) and those that may change it (controlled by).';
+  return homePage(wiki, 'state', 'state', 'State', how, `${citizens('State', state, { columns: ['State', '', 'Route', 'Type', 'Monitored by', 'Controlled by'], widths: ['11%', '27%', '18%', '10%', '17%', '17%'] })}
     ${citizens('Relations', relations, { columns: ['Relation', '', 'Table', 'Key', 'Attributes'], widths: ['14%', '40%', '12%', '8%', '26%'] })}`);
 }
 

@@ -82,10 +82,25 @@ function unchanged(observed: Observed, why: string): Finding[] {
   return names.length ? [{ says: `${why}, yet this is not as it was: ${names.join(', ')}` }] : [];
 }
 
+/**
+ * The states that changed and that the operation does not control, as it says or as it is derived:
+ * a state is named whoever sees it change, `seenBy.admin.boards` as `boards`; a relation is behind
+ * the front door, and is no state; one that was refused before or after the call did not change
+ * for who looks, who now sees it or no longer does (a sign-in, a sign-out).
+ */
+function uncontrolled(operation: Operation, observed: Observed): Finding[] {
+  // A state somebody is refused reads as nothing: from or to nothing, what changed is whether they see it, not the state.
+  const at = (state: unknown, path: string): unknown => path.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), state);
+  const seen = (path: string): boolean => at(observed.before, path) !== null && at(observed.after, path) !== null;
+  const states = changed(observed.before, observed.after).filter((name) => !name.startsWith('db') && seen(name)).map((name) => name.replace(/^seenBy\.[^.]+\./, ''));
+  return [...new Set(states)].filter((name) => !operation.reach.controls.includes(name)).map((name) => ({ says: `"${name}" changed, which ${operation.name} does not control` }));
+}
+
 function postconditions(operation: Operation, kase: Case, observed: Observed, meaning: Meaning): Finding[] {
   const context = { ...observed, output: observed.body };
   const clauses = [...operation.clauses.filter((clause) => POST.includes(clause.kind)), ...kase.and];
-  return [...clauses.flatMap((clause) => about(meaning, clause, context, true, 'does not hold after the call')), ...(operation.observes || operation.entry.method === 'GET' ? unchanged(observed, operation.observes ? 'an observation changes nothing' : 'a route that reads changes nothing') : [])];
+  const reads = operation.observes || operation.entry.method === 'GET';
+  return [...clauses.flatMap((clause) => about(meaning, clause, context, true, 'does not hold after the call')), ...(reads ? unchanged(observed, operation.observes ? 'an observation changes nothing' : 'a route that reads changes nothing') : uncontrolled(operation, observed))];
 }
 
 /** What a case shows that the specification does not say: nothing, when it passes. */
