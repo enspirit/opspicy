@@ -4,11 +4,15 @@ agent: Member
 entry: POST /api/boards
 input: BoardGiven
 output: Board
+DomPre:
+  - ( ) the board is not made yet
+DomPost:
+  - (x) the board is made: board(output.id) != null
 ReqPre:
   - (x) the requester is signed in
   - (x) it has a name: "!isBlank(input.name | '')"
-DomPost:
-  - (x) there is one more board, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
+ReqPost:
+  - (x) it is one board more, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
 examples:
   - when: a member makes a board
     given: test/base, as member

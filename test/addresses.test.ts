@@ -38,6 +38,6 @@ test('two cases, or two clauses, that a name puts at the same address are told, 
 test('a suite on disk whose names share an address is not read', () => {
   const named = 'examples:\n  - when: a member renames a board\n    name: CreateBoard/examples/1\n';
   const suite = boardsSuite({ 'specification/boards/operations/RenameBoard.yml': 'name: RenameBoard\ndescription: A member gives a board another name.\nagent: Member\nentry: PUT /api/boards/:id\ninput: BoardRenamed\n' + named + '    given: test/base, as member\n    input: { id: 1, name: Bills }\n    then: 200\n' });
-  assert.deepEqual(readSuite(suite).problems, ['the cases "CreateBoard/examples/1" (boards/operations/CreateBoard.yml:13) and "CreateBoard/examples/1" (boards/operations/RenameBoard.yml:7) are at the same address: name one otherwise']);
+  assert.deepEqual(readSuite(suite).problems, ['the cases "CreateBoard/examples/1" (boards/operations/CreateBoard.yml:17) and "CreateBoard/examples/1" (boards/operations/RenameBoard.yml:7) are at the same address: name one otherwise']);
   assert.deepEqual(readSuite(boardsSuite()).problems, []);
 });

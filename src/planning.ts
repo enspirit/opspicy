@@ -27,11 +27,20 @@ export function witnessesOf(operation: Operation, kase: Case): string[] {
   return [...new Set(sources.flatMap(witnessesNamed))];
 }
 
-/** What a reader should know is missing: a clause nothing checks, a precondition nothing violates, an operation nothing shows. */
+/**
+ * What a reader should know is missing: what the operation is, a rule nothing violates, an
+ * operation nothing shows. An operation says the transition it makes, every rule aside: its DomPre
+ * and its DomPost. An observation makes none, and says none. A DomPre is the state the transition
+ * starts from, which a counterexample may show refused and need not: of an operation that makes
+ * something, nothing names what is not made yet.
+ */
 export function gapsOf(operation: Operation, cases: Case[]): string[] {
   const violated = (clause: Clause): boolean => cases.some((kase) => kase.kind === 'counterexample' && sameSentence(kase.for ?? '', clause.description));
+  const says = (kind: Clause['kind']): boolean => operation.clauses.some((clause) => clause.kind === kind);
   return [
+    ...(operation.observes || says('DomPre') ? [] : ['no DomPre says the state it starts from']),
+    ...(operation.observes || says('DomPost') ? [] : ['no DomPost says the state it makes']),
     ...(cases.some((kase) => kase.kind === 'example') ? [] : ['no example shows it succeed']),
-    ...operation.clauses.filter((clause) => isPre(clause) && !violated(clause)).map((clause) => `no counterexample violates "${clause.description}"`),
+    ...operation.clauses.filter((clause) => clause.kind === 'ReqPre' && !violated(clause)).map((clause) => `no counterexample violates "${clause.description}"`),
   ];
 }

@@ -4,12 +4,22 @@ agent: Member
 entry: PUT /api/boards/:id
 input: BoardRenamed
 output: Board
-ReqPre:
-  - (x) the requester is signed in
+DomPre:
+  - (x) the board has another name: board(input.id).name != input.name
 DomPost:
   - (x) the board has the name given: board(input.id).name == input.name
+ReqPre:
+  - (x) the requester is signed in
+  - (x) the board is known: board(input.id) != null
 examples:
   - when: a member renames a board
     given: test/base, as member
     input: { id: 1, name: Bills }
     then: 200
+
+counterexamples:
+  - when: the board is unknown
+    for: the board is known
+    given: test/base, as member
+    input: { id: 99, name: Bills }
+    then: 404 boards.unknown

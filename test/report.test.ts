@@ -72,5 +72,5 @@ test('an operation that has no case is told with its clauses and its gap, and co
   assert.deepEqual(operationLines(unshown), ['', 'CreateBoard — Member · POST /api/boards · boards/operations/CreateBoard.yml', '  ReqPost ✓ it is listed', '  · no example shows it succeed']);
   assert.deepEqual(operationLines(unshown, 'warn'), []);
   const [, cases, clauses, gaps] = summaryLines([ran([]), unshown]);
-  assert.deepEqual([cases?.replace(/, in \d+ s$/, ''), clauses, gaps], ['2 operations, 0 observations, 2 cases: 2 pass', '2 clauses: 2 checked, 0 told and not checked', '2 gaps: a precondition no counterexample violates, an operation no example shows']);
+  assert.deepEqual([cases?.replace(/, in \d+ s$/, ''), clauses, gaps], ['2 operations, 0 observations, 2 cases: 2 pass', '2 clauses: 2 checked, 0 told and not checked', '2 gaps: an operation that does not say its transition, a ReqPre no counterexample violates, an operation no example shows']);
 });

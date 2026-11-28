@@ -2,7 +2,7 @@
 
 **Specifies the operations of a system by their clauses, and runs them.**
 
-A system does things when it is asked to: it makes a board, invites a member, sends a reply. Each is an *operation*, and opspicy specifies one per file, in the terms of [KAOS](https://en.wikipedia.org/wiki/KAOS_(software_development)): what the operation is (`DomPre`, `DomPost`) and what the rules demand of it (`ReqPre`, `ReqPost`), as sentences. A sentence is checked when it has a formal definition, its *formaldef*: an expression in [Elo](https://elo-lang.org), true or false of what can be observed before and after one call.
+A system does things when it is asked to: it makes a board, invites a member, sends a reply. Each is an *operation*, and opspicy specifies one per file, in the terms of [KAOS](https://en.wikipedia.org/wiki/KAOS_(software_development)): the transition the operation makes, from what was not there to what is (`DomPre`, `DomPost`), and what the rules demand of it, every constraint on what it is given and what it makes (`ReqPre`, `ReqPost`), as sentences. [Which is which](doc/suite.md#dom-and-req-the-transition-and-the-rules) is the one thing to get right. A sentence is checked when it has a formal definition, its *formaldef*: an expression in [Elo](https://elo-lang.org), true or false of what can be observed before and after one call.
 
 ```yaml
 name: CreateBoard
@@ -12,11 +12,15 @@ entry: POST /api/boards
 input: BoardGiven
 output: Board
 
+DomPre:
+  - ( ) the board is not made yet
+DomPost:
+  - (x) the board is made: board(output.id) != null
 ReqPre:
   - (x) the requester is signed in
   - (x) it has a name: "!isBlank(input.name | '')"
-DomPost:
-  - (x) there is one more board, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
+ReqPost:
+  - (x) it is one board more, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
 
 examples:
   - when: a member makes a board
@@ -58,11 +62,12 @@ bin/opspicy example/suite                                       # runs the suite
 
 ```
 RenameBoard — Member · PUT /api/boards/:id · boards/operations/RenameBoard.yml
-  ReqPre  ✓ the requester is signed in
   DomPost ✓ the board has the name given
+  ReqPre  ✓ the requester is signed in
   ✗ example: a member renames a board
       DomPost "the board has the name given" does not hold after the call
   ✓ counterexample: called as visitor  — for "the requester is signed in"  [from a condition]
+  · no DomPre says the state it starts from
 ```
 
 The keeper has one fault, on purpose: it answers a renaming as if it had renamed. The answer is right and the state is not, which is what a run finds. Then, to read the suite rather than its files:
@@ -212,7 +217,7 @@ A wiki of a suite, as one HTML document that fetches nothing: the specification,
 2. **Act on the system but through its front door**, and through what the configuration gives it to set a Background.
 3. **Write the database.** It is opened to read and nothing else.
 4. **Make a precondition hold.** A case that does not start where it says it does is a finding, not something to arrange.
-5. **Pass what it did not check.** A sentence with no formaldef is reported as told; a precondition nothing violates and an operation nothing shows are reported as gaps.
+5. **Pass what it did not check.** A sentence with no formaldef is reported as told; an operation that does not say its transition (no `DomPre` or no `DomPost`), a `ReqPre` nothing violates and an operation nothing shows are reported as gaps.
 
 ## Harness
 

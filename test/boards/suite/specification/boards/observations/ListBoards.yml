@@ -5,7 +5,7 @@ entry: GET /api/boards
 output: Boards
 ReqPre:
   - (x) the requester is signed in
-DomPost:
+ReqPost:
   - (x) every board is told: count(output) == count(boards)
 examples:
   - when: a member reads the boards of the seed
