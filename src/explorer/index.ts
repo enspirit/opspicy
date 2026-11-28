@@ -28,8 +28,9 @@ export interface Entry {
   q?: string;
 }
 
-const AGENTS = 'Agents and actors';
-const STATE = 'State and world';
+const WORLD = 'World';
+const STATE = 'State';
+const BACKGROUNDS = 'Backgrounds';
 const answered = (then: { status: number; code?: string }): string => `${then.status}${then.code ? ` ${then.code}` : ''}`;
 const told = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' · ');
 
@@ -79,8 +80,8 @@ export function indexOf(wiki: Wiki, pages: Page[]): Entry[] {
     ...wiki.operations.flatMap((operation) => [...operation.clauses.map((one) => clause(operation, one)), ...operation.cases.flatMap((one) => [kase(operation, one), ...also(operation, one)])]),
     ...wiki.state.map((one) => plain('state', 'State', STATE, one, `GET ${one.path}`)),
     ...wiki.relations.map((one) => ({ h: idOf('relation', one.name), k: 'Relation', n: `db.${one.name}`, x: told(one.description, one.table, one.attributes.join(', ')), c: '', ctx: STATE, q: one.description })),
-    ...wiki.backgrounds.map((one) => plain('background', 'Background', STATE, one)),
-    ...wiki.actors.map((one) => plain('actor', 'Actor', AGENTS, one, one.is)),
-    ...wiki.system.glossary.map((one) => plain('term', 'Term', 'Words', one)),
+    ...wiki.backgrounds.map((one) => plain('background', 'Background', BACKGROUNDS, one)),
+    ...wiki.actors.map((one) => plain('actor', 'Actor', WORLD, one, one.is)),
+    ...wiki.glossary.map((one) => plain('term', 'Term', 'Glossary', one)),
   ];
 }

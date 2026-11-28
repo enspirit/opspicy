@@ -11,9 +11,9 @@ import { suiteOf } from './disk.ts';
 const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;
 
 const SUITE = suiteOf({
-  'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards.'),
-  'agents.yml': said('Member', 'Somebody who signed in.'),
-  'backgrounds.yml': said('test/base', 'An organisation, and its members.'),
+  'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards.'),
+  'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.'),
+  'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
   'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example, password: a-password }\n',
   'state.yml': `state:\n  - name: boards\n    description: The boards who looks sees.\n    formaldef: GET /api/boards -> Boards\nrelations:\n  - name: boards\n    description: The boards as they are kept.\n    table: boards\n    key: [id]\n    attributes: [name]\n`,
   '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n',
@@ -67,20 +67,20 @@ test('every row of a citizen says where the citizen is written: its file and its
     ['id="case-CreateBoard-examples-1"', 'boards/operations/CreateBoard.yml:13'],
     ['id="case-CreateBoard-counterexamples-1"', 'boards/operations/CreateBoard.yml:21'],
     ['id="area-boards-op-CreateBoard"', 'boards/operations/CreateBoard.yml:1'],
-    ['id="home-area-boards"', 'areas.yml:3'],
+    ['id="home-area-boards"', 'areas.yml:4'],
     ['id="actor-member"', 'world.yml:2'],
     ['id="state-boards"', 'state.yml:2'],
     ['id="relation-boards"', 'state.yml:6'],
-    ['id="background-test-base"', 'backgrounds.yml:1'],
-    ['id="agents-agent-Member"', 'agents.yml:1'],
+    ['id="background-test-base"', 'backgrounds.yml:2'],
+    ['id="agents-agent-Member"', 'agents.yml:2'],
   ];
   for (const [address, source] of expected) assert.equal(sourceOf(address), source, address);
 });
 
 test('the page of a citizen says where it is written too', () => {
   assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards" data-source="boards\/operations\/CreateBoard\.yml:1">/);
-  assert.match(html, /<section class="page" id="area-boards" data-kind="Area" data-source="areas\.yml:3">/);
-  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents" data-source="agents\.yml:1">/);
+  assert.match(html, /<section class="page" id="area-boards" data-kind="Area" data-source="areas\.yml:4">/);
+  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents" data-source="agents\.yml:2">/);
 });
 
 test('every link of the document leads somewhere, those inside Elo among them, and no address is given twice', () => {

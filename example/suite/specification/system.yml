@@ -1,7 +1,7 @@
 name: Splitter
-description: A group's shared expenses, and who owes whom.
+description: |
+  A group's shared expenses, and who owes whom.
 
-about: |
   Friends on a trip, flatmates, a team at lunch: somebody pays for some of the group, and the
   others owe them a share. The Splitter keeps those **expenses**, and from them the **balance**
   of each member: what they are owed, or, below zero, what they owe. It never handles money
@@ -16,30 +16,3 @@ about: |
   What one owes, somebody else is owed: whatever happens, **the balances sum to zero**. Amounts are
   in cents, and a share is one too: the cents an amount leaves over when it does not split evenly
   are owed by the first of those who share it, one each.
-
-agents: |
-  The members of a group, who sign in with their name. The group is set when it is made: Ann,
-  Bob and Cy in the example. Somebody who is not signed in sees nothing, and can do nothing.
-
-types: |
-  An amount is a whole number of **cents**, above zero: the Splitter knows no other currency, and no
-  fraction of a cent. A member is known by their name. A balance is the one number that may be
-  below zero.
-
-state: |
-  What the Splitter keeps is its **expenses**: the balances follow from them, and from what was
-  paid back. A repayment is no expense, and is not listed: it is seen in the balances alone.
-
-glossary:
-  - name: group
-    description: The people who share expenses. Each is a member, known by their name.
-  - name: expense
-    description: What one member paid for some of the group, in cents, with who shares it. The payer may share it too.
-  - name: share
-    description: What each who shares an expense owes of it, to the cent. An amount that does not split evenly leaves cents over, owed one each by the first of those who share it.
-  - name: balance
-    description: What a member is owed, or, below zero, what they owe. The balances of a group always sum to zero.
-  - name: debt
-    description: What a member owes, when their balance is below zero.
-  - name: settling up
-    description: Paying back some of a debt, to a member who is owed at least as much. It is no expense, and moves two balances only.

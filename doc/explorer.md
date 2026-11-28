@@ -1,20 +1,23 @@
 # The explorer
 
-A wiki of a suite, named after the system it specifies when its [`system.yml`](suite.md#what-the-system-is-systemyml) names one, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one).
+A wiki of a suite, named after the system it specifies when its `system.yml` names one, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one). Its sections are [the files of the specification](suite.md#the-files-at-the-root-one-file-one-section), one each, under the same names; each leads with what its file says of it in the words of the domain, then how opspicy reads it.
 
 It relies on [the metamodel](suite.md#the-metamodel-citizens): every citizen is shown the same way, a row with its name and its description, and its formaldef in a row of its own under it, folded. A formaldef is opened by a click on its row, by the button on the heading of its table, by "Formal definitions" in the bar on top of every page for all of them (`d`, and it is remembered), or by the address of its citizen.
 
 Each row that has a formaldef ends with a button, ƒ, that opens it: the script adds that cell to every table when a page is first shown, so a page read without it has no button that does nothing. The buttons of a row come from `ROW_TOOLS`, a list the parts of the script add to; what a row is about is its `data-home`, its `data-case`, or its `id`. "Filter this page" in the bar on top (`f`, and `Esc` leaves it) hides the rows of the page that do not hold every word, in the row or in its formaldef, and says "14 of 119"; it is there on a page of six rows or more, and begins again when the page changes. A link to a citizen or to a page, hovered or reached by the keyboard, shows a card with its kind, its name, what it says and its formaldef, from the index and from the row it leads to; the card never takes the pointer, and closes on scroll.
 
-| Page | Shows |
-| --- | --- |
-| Overview | What the system is, as `system.yml` says it, then the areas, each with its description and what it holds. |
-| An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. |
-| An operation | What it is, who performs it, its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. |
-| Agents and actors | Who uses the system, as `system.yml` says it, then the agents, each with a page of its own (what it is, who of the actors is one, what it performs), and the actors. |
-| Words, Types | The terms of the glossary, and what the data means, as `system.yml` says them, then every predicate, function, condition and type of the suite, by name: each leads to where it is at home. |
-| State and world | What the system keeps, as `system.yml` says it, then the state, the relations, the Backgrounds, and the names of what the world holds. |
-| Tests | The last run: what fails, then each area and each operation with its cases. |
+| Chapter | Page | Shows | From |
+| --- | --- | --- | --- |
+| The system | Overview | What the system is, then its areas, each with its description and what it holds. | `system.yml`, `areas.yml` |
+| | Glossary | The terms of the domain. | `glossary.yml` |
+| | Agents | The agents, each with a page of its own: what it is, who of the actors is one, what it performs. | `agents.yml` |
+| | State | The state, and the relations behind it. | `state.yml` |
+| Areas | An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. | `<area>/` |
+| | An operation | What it is, who performs it, its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. | `<area>/operations/`, `observations/` |
+| Index | Words, Types | Every predicate, function, condition and type of the suite, by name: each leads to where it is at home. An index says nothing of its own. | the areas |
+| Testing | World | The actors, and the names of what else the runner knows. | `world.yml` |
+| | Backgrounds | Where a case starts. | `backgrounds.yml` |
+| | Last run | What fails, then each area and each operation with its cases. | the report |
 
 Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`, `#clause-CreateBoard-ReqPre-2`, `#case-CreateBoard-examples-1`, and `#clause-CreateBoard-examples-1-and-1` for what an example alone also shows), which the search finds: a sentence by its words, and any of them by what its formaldef holds. What the search finds takes the place of the page, by kind, the best first: several words must all be found, and a word is worth most in a name, least in a formaldef (`/` goes to the field, the arrows move through the results, and "ƒ in formaldefs" leaves the formaldefs out). Elo and JSON are highlighted, and in Elo a name of the suite leads to its citizen, as Elo's parser reads it: a predicate, a function, a state, a type, a relation after `db.`, an actor after `seenBy.`, and never a variable or a member of the same name.
 

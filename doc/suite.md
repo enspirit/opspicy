@@ -7,7 +7,8 @@ A suite is a directory. What it says is in its `specification/`, apart from how 
 ```
 config.ts                       how the suite meets the system
 specification/
-  system.yml                    what the specified system is, in its own words (optional)
+  system.yml                    what the specified system is called, and is
+  glossary.yml                  the terms of its domain
   areas.yml                     the areas: a directory each
   agents.yml                    who performs the operations
   backgrounds.yml               where a case starts
@@ -39,7 +40,7 @@ A citizen also knows where it is written: its file, from the specification, and 
 
 | Citizen | Written in | Its formaldef | Its kind adds |
 | --- | --- | --- | --- |
-| **term** | `system.yml`, under `glossary` | | |
+| **term** | `glossary.yml`, under `terms` | | |
 | **area** | `areas.yml` | | |
 | **agent** | `agents.yml` | | `is`: another agent it also is |
 | **Background** | `backgrounds.yml` | | |
@@ -174,62 +175,71 @@ So does a member that no type has, where the suite says the type: of `input` and
 
 A member of something absent is `null`, not an error. `fetch(record, 'key')` reads a key that is not a name, and `fetch(record, [key])` one that is only known when the expression is applied.
 
-## What the system is: `system.yml`
+## The files at the root: one file, one section
 
-Everything else a specification says, it says in opspicy's terms: operations, clauses, cases, a state that routes tell. `system.yml` is where it says what the specified software is about, in the words of its domain and for whoever reads it first: what it is for, who uses it, what its data means, what it keeps, and the terms it is spoken of with. Nothing in it is checked, and nothing is run from it: [the explorer](explorer.md) is named after the system, and leads its pages with it. The file is optional, and so is each of its keys.
+Each file at the root of `specification/` is the home of one section of [the explorer](explorer.md), under the same name, and the section takes its own words from that file alone. Each says, as its `description`, what its section is about **in the words of the domain**: what the system is, who uses it, what it keeps. Then it lists its citizens, under a key of the same name. Nothing a description says is checked, and nothing is run from it; each is optional, in Markdown.
+
+| File | Says | Its list | Section of the explorer |
+| --- | --- | --- | --- |
+| `system.yml` | the `name` of the system, and its `description`: what it is, what it is for, how it goes | | **The system**: Overview, named after it |
+| `areas.yml` | `description` | `areas` | The system: Overview, its areas |
+| `glossary.yml` | `description` | `terms` | The system: Glossary |
+| `agents.yml` | `description` | `agents` | The system: Agents |
+| `state.yml` | `description` | `state`, `relations` | The system: State |
+| `world.yml` | `description` | `actors`, and what else the runner knows | **Testing**: World |
+| `backgrounds.yml` | `description` | `backgrounds` | Testing: Backgrounds |
+
+The directories are the areas, a page each. Two sections of the explorer are no file's: **Words** and **Types** are indexes, of the predicates, the functions, the conditions and the types every area declares. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its area: what a type means is said by the comment above it, `# An amount, in cents, above zero.`.
+
+Who writes a specification and who reads it go by the same structure. The explorer only sets its sections in two chapters for its two readers, as the files are: **The system**, what anybody reading about the software wants, and **Testing**, what the runner needs and who runs it reads, apart.
 
 ```yaml
+# system.yml
 name: Splitter
-description: A group's shared expenses, and who owes whom.
-about: |
+description: |
+  A group's shared expenses, and who owes whom.
+
   Friends on a trip, flatmates, a team at lunch: somebody pays for some of the group, and the
   others owe them a share. […]
 
   - Whoever pays [adds an expense](#op-AddExpense): an amount, and who shares it.
-agents: |
-  The members of a group, who sign in with their name. […]
-glossary:
-  - name: balance
-    description: What a member is owed, or, below zero, what they owe.
 ```
 
-| Key | Says | Shown |
-| --- | --- | --- |
-| `name` | The name of the system. | As the name of the explorer, and of the specification when it is given none (`--name=`): the notes of a reader are kept under it. |
-| `description` | What it is, in a sentence. | Under its name, on the overview. |
-| `about` | What it is for, and how it goes: its main operations and its rules, in prose. | On the overview. |
-| `agents` | Who uses it. | First on Agents and actors. |
-| `types` | What its data means: units, names, what may be below zero. | First on Types. |
-| `state` | What it keeps, and what follows from what. | First on State and world. |
-| `glossary` | Its **terms**, a list of citizens: each a name and what it means. | First on Words, each at an address of its own, `#term-balance`, which the search finds. |
+```yaml
+# agents.yml
+description: |
+  The members of a group, who sign in with their name.
+agents:
+  - name: Member
+    description: One of the group, signed in.
+```
 
-The texts are in Markdown: paragraphs, lists, headings, `code`, **strong**, *emphasis*, and links to a page of the explorer, `[adds an expense](#op-AddExpense)`, or to the web. Anything else is shown as text, and no HTML of the file reaches the page. A description and a term say one line of it.
+A description is Markdown: paragraphs, lists, headings, `code`, **strong**, *emphasis*, and links to a page of the explorer, `[adds an expense](#op-AddExpense)`, or to the web. Anything else is shown as text, and no HTML of the file reaches the page. Its first paragraph leads its section, and the search tells the section by it; that of `system.yml` names nothing else: the system is its `name`, shown as the name of the explorer and, when it is given none (`--name=`), of the specification, under which the notes of a reader are kept.
 
-## What a suite says of itself: `areas.yml`, `agents.yml`, `backgrounds.yml`
+A file that is a list alone is not read: that was the form of opspicy 0.2, which [`opspicy upgrade`](../CHANGELOG.md) rewrites.
 
-Each a list of citizens, a name and a description.
+### What each lists
 
 | | |
 | --- | --- |
-| `areas.yml` | The **areas**: every directory of the specification, and no other. `_shared` among them. |
-| `agents.yml` | The **agents**: who performs the operations. One may say it `is` another, and then performs whatever the other does: `is: Member` of an Administrator. |
-| `backgrounds.yml` | The **Backgrounds**: the states a case starts from, each by the name the configuration sets it by. |
+| `areas` | The **areas**: every directory of the specification, and no other. `_shared` among them. |
+| `terms` | The **terms** of the domain: each a name and what it means, at an address of its own, `#term-balance`, which the search finds. |
+| `agents` | The **agents**: who performs the operations. One may say it `is` another, and then performs whatever the other does: `is: Member` of an Administrator. |
+| `backgrounds` | The **Backgrounds**: the states a case starts from, each by the name the configuration sets it by. |
 
-## The state and the world: `state.yml`, `world.yml`
-
-What the operations are said of. `state.yml` says what is observed:
+`state.yml` says what is observed:
 
 | | |
 | --- | --- |
 | `state` | The **state**: each a name, a description, and as its formaldef the `GET` route that tells it: `GET /api/boards`. `-> Boards` after the route says the type of what it tells, one of a `types.elo`, and a formaldef that misspells a member of it is then not read. |
 | `relations` | The **relations**: each a name, a description, and the `table`, its `key` and the `attributes` read of it. |
 
-`world.yml` says what the runner knows, and is what a formaldef reads as `world`:
+`world.yml` says what the runner knows, and is what a formaldef reads as `world`, its description aside:
 
 | | |
 | --- | --- |
 | `actors` | The **actors**: who may call. Each a name, a description, the agent they are (`is`), and what they sign in with (`with`): whatever the configuration's `signIn` uses. One with nothing is not signed in. |
-| anything else | What the system told once and the runner is to know: a token a seed planted. `requester` is not for the file to say: it is who calls, in each case. |
+| anything else | What the system told once and the runner is to know: a token a seed planted. `requester` is not for the file to say: it is who calls, in each case; nor `description`, which is the file's. |
 
 ## What an area says: `predicates.yml`, `functions.yml`, `conditions.yml`, `types.elo`
 

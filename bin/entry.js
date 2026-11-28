@@ -3,7 +3,7 @@
 // the launcher is: installed, both are under a node_modules, where Node strips no types.
 
 /** The file of each sub-command, from src/ or dist/, without its extension; the runner is asked by none. */
-const ENTRIES = { explorer: 'explorer/build', serve: 'explorer/serve' };
+const ENTRIES = { explorer: 'explorer/build', serve: 'explorer/serve', upgrade: 'upgrade' };
 const RUNNER = 'main';
 
 /** Where Node refuses to run TypeScript: its own rule, a directory of that name anywhere above. */
@@ -36,7 +36,7 @@ const VERSION = ['--version', '-v'];
  * named otherwise: ./help.
  *
  * @param {string[]} args what the command was given
- * @returns {'opspicy' | 'explorer' | 'serve' | 'version' | null}
+ * @returns {'opspicy' | 'explorer' | 'serve' | 'upgrade' | 'version' | null}
  */
 export function helpOf(args) {
   if (args.length === 0) return 'opspicy';

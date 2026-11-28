@@ -10,9 +10,9 @@ const said = (name: string, description: string, more = ''): string => `- name: 
 const STATE = `state:\n${said('me', 'Who looks.', '  formaldef: GET /api/me\n')}${said('boards', 'The boards who looks sees.', '  formaldef: GET /api/boards\n')}`.replace(/^(-| ) /gm, '  $1 ');
 
 const SUITE = {
-  'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards.') + said('emails', 'The emails.'),
-  'agents.yml': said('Member', 'Somebody who signed in.'),
-  'backgrounds.yml': said('test/base', 'An organisation, and its members.'),
+  'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards.') + said('emails', 'The emails.'),
+  'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.'),
+  'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
   'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example }\n',
   'state.yml': STATE,
   '_shared/predicates.yml': said('signedIn', 'Who looks is signed in.', '  formaldef: me != null\n'),
@@ -56,8 +56,8 @@ test('every citizen of a suite knows its file, from the specification, and its l
   assert.deepEqual(suite.problems, []);
   const { model } = suite;
   const sources = (all: { source?: string }[]): (string | undefined)[] => all.map((one) => one.source);
-  assert.deepEqual(sources(model.areas), ['areas.yml:1', 'areas.yml:3', 'areas.yml:5']);
-  assert.deepEqual([sources(model.agents), sources(model.backgrounds)], [['agents.yml:1'], ['backgrounds.yml:1']]);
+  assert.deepEqual(sources(model.areas), ['areas.yml:2', 'areas.yml:4', 'areas.yml:6']);
+  assert.deepEqual([sources(model.agents), sources(model.backgrounds)], [['agents.yml:2'], ['backgrounds.yml:2']]);
   assert.deepEqual(sources(model.actors), ['world.yml:2', 'world.yml:6']);
   assert.deepEqual([sources(model.state), sources(model.relations)], [['state.yml:2', 'state.yml:5'], ['state.yml:9']]);
   assert.deepEqual(sources(model.definitions), ['_shared/predicates.yml:1', 'boards/predicates.yml:1', 'boards/functions.yml:1']);
@@ -72,14 +72,14 @@ test('every citizen of a suite knows its file, from the specification, and its l
 
 test('what cannot be read is told with where it is', () => {
   const cases: [Record<string, string>, RegExp][] = [
-    [{ 'state.yml': `${SUITE['state.yml']}predicates: []\n` }, /state\.yml: "predicates" is not something it says \(state, relations\)/],
-    [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds system\.yml, areas\.yml, agents\.yml, backgrounds\.yml, state\.yml, world\.yml and its areas/],
+    [{ 'state.yml': `${SUITE['state.yml']}predicates: []\n` }, /state\.yml: "predicates" is not something it says \(description, state, relations\)/],
+    [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds system\.yml, glossary\.yml, areas\.yml, agents\.yml, backgrounds\.yml, state\.yml, world\.yml and its areas/],
     [{ 'boards/notions.yml': said('mine', 'Mine.') }, /boards\/notions\.yml is not read: an area holds predicates\.yml, functions\.yml, conditions\.yml/],
     [{ 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(bords, b ~> b.id == id)\n') }, /function "board": Undefined variable: 'bords'/],
     [{ 'boards/functions.yml': '- board(id): find(boards, b ~> b.id == id)\n' }, /boards\/functions\.yml: a function says its "name", its "description" and its "formaldef"/],
     [{ 'boards/types.elo': SUITE['boards/types.elo'].replace('# The boards.\n', '') }, /boards\/types\.elo: type "Boards" says its description, in a comment right above it/],
-    [{ 'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards.') }, /areas\.yml: emails\/ is not an area it describes/],
-    [{ 'agents.yml': said('Visitor', 'Nobody.') }, /ReadBoard\.yml: "Member" is not an agent of agents\.yml/],
+    [{ 'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards.') }, /areas\.yml: emails\/ is not an area it describes/],
+    [{ 'agents.yml': 'agents:\n' + said('Visitor', 'Nobody.') }, /ReadBoard\.yml: "Member" is not an agent of agents\.yml/],
     [{ 'boards/functions.yml': `${SUITE['boards/functions.yml']}${said('named(id, name)', 'It has this name.', '  formaldef: board(id).name == name\n')}` }, /function "named": it is true or false: it is a predicate, said in predicates\.yml/],
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/predicates.yml': `${SUITE['boards/predicates.yml']}${said('nameOf(id)', 'Its name.', '  formaldef: board(id).name\n')}` }, /predicate "nameOf": it gives something else than true or false: it is a function, said in functions\.yml/],
     [{ 'boards/conditions.yml': '- description: it is a board the member sees\n  formaldef: seesBoard(output.id)\n' }, /boards\/operations\/ReadBoard.yml: "it is a board the member sees": Undefined variable: 'output'/],

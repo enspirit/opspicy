@@ -7,7 +7,7 @@ import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, System, Type } from '../suite.ts';
+import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
 import { refsOf } from './elo.ts';
 import type { Refs } from './elo.ts';
 
@@ -54,8 +54,12 @@ export interface RunView {
 }
 
 export interface Wiki {
-  /** What the specified system is, in its own words. */
+  /** What the specified system is called. */
   system: System;
+  /** What each file at the root says of its section, in Markdown. */
+  descriptions: Model['descriptions'];
+  /** The terms of the domain. */
+  glossary: Citizen[];
   problems: string[];
   areas: AreaView[];
   operations: OperationView[];
@@ -130,6 +134,8 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
   const operations = suite.operations.map((operation) => operationView(operation, suite, report)).sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
   return {
     system: model.system,
+    descriptions: model.descriptions,
+    glossary: model.glossary,
     problems: suite.problems,
     areas: areasOf(suite, operations),
     operations,

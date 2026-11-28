@@ -137,7 +137,7 @@ test('the database is read by its name, however the expression comes to it, and 
 
 test('a predicate or a function is not said in terms of itself, nor under a name that is taken', () => {
   const { problems } = modelOf({
-    areas: [{ name: 'boards', description: 'The boards.' }],
+    areas: { areas: [{ name: 'boards', description: 'The boards.' }] },
     state: { state: [state('boards', 'GET /api/boards'), state('old', 'GET /api/old')] },
     words: [{ area: 'boards', predicates: [word('a(x)', 'b(x)'), word('boards', 'true'), word('twice', 'true'), 'not a predicate'], functions: [word('b(x)', 'a(x)'), word('input', '1'), word('twice', '2')] }],
   });

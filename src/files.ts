@@ -5,7 +5,7 @@
 //
 //   config.ts                                how the suite meets the system (configuration.ts)
 //   specification/
-//     system.yml                            what the specified system is, in its own words (optional)
+//     system.yml, glossary.yml              what the specified system is, in its own words, and its terms (optional)
 //     areas.yml, agents.yml, backgrounds.yml  the areas, who performs operations, where a case starts
 //     state.yml                             what is observed: the routes that tell, the relations behind
 //     world.yml                             what the runner knows: who calls, and what they hold
@@ -71,8 +71,9 @@ const AREAS = 'areas.yml';
 const AGENTS = 'agents.yml';
 const BACKGROUNDS = 'backgrounds.yml';
 const SYSTEM = 'system.yml';
+const GLOSSARY = 'glossary.yml';
 /** What a specification holds beside its areas. */
-const HELD = [SYSTEM, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD];
+const HELD = [SYSTEM, GLOSSARY, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD];
 const SAID = ['predicates.yml', 'functions.yml', 'conditions.yml', 'types.elo', OPERATIONS, OBSERVATIONS];
 
 /** What is filed with the operations or the observations of an area and is not a `.yml` file: it would be there, and not read. */
@@ -109,9 +110,9 @@ function saidBy(root: string, area: string, problems: string[]): AreaSaid {
 /** What the suite says apart from its operations, as it is written: its own files, and the words of each area. */
 function saidIn(root: string, areas: string[], problems: string[]): Said {
   const said = (name: string): { data?: unknown; lines?: Lines } => (existsSync(join(root, name)) ? written(join(root, name), problems) : {});
-  const [system, areasSaid, agents, backgrounds, state, world] = [SYSTEM, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD].map(said);
-  const lines = { system: system?.lines, areas: areasSaid?.lines, agents: agents?.lines, backgrounds: backgrounds?.lines, state: state?.lines, world: world?.lines };
-  return { system: system?.data, areas: areasSaid?.data, agents: agents?.data, backgrounds: backgrounds?.data, state: state?.data, world: world?.data, lines, words: areas.map((area) => saidBy(root, area, problems)) };
+  const [system, glossary, areasSaid, agents, backgrounds, state, world] = [SYSTEM, GLOSSARY, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD].map(said);
+  const lines = { system: system?.lines, glossary: glossary?.lines, areas: areasSaid?.lines, agents: agents?.lines, backgrounds: backgrounds?.lines, state: state?.lines, world: world?.lines };
+  return { system: system?.data, glossary: glossary?.data, areas: areasSaid?.data, agents: agents?.data, backgrounds: backgrounds?.data, state: state?.data, world: world?.data, lines, words: areas.map((area) => saidBy(root, area, problems)) };
 }
 
 /** The types of the suite as one text: what every area uses first, since a type is declared before it is used. */

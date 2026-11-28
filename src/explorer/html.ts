@@ -22,6 +22,16 @@ export const elo = (text: string, refs?: Refs, about?: About): string => `<pre c
 /** A description, as its file says it: what it sets between backticks is code. */
 export const said = (description: string): string => esc(description).replace(/`([^`]+)`/g, '<code>$1</code>');
 
+/**
+ * What a file of the specification says of its section, as the page leads with it: its first
+ * paragraph as the lead, and the rest under it.
+ */
+export function described(text: string): string {
+  const [first = '', ...rest] = text.trim().split(/\n\s*\n/);
+  const lead = /^([-*] |#)/.test(first) ? markdown(first) : `<p class="lead">${inline(first.split('\n').map((line) => line.trim()).join(' '))}</p>`;
+  return `${lead}${rest.length ? `<div class="prose">${markdown(rest.join('\n\n'))}</div>` : ''}`;
+}
+
 /** A link of a text in Markdown leads to a page of the explorer, `#op-AddExpense`, or to the web: nothing else is a link. */
 const LINKED = /^(#[\w-]+|https?:\/\/\S+)$/;
 
@@ -122,6 +132,8 @@ export interface Showing {
   widths?: string[];
   /** What the heading says at its right, in place of how many there are. */
   note?: string;
+  /** What the table is about, under its heading: HTML. */
+  intro?: string;
 }
 
 const TOGGLE = '<button type="button" class="fd-toggle" aria-expanded="false" title="Show or hide the formaldef of each one">formaldef</button>';
@@ -138,10 +150,10 @@ function citizenRows(one: Shown, span: number): string {
  * and its description, and its formaldef under it, folded until the heading's toggle, the
  * sidebar's switch or its own address opens it.
  */
-export function citizens(title: string, all: Shown[], { level = 'h2', columns = [], widths, note }: Showing = {}): string {
-  if (!all.length) return `<${level}>${esc(title)}</${level}><p class="sub">None.</p>`;
+export function citizens(title: string, all: Shown[], { level = 'h2', columns = [], widths, note, intro = '' }: Showing = {}): string {
+  if (!all.length) return `<${level}>${esc(title)}</${level}>${intro}<p class="sub">None.</p>`;
   const span = 2 + Math.max(0, ...all.map((one) => one.more?.length ?? 0));
   const toggle = all.some((one) => one.formaldef) ? ` ${TOGGLE}` : '';
   const heading = `<${level} class="group"><span>${esc(title)}${toggle}</span><span class="m s">${esc(note ?? plural(all.length, 'entry'))}</span></${level}>`;
-  return `<section class="citizens">${heading}<div class="scroll"><table class="t">${colgroup(widths)}${thead(columns)}<tbody>${all.map((one) => citizenRows(one, span)).join('')}</tbody></table></div></section>`;
+  return `<section class="citizens">${heading}${intro}<div class="scroll"><table class="t">${colgroup(widths)}${thead(columns)}<tbody>${all.map((one) => citizenRows(one, span)).join('')}</tbody></table></div></section>`;
 }

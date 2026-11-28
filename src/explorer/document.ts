@@ -37,20 +37,26 @@ const nameOf = (wiki: Wiki, about: About): string => wiki.system.name ?? about.n
 const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-label="Explorer">
   <a class="brand" href="#home"><i aria-hidden="true"></i>${esc(nameOf(wiki, about))}</a>
   <div class="searchbox"><input class="find" id="q" type="search" placeholder="Search everything" aria-label="Search every page, citizen and formaldef" aria-keyshortcuts="/" autocomplete="off"><kbd>/</kbd></div>
-  <p class="chap">Specification</p>
+  <p class="chap">The system</p>
   <div class="nav">
     ${link('#home', 'Overview')}
-    ${link('#agents', 'Agents and actors')}
-    ${link('#words', 'Words')}
-    ${link('#types', 'Types')}
-    ${link('#state', 'State and world')}
+    ${link('#glossary', 'Glossary')}
+    ${link('#agents', 'Agents')}
+    ${link('#state', 'State')}
   </div>
   <p class="chap">Areas</p>
   <div class="nav">${wiki.areas
     .map((area) => `<a href="#${esc(idOf('area', area.name))}">${esc(areaTitle(area.name))}<span>${area.operations.length}</span></a>`)
     .join('')}</div>
-  <p class="chap">Tests</p>
+  <p class="chap">Index</p>
   <div class="nav">
+    ${link('#words', 'Words')}
+    ${link('#types', 'Types')}
+  </div>
+  <p class="chap">Testing</p>
+  <div class="nav">
+    ${link('#world', 'World')}
+    ${link('#backgrounds', 'Backgrounds')}
     <a href="#tests">Last run${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
   </div>
   <p class="chap work">Your work</p>

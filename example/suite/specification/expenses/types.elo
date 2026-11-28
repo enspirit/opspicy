@@ -1,6 +1,7 @@
-# Somebody of the group, by their name.
+# A member of the group, known by their name.
 Who = String
-# An amount of money, in cents: there is something to it.
+# An amount of money: a whole number of cents, above zero. The Splitter knows no other currency,
+# and no fraction of a cent.
 Cents = Int(c | c > 0)
 # What somebody paid for the group.
 Expense = { id: Int, label: String, amount: Cents, paidBy: Who, sharedBy: [Who] }
@@ -10,7 +11,7 @@ Expenses = [Expense]
 ExpenseGiven = { label: String, amount: Cents, sharedBy: [Who] }
 # The number of an expense.
 ExpenseId = { id: Int }
-# What one is owed, in cents; below zero, what one owes.
+# What a member is owed, in cents; below zero, what they owe. The one amount that may be below zero.
 Balance = { who: Who, balance: Int }
 # Who is owed what.
 Balances = [Balance]

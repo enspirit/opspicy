@@ -9,21 +9,34 @@ import { credentialsOf, isA } from '../src/suite.ts';
 import { typesOf } from '../src/words.ts';
 import { AGENTS, SAID, actor, state, word } from './said.ts';
 
-test('the system is what its file says of it, in its own words: a name, texts in Markdown, and the terms of its glossary', () => {
-  const written = { name: 'Splitter', description: 'Shared expenses.', about: 'It keeps them.\n', agents: 'A group.', types: 'Cents.', state: 'Expenses.', glossary: [{ name: 'expense', description: 'What one paid.' }] };
-  const lines = linesOf('name: x\nglossary:\n  - name: expense\n    description: x\n');
-  const { model, problems } = modelOf({ system: written, lines: { system: lines } });
+test('the system is its name and its description, and the glossary the terms of its domain', () => {
+  const lines = linesOf('name: x\ndescription: x\n');
+  const glossary = { description: 'What is said.', terms: [{ name: 'expense', description: 'What one paid.' }] };
+  const { model, problems } = modelOf({ system: { name: 'Splitter', description: 'Shared expenses.\n' }, glossary, lines: { system: lines, glossary: linesOf('description: x\nterms:\n  - name: expense\n    description: x\n') } });
   assert.deepEqual(problems, []);
-  assert.deepEqual(model.system, { name: 'Splitter', description: 'Shared expenses.', about: 'It keeps them.', agents: 'A group.', types: 'Cents.', state: 'Expenses.', glossary: [{ name: 'expense', description: 'What one paid.', source: 'system.yml:3' }], source: 'system.yml:1' });
-  // Each is optional: a suite that says nothing of its system has an empty glossary, and no source.
-  assert.deepEqual(modelOf({}).model.system, { glossary: [] });
-  const told = (system: unknown): string => modelOf({ system }).problems.join('\n');
-  assert.match(told({ title: 'Splitter' }), /^system\.yml: "title" is not something it says \(name, description, about, agents, types, state, glossary\)$/);
-  assert.match(told({ about: ['a', 'list'] }), /system\.yml: "about" is a text, in Markdown/);
-  assert.match(told({ name: '  ' }), /system\.yml: "name" is a text/);
-  assert.match(told(['Splitter']), /system\.yml: it says what the system is/);
-  assert.match(told({ glossary: [{ name: 'expense' }] }), /system\.yml: .*term/);
-  assert.match(told({ glossary: [{ name: 'expense', description: 'a' }, { name: 'expense', description: 'b' }] }), /system\.yml: term "expense" is said twice/);
+  assert.deepEqual([model.system, model.descriptions, model.glossary], [{ name: 'Splitter', source: 'system.yml:1' }, { system: 'Shared expenses.', glossary: 'What is said.' }, [{ name: 'expense', description: 'What one paid.', source: 'glossary.yml:3' }]]);
+  // Each is optional: a suite that says nothing of its system has no name, no description and no term.
+  assert.deepEqual([modelOf({}).model.system, modelOf({}).model.descriptions, modelOf({}).model.glossary], [{}, {}, []]);
+  const told = (said: Record<string, unknown>): string => modelOf(said).problems.join('\n');
+  assert.match(told({ system: { title: 'Splitter' } }), /^system\.yml: "title" is not something it says \(name, description\)$/);
+  assert.match(told({ system: { description: ['a', 'list'] } }), /system\.yml: "description" is a text, in Markdown/);
+  assert.match(told({ system: { name: '  ' } }), /system\.yml: "name" is the name of the system, a text/);
+  assert.match(told({ system: ['Splitter'] }), /system\.yml: it says the "name" of the system, and its "description"/);
+  assert.match(told({ glossary: { terms: [{ name: 'expense' }] } }), /glossary\.yml: .*term/);
+  assert.match(told({ glossary: { terms: [{ name: 'expense', description: 'a' }, { name: 'expense', description: 'b' }] } }), /glossary\.yml: term "expense" is said twice/);
+});
+
+test('each file at the root that lists citizens is a map: its description, and its list under its name; a list alone was the form of 0.2', () => {
+  const told = (said: Record<string, unknown>): string => modelOf(said).problems.join('\n');
+  for (const [file, key] of [['areas', 'areas'], ['agents', 'agents'], ['backgrounds', 'backgrounds'], ['glossary', 'terms']] as const) {
+    assert.equal(told({ [file]: [] }), `${file}.yml: it says its "description" and its "${key}": a list alone is the form of opspicy 0.2, which \`opspicy upgrade\` rewrites`, file);
+    assert.match(told({ [file]: { [key]: [], items: [] } }), new RegExp(`${file}\\.yml: "items" is not something it says \\(description, ${key}\\)`), file);
+    assert.match(told({ [file]: { description: 3 } }), new RegExp(`${file}\\.yml: "description" is a text, in Markdown`), file);
+  }
+  // The world says what its runner knows: its description is not among it.
+  const { model } = modelOf({ ...SAID, world: { ...SAID.world, description: 'Who calls.', token: 't' } });
+  assert.deepEqual([model.world, model.descriptions.world], [{ token: 't' }, 'Who calls.']);
+  assert.deepEqual(modelOf({ state: { description: 'What is kept.' } }).model.descriptions, { state: 'What is kept.' });
 });
 
 test('a state says the route that tells it, and may say the type of what is told', () => {
@@ -55,9 +68,9 @@ test('an agent may be another, and is then whatever the other is', () => {
 
 test('the areas are the directories of the specification, each described', () => {
   const areas = [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }];
-  const { model, problems } = modelOf({ areas, words: [{ area: '_shared' }, { area: 'boards' }] });
-  assert.deepEqual([problems, model.areas], [[], areas.map((area) => ({ ...area, source: 'areas.yml' }))]);
-  const told = modelOf({ areas: [...areas, { name: 'prompts', description: 'The prompts.' }], words: [{ area: '_shared' }, { area: 'boards' }, { area: 'emails' }] }).problems.join('\n');
+  const { model, problems } = modelOf({ areas: { description: 'Where things are.', areas }, words: [{ area: '_shared' }, { area: 'boards' }] });
+  assert.deepEqual([problems, model.areas, model.descriptions], [[], areas.map((area) => ({ ...area, source: 'areas.yml' })), { areas: 'Where things are.' }]);
+  const told = modelOf({ areas: { areas: [...areas, { name: 'prompts', description: 'The prompts.' }] }, words: [{ area: '_shared' }, { area: 'boards' }, { area: 'emails' }] }).problems.join('\n');
   assert.match(told, /areas\.yml: emails\/ is not an area it describes/);
   assert.match(told, /areas\.yml: area "prompts" has no directory in the specification/);
 });
@@ -65,7 +78,7 @@ test('the areas are the directories of the specification, each described', () =>
 test('the words of an area are citizens of it: predicates, functions, conditions, each read once', () => {
   const { model, problems } = modelOf({
     ...SAID,
-    areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }],
+    areas: { areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }] },
     state: { state: [state('boards', 'GET /api/boards'), state('me', 'GET /api/me')] },
     words: [
       { area: '_shared', predicates: [word('signedIn', 'me != null')], conditions: [{ description: 'the requester is signed in', formaldef: 'signedIn', violated: 'as visitor -> 401 auth.signedOut' }] },
@@ -94,16 +107,16 @@ test('a type is a citizen: the comment right above it describes it, and what fol
     { name: 'BoardNamed', description: '', formaldef: '{ id: Int }', area: 'boards', source: 'boards/types.elo:12' },
   ]);
   assert.deepEqual(problems, ['boards/types.elo: type "BoardNamed" says its description, in a comment right above it']);
-  assert.deepEqual(modelOf({ areas: [{ name: 'boards', description: 'The boards.' }], words: [{ area: 'boards', types: '# A board.\nBoard = { id: Int }\n' }] }).model.types.map((one) => [one.area, one.name]), [['boards', 'Board']]);
+  assert.deepEqual(modelOf({ areas: { areas: [{ name: 'boards', description: 'The boards.' }] }, words: [{ area: 'boards', types: '# A board.\nBoard = { id: Int }\n' }] }).model.types.map((one) => [one.area, one.name]), [['boards', 'Board']]);
 });
 
 /** A file as it is written, and what is read of it. */
 const file = (text: string) => ({ data: parse(text), lines: linesOf(text) });
 
 test('each citizen knows where it is written: its file and its line', () => {
-  const areas = file('- name: _shared\n  description: What every area says.\n- name: boards\n  description: The boards.\n');
-  const agents = file('# Who.\n- name: Visitor\n  description: Nobody.\n');
-  const backgrounds = file('- name: test/base\n  description: An organisation.\n');
+  const areas = file('areas:\n- name: _shared\n  description: What every area says.\n- name: boards\n  description: The boards.\n');
+  const agents = file('description: Who.\nagents:\n  - name: Visitor\n    description: Nobody.\n');
+  const backgrounds = file('backgrounds:\n- name: test/base\n  description: An organisation.\n');
   const world = file('actors:\n  - name: visitor\n    description: Nobody.\n    is: Visitor\n  - name: member\n    description: A member.\n    is: Visitor\n    with: { email: m@x.example }\n');
   const state = file('state:\n  - name: me\n    description: Who looks.\n    formaldef: GET /api/me\nrelations:\n  - name: users\n    description: The accounts.\n    table: users\n    key: [email]\n    attributes: [name]\n');
   const predicates = file('- name: signedIn\n  description: Who looks is signed in.\n  formaldef: me != null\n');
@@ -116,9 +129,9 @@ test('each citizen knows where it is written: its file and its line', () => {
   });
   assert.deepEqual(problems, []);
   const sources = (all: { source?: string }[]): (string | undefined)[] => all.map((one) => one.source);
-  assert.deepEqual(sources(model.areas), ['areas.yml:1', 'areas.yml:3']);
-  assert.deepEqual(sources(model.agents), ['agents.yml:2']);
-  assert.deepEqual(sources(model.backgrounds), ['backgrounds.yml:1']);
+  assert.deepEqual(sources(model.areas), ['areas.yml:2', 'areas.yml:4']);
+  assert.deepEqual(sources(model.agents), ['agents.yml:3']);
+  assert.deepEqual(sources(model.backgrounds), ['backgrounds.yml:2']);
   assert.deepEqual(sources(model.actors), ['world.yml:2', 'world.yml:5']);
   assert.deepEqual(sources(model.state), ['state.yml:2']);
   assert.deepEqual(sources(model.relations), ['state.yml:6']);
@@ -134,8 +147,8 @@ test('read as plain data, each citizen is in its file, and no line is made up', 
 
 test('what is said of the state, of the world and in the words is told where it cannot be read', () => {
   const told = modelOf({
-    agents: [...AGENTS, { name: 'Member', description: 'Again.' }, { name: 'Owner', description: 'x', is: 'Ghost' }, { name: 'A', description: 'x', is: 'B' }, { name: 'B', description: 'x', is: 'A' }, { name: 'Silent' }],
-    backgrounds: { 'test/base': 'An organisation.' },
+    agents: { agents: [...AGENTS, { name: 'Member', description: 'Again.' }, { name: 'Owner', description: 'x', is: 'Ghost' }, { name: 'A', description: 'x', is: 'B' }, { name: 'B', description: 'x', is: 'A' }, { name: 'Silent' }] },
+    backgrounds: { backgrounds: { 'test/base': 'An organisation.' } },
     world: { actors: [actor('member'), { name: 'a', description: 'x', is: 'Ghost' }, { name: 'b', description: 'x' }, { name: 'c', description: 'x', is: 'Member', with: 'a password' }], requester: 'me' },
     state: { state: [state('me', 'POST /api/me'), state('db', 'GET /api/db'), { name: 'boards', formaldef: 'GET /api/boards' }], relations: [{ name: 'users', description: 'x', table: 'users; DROP' }], extra: 1 },
     words: [{
@@ -156,7 +169,7 @@ test('what is said of the state, of the world and in the words is told where it 
 });
 
 test('a file of words says a list: one that says something else is told, and not read as one that says nothing', () => {
-  const areas = [{ name: 'boards', description: 'The boards.' }];
+  const areas = { areas: [{ name: 'boards', description: 'The boards.' }] };
   const told = modelOf({ ...SAID, areas, words: [{ area: 'boards', conditions: { 'the requester is signed in': 'me != null' }, predicates: { name: 'signedIn', description: 'x', formaldef: 'true' }, functions: 'none' }] }).problems;
   assert.deepEqual(told, ['boards/conditions.yml: the file says a list, got {"the requester is signed in":"me != null"}', 'boards/predicates.yml: the file says a list, got {"name":"signedIn","description":"x","formaldef":"true"}', 'boards/functions.yml: the file says a list, got "none"']);
   assert.deepEqual(modelOf({ ...SAID, areas, words: [{ area: 'boards', conditions: null, predicates: [], functions: undefined }] }).problems, []);

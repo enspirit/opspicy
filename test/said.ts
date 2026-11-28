@@ -26,4 +26,4 @@ export const state = (name: string, formaldef: string) => ({ name, description: 
 export const defined = (kind: DefinitionKind, name: string, formaldef: string): Definition => ({ kind, ...signatureOf(name), description: `What ${name} is.`, formaldef, area: 'boards' });
 
 /** What every small suite says: who performs, where a case starts, who calls. */
-export const SAID = { agents: AGENTS, backgrounds: BACKGROUNDS, world: { actors: ACTORS } };
+export const SAID = { agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: ACTORS } };

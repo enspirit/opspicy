@@ -1,0 +1,16 @@
+description: |
+  The words a group and the Splitter share. Each is shown at an address of its own, which the
+  search finds.
+terms:
+  - name: group
+    description: The people who share expenses. Each is a member, known by their name.
+  - name: expense
+    description: What one member paid for some of the group, in cents, with who shares it. The payer may share it too.
+  - name: share
+    description: What each who shares an expense owes of it, to the cent. An amount that does not split evenly leaves cents over, owed one each by the first of those who share it.
+  - name: balance
+    description: What a member is owed, or, below zero, what they owe. The balances of a group always sum to zero.
+  - name: debt
+    description: What a member owes, when their balance is below zero.
+  - name: settling up
+    description: Paying back some of a debt, to a member who is owed at least as much. It is no expense, and moves two balances only.
