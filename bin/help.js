@@ -1,0 +1,101 @@
+// What `opspicy` says of itself: with nothing to do, or when asked (--help, -h, help), of the
+// command or of one sub-command; and its version. JavaScript, as the launcher that prints it is,
+// and pure: test/launcher.test.ts reads it.
+
+const DOCUMENTATION = 'https://github.com/enspirit/opspicy';
+
+const OPSPICY = `opspicy {version}: specifies the operations of a system by their clauses, and runs them.
+
+Usage:
+  opspicy <suite> [options]              run a suite against the system it specifies
+  opspicy explorer [<suite>] [options]   write the suite's explorer, one HTML file
+  opspicy serve [<suite>] [options]      serve the suite's explorer over HTTP
+  opspicy help [explorer | serve]        show this help, or that of a sub-command
+
+A suite is a directory holding a config.ts and a specification/. Given options only,
+the suite is the current directory: \`opspicy --check\` reads the one you are in.
+
+Options:
+  --check            read the suite and say what cannot be read; call nothing
+  --fast             the fast run: every clause but those marked (+), and no relation
+  --report=<file>    also write what the run decided, as JSON, for the explorer
+  -h, --help         show this help
+  -v, --version      show the version
+
+Environment, to narrow a run or tell more of it:
+  O=<text>           only the operations whose name, file or route holds it
+  METHOD=<method>    only those entered by that method: GET, POST, PUT or DELETE
+  CASE=<text>        only the cases whose \`when\` holds it
+  ROBUST=<which>     no: the examples only · only: the counterexamples only ·
+                     generated: only the counterexamples the conditions give
+  FAILFAST=yes       stop at the first case that fails
+  FAST=yes           the fast run, as --fast
+  LOG_LEVEL=<level>  WARN: only what fails · INFO (default) · DEBUG: what each case
+                     sent and was answered · TRACE: every step, timed
+
+Exit status:
+  0  every case that was run passes
+  1  a case does not pass
+  2  nothing could be run: the suite cannot be read, its config.ts fails or does
+     not say the database may be emptied, or its system does not answer
+
+Examples:
+  opspicy example/suite --check
+  O=AddExpense LOG_LEVEL=DEBUG opspicy example/suite
+  opspicy example/suite --report=last.json
+  opspicy explorer example/suite --report=last.json
+
+Documentation: ${DOCUMENTATION}`;
+
+/** What the explorer and the served explorer both read. */
+const ABOUT_THE_SUITE = `  --report=<file>      the report of a run (opspicy --report), shown beside each case
+  --name=<name>        the name of the specification (by default, its directory's)
+  --version=<version>  its version, which the review file says
+  --runner=<command>   the command the page gives to run a case (opspicy <suite>)`;
+
+const EXPLORER = `opspicy explorer [<suite>] [options]
+
+Writes the wiki of a suite as one standalone HTML file: search it, read it, take notes
+and save them as review.md, offline. It needs neither the system nor the suite's
+config.ts. The suite is the current directory when none is named.
+
+Options:
+  --out=<file>         where it is written (explorer.html)
+${ABOUT_THE_SUITE}
+  -h, --help           show this help
+
+Example:
+  opspicy explorer example/suite --report=last.json --out=explorer.html
+
+Documentation: ${DOCUMENTATION}/blob/main/doc/explorer.md`;
+
+const SERVE = `opspicy serve [<suite>] [options]
+
+Serves the same wiki over HTTP, read-only, written again when the suite changes. Notes
+are saved as review.md, beside the specification. The suite is the current directory
+when none is named. Stop it with Ctrl-C.
+
+Options:
+  --host=<host>        where it listens (127.0.0.1; 0.0.0.0 in a container)
+  --port=<port>        the port (8080; 0 for any free one)
+  --api                also run what the page asks: one case, or a call as an actor.
+                       It meets the system through the suite's config.ts, and running
+                       a case empties its database: offered on this machine only.
+${ABOUT_THE_SUITE}
+  -h, --help           show this help
+
+Example:
+  opspicy serve example/suite --report=last.json --api
+
+Documentation: ${DOCUMENTATION}/blob/main/doc/explorer.md`;
+
+const TEXTS = { opspicy: OPSPICY, explorer: EXPLORER, serve: SERVE };
+
+/**
+ * What is printed for what helpOf (entry.js) found asked.
+ *
+ * @param {'opspicy' | 'explorer' | 'serve' | 'version'} asked
+ * @param {string} version the version of the package
+ * @returns {string}
+ */
+export const helpText = (asked, version) => (asked === 'version' ? `opspicy ${version}` : TEXTS[asked].replace('{version}', version));

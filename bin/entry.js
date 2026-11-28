@@ -25,3 +25,24 @@ export function entryOf(args, { at, sources }) {
   const [directory, extension] = sources && !UNDER_NODE_MODULES.test(at) ? ['src', 'ts'] : ['dist', 'js'];
   return { file: `${directory}/${asked ?? RUNNER}.${extension}`, args: asked ? args.slice(1) : args };
 }
+
+const HELP = ['--help', '-h'];
+const VERSION = ['--version', '-v'];
+
+/**
+ * What the command is asked to say of itself, when it is: its help, with nothing to do or when
+ * asked (`--help` or `-h` anywhere, `help` first), of the sub-command it names; or its version,
+ * asked alone. Nothing otherwise, and the command runs. A suite whose directory is named `help` is
+ * named otherwise: ./help.
+ *
+ * @param {string[]} args what the command was given
+ * @returns {'opspicy' | 'explorer' | 'serve' | 'version' | null}
+ */
+export function helpOf(args) {
+  if (args.length === 0) return 'opspicy';
+  if (args.length === 1 && VERSION.includes(args[0])) return 'version';
+  const [first, ...rest] = args;
+  const sub = (name) => (Object.hasOwn(ENTRIES, name ?? '') ? name : 'opspicy');
+  if (first === 'help') return sub(rest[0]);
+  return args.some((one) => HELP.includes(one)) ? sub(first) : null;
+}
