@@ -10,7 +10,7 @@
 import type { Configuration } from './configuration.ts';
 import type { Finding } from './finding.ts';
 import type { Meaning } from './meaning.ts';
-import { POST, isPre, sameSentence } from './suite.ts';
+import { POST, isForType, isPre, sameSentence } from './suite.ts';
 import type { Case, Clause, Operation } from './suite.ts';
 
 export type State = Record<string, unknown>;
@@ -97,8 +97,15 @@ export function judge(operation: Operation, kase: Case, observed: Observed, mean
   return [...before, ...answered, ...after];
 }
 
-/** What keeps the input of an example from being of the type its operation says. */
+/**
+ * What the type of the input says of the input of a case. That of an example is one, and so is that
+ * of a counterexample for a precondition: one that is not violates more than what it is for. That
+ * of a counterexample for the type is not one: it is sent as it is, on purpose.
+ */
 export function inputMisfit(operation: Operation, kase: Case, input: unknown, meaning: Meaning): Finding[] {
-  const misfit = kase.kind === 'example' && operation.input ? meaning.misfit(operation.input, input) : null;
-  return misfit ? [{ says: `the input is not a ${operation.input}`, saw: misfit }] : [];
+  if (!operation.input) return [];
+  const misfit = meaning.misfit(operation.input, input);
+  if (isForType(operation, kase)) return misfit ? [] : [{ says: `the input is a ${operation.input}: the case does not violate what it is for` }];
+  if (!misfit) return [];
+  return [{ says: kase.kind === 'example' ? `the input is not a ${operation.input}` : `the input is not a ${operation.input}: the case violates more than what it is for, unless it says "for: ${operation.input}"`, saw: misfit }];
 }

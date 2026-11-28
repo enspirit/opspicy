@@ -47,6 +47,13 @@ test('a sentence is named after where it stands, unless its long form names it',
 
 const problemsOf = (change: Record<string, unknown>): string[] => operationOf('f.yml', { ...WRITTEN, ...change }, model).problems;
 
+test('a counterexample may be for the type of the input, by its name: its input is not one, on purpose', () => {
+  const typed = { counterexamples: [{ when: 'the name is a number', for: 'BoardGiven', given: 'test/base, as member', input: { name: 3 }, then: '400 boards.nameRequired' }] };
+  assert.deepEqual(problemsOf({ input: 'BoardGiven', ...typed }), []);
+  // An operation that says no type of its input has none to be for.
+  assert.match(problemsOf(typed).join('\n'), /it is for "BoardGiven", which is not a precondition of the operation$/m);
+});
+
 test('what a specification says wrong is told, with its file', () => {
   const cases: [Record<string, unknown>, RegExp][] = [
     [{ entry: 'boards' }, /f\.yml: entry: expected a method and a path/],
@@ -69,6 +76,7 @@ test('what a specification says wrong is told, with its file', () => {
     [{ examples: [{ given: 'test/base, as member', then: 201 }] }, /a case says "when"/],
     [{ counterexamples: [{ when: 'x', given: 'test/base, as member', then: 400 }] }, /says which precondition it is "for"/],
     [{ counterexamples: [{ when: 'x', for: 'something else', given: 'test/base, as member', then: 400 }] }, /is not a precondition of the operation/],
+    [{ input: 'BoardGiven', counterexamples: [{ when: 'x', for: 'Board', given: 'test/base, as member', then: 400 }] }, /it is for "Board", which is not a precondition of the operation, nor the type of its input, BoardGiven/],
     [{ entry: 'PUT /api/boards/:id' }, /takes id from the input/],
     [{ ReqTrig: [{ 'on the clock': 'true' }] }, /ReqTrig "on the clock" is told, and has no formaldef/],
     [{ ReqPost: [{ description: 'x', means: 'true' }] }, /ReqPost: "means" is not something it says in its long form/],

@@ -6,7 +6,7 @@ import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
 import { readsDatabase } from './behind.ts';
 import { NO_REFUSAL, entryOf, givenOf, marked, placeholders, refuses, thenOf } from './notation.ts';
-import { SAID, TRIGGER, isA, isPre, named, sameSentence } from './suite.ts';
+import { SAID, TRIGGER, isA, isForType, isPre, named, sameSentence } from './suite.ts';
 import type { Case, Clause, ClauseKind, Mark, Model, Operation } from './suite.ts';
 
 type Raw = Record<string, unknown>;
@@ -75,7 +75,7 @@ function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, 
 }
 
 /** What a case says that its operation or the world does not bear out. */
-function caseProblems(kase: Case, operation: Pick<Operation, 'agent' | 'clauses'>, model: Model): Problems {
+function caseProblems(kase: Case, operation: Pick<Operation, 'agent' | 'clauses' | 'input'>, model: Model): Problems {
   const found: Problems = [];
   const actor = named(model.actors, kase.given.actor);
   if (kase.given.actor && !actor) found.push(`nobody is called "${kase.given.actor}" in the world`);
@@ -83,7 +83,7 @@ function caseProblems(kase: Case, operation: Pick<Operation, 'agent' | 'clauses'
   if (kase.kind === 'example' && actor && named(model.agents, operation.agent) && !isA(model.agents, actor.is, operation.agent)) found.push(`it is called by "${actor.name}", who is ${a(actor.is)}: the operation is performed by ${a(operation.agent)}`);
   if (kase.kind === 'example' && kase.for) found.push('only a counterexample is "for" a precondition');
   if (kase.kind === 'counterexample' && !kase.for) found.push('a counterexample says which precondition it is "for"');
-  if (kase.kind === 'counterexample' && kase.for && !operation.clauses.some((clause) => isPre(clause) && sameSentence(clause.description, kase.for ?? ''))) found.push(`it is for "${kase.for}", which is not a precondition of the operation`);
+  if (kase.kind === 'counterexample' && kase.for && !isForType(operation, kase) && !operation.clauses.some((clause) => isPre(clause) && sameSentence(clause.description, kase.for ?? ''))) found.push(`it is for "${kase.for}", which is not a precondition of the operation${operation.input ? `, nor the type of its input, ${operation.input}` : ''}`);
   // A status of 0 is a `then` that could not be read, which is told already.
   if (kase.kind === 'counterexample' && kase.then.status && !refuses(kase.then)) found.push(`"then": ${NO_REFUSAL}`);
   if (kase.kind === 'counterexample' && kase.and.length) found.push('a refusal changes nothing: there is no "and" to a counterexample');
@@ -112,7 +112,7 @@ export function operationOf(file: string, written: unknown, model: Model, observ
   const place = placeOf(file, lines);
   const clauses = clausesOf(raw, name, model, problems, place);
   const cases = (['example', 'counterexample'] as const).flatMap((kind) => listOf(`"${kind}s"`, raw[`${kind}s`], problems).map((item, at) => caseOf(kind, item, `${name}/${kind}s/${at + 1}`, model, problems, (...path) => place(`${kind}s`, at, ...path))));
-  problems.push(...cases.flatMap((kase) => caseProblems(kase, { agent: text(raw.agent), clauses }, model)), ...twice(cases));
+  problems.push(...cases.flatMap((kase) => caseProblems(kase, { agent: text(raw.agent), clauses, input: text(raw.input) || undefined }, model)), ...twice(cases));
   if (placeholders(entry.path).length && !text(raw.input)) problems.push(`the entry takes ${placeholders(entry.path).join(', ')} from the input: the operation says its "input"`);
   const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
   return { operation, problems: problems.map((problem) => `${file}: ${problem}`) };

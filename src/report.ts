@@ -2,6 +2,7 @@
 // Pure: lines of text.
 import type { Exchange, Heard, Outcome, Step } from './running.ts';
 import type { Asked } from './selecting.ts';
+import { isForType } from './suite.ts';
 import type { Clause, Operation } from './suite.ts';
 
 type Level = Asked['log'];
@@ -53,8 +54,8 @@ export function wireLines(wire: Heard[], log: Level): string[] {
   return wire.filter((one) => log === 'trace' || one.doing === 'calls' || one.doing === 'sets the Background').flatMap(line);
 }
 
-function caseLines({ kase, findings, ms, wire }: Outcome, log: Level): string[] {
-  const what = `${kase.description}${kase.for ? dim(`  — for "${kase.for}"`) : ''}${kase.generated ? dim('  [from a condition]') : ''}${slow(ms)}`;
+function caseLines({ kase, findings, ms, wire }: Outcome, log: Level, operation: Pick<Operation, 'input'>): string[] {
+  const what = `${kase.description}${kase.for ? dim(isForType(operation, kase) ? `  — for its type, ${kase.for}` : `  — for "${kase.for}"`) : ''}${kase.generated ? dim('  [from a condition]') : ''}${slow(ms)}`;
   const told = findings.length ? [`  ${red('✗')} ${kase.kind}: ${what}`, ...findings.map((finding) => `      ${red(finding)}`)] : [`  ${green('✓')} ${kase.kind}: ${what}`];
   return [...told, ...wireLines(wire, log)];
 }
@@ -64,8 +65,8 @@ const header = (operation: Operation): string => `${operation.name} ${dim(`— $
 /** One operation, as it ran. Asked for what fails only, one that passes is not told, and of another only the cases that fail. */
 export function operationLines({ operation, outcomes, gaps }: Ran, log: Level = 'info'): string[] {
   const lost = outcomes.filter((outcome) => outcome.findings.length > 0);
-  if (log === 'warn') return lost.length ? ['', header(operation), ...lost.flatMap((outcome) => caseLines(outcome, log))] : [];
-  return ['', header(operation), ...operation.clauses.map(clauseLine), ...outcomes.flatMap((outcome) => caseLines(outcome, log)), ...gaps.map((gap) => dim(`  · ${gap}`))];
+  if (log === 'warn') return lost.length ? ['', header(operation), ...lost.flatMap((outcome) => caseLines(outcome, log, operation))] : [];
+  return ['', header(operation), ...operation.clauses.map(clauseLine), ...outcomes.flatMap((outcome) => caseLines(outcome, log, operation)), ...gaps.map((gap) => dim(`  · ${gap}`))];
 }
 
 export const failed = (ran: Ran[]): Outcome[] => ran.flatMap((one) => one.outcomes).filter((outcome) => outcome.findings.length > 0);

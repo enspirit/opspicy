@@ -92,6 +92,13 @@ test('every citizen is shown the same way: its name, its description, and its fo
   assert.doesNotMatch(citizens('Agents', [{ name: 'a', description: 'x' }]), /fd-toggle/);
 });
 
+test('a counterexample for the type of the input says it refuses what is not one, and links to the type', () => {
+  const typed = operationOf('boards/operations/CreateBoard.yml', { name: 'CreateBoard', agent: 'Member', entry: 'POST /api/boards', input: 'Board', description: 'Makes a board.', examples: [{ when: 'made', given: 'test/base, as member', input: { name: 'x' }, then: 201 }], counterexamples: [{ when: 'the name is a number', for: 'Board', given: 'test/base, as member', input: { name: 3 }, then: '400 boards.nameRequired' }] }, model);
+  assert.deepEqual(typed.problems, []);
+  const body = specPagesOf(wikiOf({ ...suite, operations: [typed.operation] }, null)).find((one) => one.id === 'op-CreateBoard')!.body;
+  assert.match(body, /<td>what is not <a href="#type-Board">Board<\/a><\/td>/);
+});
+
 test('each citizen is at home on one page, under an address of its own', () => {
   const area = page('area-boards');
   assert.match(area, /<p class="lead">The boards: named <code>views<\/code> of emails\.<\/p>/);
