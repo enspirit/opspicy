@@ -4,6 +4,9 @@ agent: Member
 entry: POST /api/settlements
 input: Repayment
 output: Repaid
+# It reads the expenses to say it makes none, and changes the balances alone.
+monitors: [balances, expenses]
+controls: [balances]
 DomPre:
   - (x) the requester has a debt: owed(me) < 0
 DomPost:

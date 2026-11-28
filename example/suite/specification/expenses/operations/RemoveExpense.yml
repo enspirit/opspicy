@@ -3,6 +3,8 @@ description: A member takes back an expense they paid, as if it had never been.
 agent: Member
 entry: DELETE /api/expenses/:id
 input: ExpenseId
+monitors: [expenses, balances]
+controls: [expenses, balances]
 DomPre:
   - (x) the expense is kept: expense(input.id) != null
 DomPost:
