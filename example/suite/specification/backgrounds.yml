@@ -1,3 +1,6 @@
+description: |
+  One group, put back in the same state before each case: three members who already spent
+  together, so that a case starts with somebody owed and somebody who owes.
 backgrounds:
   - name: test/base
     description: >-
