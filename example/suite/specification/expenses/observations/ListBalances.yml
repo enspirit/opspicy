@@ -1,0 +1,16 @@
+name: ListBalances
+description: A member reads who is owed what, and who owes.
+agent: Member
+entry: GET /api/balances
+output: Balances
+ReqPre:
+  - (x) the requester is signed in
+ReqPost:
+  - (x) everybody of the group is told, once: output == balances
+  - (x) what it tells sums to zero: sum(map(output, b ~> b.balance)) == 0
+examples:
+  - when: Cy reads the balances of the seed
+    given: test/base, as cy
+    then: 200
+    and:
+      - Ann is owed 54.00, Bob owes 24.00 and Cy 30.00: owed('ann') == 5400 && owed('bob') == -2400 && owed('cy') == -3000

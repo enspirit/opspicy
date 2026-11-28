@@ -2,39 +2,51 @@
 
 **Specifies the operations of a system by their clauses, and runs them.**
 
-A system does things when it is asked to: it makes a board, invites a member, sends a reply. Each is an *operation*, and opspicy specifies one per file, in the terms of [KAOS](https://en.wikipedia.org/wiki/KAOS_(software_development)): the transition the operation makes, from what was not there to what is (`DomPre`, `DomPost`), and what the rules demand of it, every constraint on what it is given and what it makes (`ReqPre`, `ReqPost`), as sentences. [Which is which](doc/suite.md#dom-and-req-the-transition-and-the-rules) is the one thing to get right. A sentence is checked when it has a formal definition, its *formaldef*: an expression in [Elo](https://elo-lang.org), true or false of what can be observed before and after one call.
+A system does things when it is asked to: it takes an expense back, invites a member, sends a reply. Each is an *operation*, and opspicy specifies one per file, in the terms of [KAOS](https://en.wikipedia.org/wiki/KAOS_(software_development)): the transition the operation makes, from what was not there to what is (`DomPre`, `DomPost`), and what the rules demand of it, every constraint on what it is given and what it makes (`ReqPre`, `ReqPost`), as sentences. [Which is which](doc/suite.md#dom-and-req-the-transition-and-the-rules) is the one thing to get right. A sentence is checked when it has a formal definition, its *formaldef*: an expression in [Elo](https://elo-lang.org), true or false of what can be observed before and after one call.
 
 ```yaml
-name: CreateBoard
-description: A member makes a board.
+name: RemoveExpense
+description: A member takes back an expense they paid, as if it had never been.
 agent: Member
-entry: POST /api/boards
-input: BoardGiven
-output: Board
-
+entry: DELETE /api/expenses/:id
+input: ExpenseId
 DomPre:
-  - ( ) the board is not made yet
+  - (x) the expense is kept: expense(input.id) != null
 DomPost:
-  - (x) the board is made: board(output.id) != null
+  - (x) the expense is kept no more: expense(input.id) == null
 ReqPre:
   - (x) the requester is signed in
-  - (x) it has a name: "!isBlank(input.name | '')"
+  # Of an expense that is kept: of one that is not, the DomPre says it.
+  - (x) the requester paid it: expense(input.id) == null || expense(input.id).paidBy == me
 ReqPost:
-  - (x) it is one board more, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
-
+  - (x) it is one expense fewer: count(expenses) == count(old.expenses) - 1
+  - (x) the balances still sum to zero: balanced
+  - (x) each who shared it, the payer aside, owes their share less, to the cent: >-
+      let e = old.expense(input.id), n = count(e.sharedBy) in
+      all(e.sharedBy, w ~> w == me || abs((owed(w) - old.owed(w)) * n - e.amount) < n)
 examples:
-  - when: a member makes a board
-    given: test/base, as member
-    input: { name: Suppliers }
-    then: 201
+  - when: Ann takes back the groceries
+    given: test/base, as ann
+    input: { id: 1 }
+    then: 204
+    and:
+      - nobody owes Ann any more, and Ann owes Bob for the taxi: owed('ann') == -600 && owed('bob') == 600 && owed('cy') == 0
 
 counterexamples:
-  - when: the name is blank
-    for: it has a name
-    given: test/base, as member
-    input: { name: '  ' }
-    then: 400 boards.nameRequired
+  - when: Ann takes back an expense nobody paid
+    for: the expense is kept
+    given: test/base, as ann
+    input: { id: 99 }
+    then: 404 expenses.unknown
+
+  - when: Bob takes back what Ann paid
+    for: the requester paid it
+    given: test/base, as bob
+    input: { id: 1 }
+    then: 403 expenses.notTheirs
 ```
+
+It is one operation of [the example](#try-it), a splitter of a group's shared expenses.
 
 One responsibility: *read a suite of such files, run each case against a running system through its front door, and say what does not hold.*
 
@@ -51,26 +63,44 @@ opspicy serve path/to/suite            # http://127.0.0.1:8080: search it, read 
 
 `opspicy explorer path/to/suite` writes the same pages as one file, `explorer.html`, to open or to send. Neither needs the system the suite specifies, nor its `config.ts`: [the explorer](#the-explorer).
 
-To run one, [`example/`](example/) holds a system, a keeper of boards, and the suite that specifies it. From a checkout, Node runs both as they are:
+To run one, [`example/`](example/) holds a system, a splitter of a group's shared expenses, and the suite that specifies it. From a checkout, Node runs both as they are:
 
 ```sh
 git clone https://github.com/enspirit/opspicy && cd opspicy && npm ci
-node example/keeper.ts &                                        # the system, on http://127.0.0.1:4000
-export BOARDS_API=http://127.0.0.1:4000 BOARDS_MAY_BE_EMPTIED=yes
+node example/splitter.ts &                                      # the system, on http://127.0.0.1:4000
+export SPLITTER_API=http://127.0.0.1:4000 SPLITTER_MAY_BE_EMPTIED=yes
 bin/opspicy example/suite                                       # runs the suite
 ```
 
 ```
-RenameBoard — Member · PUT /api/boards/:id · boards/operations/RenameBoard.yml
-  DomPost ✓ the board has the name given
+AddExpense — Member · POST /api/expenses · expenses/operations/AddExpense.yml
+  DomPre  · the expense is not kept yet  (told, not checked)
+  DomPost ✓ the expense is kept
   ReqPre  ✓ the requester is signed in
-  ✗ example: a member renames a board
-      DomPost "the board has the name given" does not hold after the call
+  ReqPre  ✓ the amount is above zero
+  ReqPre  ✓ it is shared among the group
+  ReqPost ✓ it is one expense more, as given, paid by the requester
+  ReqPost ✓ the balances still sum to zero
+  ReqPost ✓ each who shares it, the payer aside, owes their share more, to the cent
+  ReqPost ✓ nobody else's balance moves
+  ✓ example: Bob pays a lunch for the three, which splits evenly
+  ✗ example: Ann pays a dinner for the three, which leaves a cent over
+      ReqPost "the balances still sum to zero" does not hold after the call
+  ✓ counterexample: the amount is nothing  — for "the amount is above zero"
+  ✓ counterexample: it is shared with somebody out of the group  — for "it is shared among the group"
   ✓ counterexample: called as visitor  — for "the requester is signed in"  [from a condition]
-  · no DomPre says the state it starts from
 ```
 
-The keeper has one fault, on purpose: it answers a renaming as if it had renamed. The answer is right and the state is not, which is what a run finds. Then, to read the suite rather than its files:
+Its four specifications are small. Each operation says first the transition it makes, one `DomPre` and one `DomPost` (an expense is not kept, then it is), then what the rules demand of it, which is more than what one call changes: the balances of the group always sum to zero, a member pays back no more than they owe nor to somebody who is owed less, and only who paid an expense takes it back.
+
+| | Its transition | What the rules demand of it |
+| --- | --- | --- |
+| [`AddExpense`](example/suite/specification/expenses/operations/AddExpense.yml) | The expense is not kept yet; then it is. | An amount above zero, shared among the group. It is one expense more, as given; each who shares it owes their share more, to the cent; nobody else's balance moves; another member sees it too. |
+| [`SettleUp`](example/suite/specification/expenses/operations/SettleUp.yml) | The requester has a debt; then a smaller one. | The requester owes at least the amount, and whom it is paid to is owed at least that much: constraints on the state, not on the input. Both balances move by exactly that much, and no expense is made. |
+| [`RemoveExpense`](example/suite/specification/expenses/operations/RemoveExpense.yml) | The expense is kept; then it is not. | Only who paid it, and who shared it owes their share less. |
+| [`ListBalances`](example/suite/specification/expenses/observations/ListBalances.yml) | None: an observation makes no transition. | What it tells is the state, and sums to zero. |
+
+The splitter has one fault, on purpose: an amount that does not split evenly leaves a cent over, which nobody is made to owe. Its answer is right, and so is every share, to the cent: only the sum of the balances shows it, and only on an uneven split, which is what a run finds. Then, to read the suite rather than its files:
 
 ```sh
 bin/opspicy example/suite --report=last.json                    # the same run, kept
@@ -132,7 +162,7 @@ What of the suite is run, and how much of it is told, is asked through the envir
 
 | | |
 | --- | --- |
-| `O=boards` | Only the operations whose name, file or route holds that text: `O=CreateBoard`, `O=boards/`, `O=/api/boards`. |
+| `O=expenses` | Only the operations whose name, file or route holds that text: `O=AddExpense`, `O=expenses/`, `O=/api/expenses`. |
 | `METHOD=DELETE` | Only those entered by that method. |
 | `CASE=blank` | Only the cases whose `when` holds that text. |
 | `ROBUST=no\|only\|generated` | Only the examples; only the counterexamples; only those the conditions give. |
@@ -140,7 +170,7 @@ What of the suite is run, and how much of it is told, is asked through the envir
 | `FAST=yes` | [The fast run](#two-runs); `--fast` says the same. |
 | `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest, who signed in, and what each route of the state told whom, before and after. Each of these lines begins with how long that step took: putting the database in the seed, a wait, a call. What the runner sends and is answered to sign an actor in is never shown; a case that is itself a sign-in is shown as any case is. `WARN` tells only the cases that fail. |
 
-They combine: `O=boards ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood stops the run before anything is called: `ROBUST=maybe`, a `LOG_LEVEL` that is none of `WARN`, `INFO`, `DEBUG` and `TRACE`, a flag the command does not have, a second directory. So does asking for what no case is. A run that was narrowed says so in its last lines.
+They combine: `O=expenses ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood stops the run before anything is called: `ROBUST=maybe`, a `LOG_LEVEL` that is none of `WARN`, `INFO`, `DEBUG` and `TRACE`, a flag the command does not have, a second directory. So does asking for what no case is. A run that was narrowed says so in its last lines.
 
 It answers 0 when every case that was run passes, 1 when one does not, and 2 when nothing could be run, with a sentence saying why and before any case is: the suite cannot be read; it has no `config.ts`, or one that fails; the configuration does not say the database may be emptied; the report cannot be written where it is asked; the database or the system does not answer. The system is asked once for that, `GET` on its front door, whatever it answers.
 
@@ -223,7 +253,7 @@ A wiki of a suite, as one HTML document that fetches nothing: the specification,
 
 ```sh
 npm ci
-npm run typecheck      # everything, example/keeper.ts included
+npm run typecheck      # everything, example/splitter.ts included
 npm test               # needs neither a system nor a browser
 npm run test:browser   # needs Chrome: the one installed, or the executable CHROME names
 npm run test:package   # needs the registry: installs what would be published, and runs it
@@ -233,6 +263,7 @@ npm run test:package   # needs the registry: installs what would be published, a
 | --- | --- |
 | What reads a suite ([`notation`](src/notation.ts), [`citizens`](src/citizens.ts), [`modelling`](src/modelling.ts), [`words`](src/words.ts), [`lines`](src/lines.ts), [`reading`](src/reading.ts), and [`files`](src/files.ts) on a directory made for the test), names ([`naming`](src/naming.ts)), plans ([`planning`](src/planning.ts)), chooses what is run ([`selecting`](src/selecting.ts)), judges ([`judging`](src/judging.ts)) and tells ([`report`](src/report.ts), [`report-file`](src/report-file.ts)) | Pure, and tables of cases with no server and no mock: [`test/`](test/). |
 | What sets a Background, calls and observes ([`world`](src/world.ts), [`running`](src/running.ts)), and the command | Cases run over the wire against a keeper of boards, [`test/boards/`](test/boards/), started in the test's own process: a small real server, and the suite that specifies it. |
+| The example | [`test/example.test.ts`](test/example.test.ts): the suite of [`example/`](example/) reads, and a run of it against the splitter finds its one fault, and nothing else. |
 | What writes the explorer ([`src/explorer/`](src/explorer/)) and what its API answers | The same: pure for the document, over the wire for the API. |
 | What the page's script decides: what a search finds and in what order, the review file, what a call sends and the command that says it ([`src/explorer/script/`](src/explorer/script/)) | `test/script*.test.ts`, which read the script as the page does; the copied command is run through a shell, with a stand-in for `curl`. |
 | What the script does to the page | [`test/browser/`](test/browser/): a headless Chrome, driven with `playwright-core`, on the document opened by `file://` as it is used, and served with its API. They **fail** with a sentence saying so when there is no Chrome, never pass unchecked. |
@@ -258,7 +289,7 @@ What the notation cannot say yet:
 - **One call per case.** That a new password opens the account, that a link is good once: each is shown by what the one call left in the state, or told.
 - **One precondition violated per counterexample**, so the order of two refusals is said nowhere.
 - **What is answered is its status and its body.** A cookie cleared, a header set, a file that is neither JSON nor text: told only.
-- **A member is checked where a type says what there is.** Elo's checker reads a formaldef under the types of the suite, and only a member that no type has is told: what may be `null` and is read as if it were not is left to the run. What a function is given has no type, so `withId(boards, 1).nam` is read, and gives nothing.
+- **A member is checked where a type says what there is.** Elo's checker reads a formaldef under the types of the suite, and only a member that no type has is told: what may be `null` and is read as if it were not is left to the run. What a function is given has no type, so `withId(expenses, 1).amout` is read, and gives nothing.
 - **A predicate or a function is said in Elo, which decides and does not ask.** What a formaldef reads was observed before it is decided: neither can call the system.
 - **What an area says is known to every area**: a condition by its sentence, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
 - **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it.

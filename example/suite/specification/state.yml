@@ -1,4 +1,7 @@
 state:
-  - name: boards
-    description: The boards who looks sees.
-    formaldef: GET /api/boards -> Boards
+  - name: expenses
+    description: What the group spent, each expense as it was given.
+    formaldef: GET /api/expenses -> Expenses
+  - name: balances
+    description: What each of the group is owed, or owes when it is below zero.
+    formaldef: GET /api/balances -> Balances

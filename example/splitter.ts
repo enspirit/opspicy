@@ -1,0 +1,116 @@
+// A system to try opspicy on: a splitter of shared expenses, for a group of three, over HTTP. Who
+// pays for the group is owed by those who shared it, a share each; who owes pays back. It is a
+// real server, small, with a front door, a way to sign in and a way to be put back in a seed:
+// what runs a case against it goes over the wire as it does against any other.
+//
+//   node example/splitter.ts [port]     listens on 4000, or on the port given
+//
+// Amounts are in cents. An amount that does not split evenly leaves cents over: the first of those
+// who share it owe one more each, so that what is owed is what was paid. Or should: the splitter
+// has one fault, on purpose, and forgets those cents. Its answer is right, every share is right to
+// the cent, and the balances no longer sum to zero: the suite beside it (suite/) says they do, so a
+// run of it finds the fault, and only on an amount that does not split evenly.
+//
+// It lets any page call it, as a system that is called from an explorer opened as a file must.
+import { createServer } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+interface Expense {
+  id: number;
+  label: string;
+  amount: number;
+  paidBy: string;
+  sharedBy: string[];
+}
+
+const GROUP = ['ann', 'bob', 'cy'];
+const PASSWORDS: Record<string, string> = { ann: 'ann-s3cret', bob: 'bob-s3cret', cy: 'cy-s3cret' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+
+type Answer = [number, unknown, Record<string, string>?];
+
+async function sentTo(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = '';
+  for await (const chunk of request) text += chunk;
+  return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+}
+
+const isAmount = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
+
+/** The splitter: started on the port given, or on one of its own, it tells its origin and how many times it was put back in a seed. */
+export async function splitter(port = 0): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
+  let expenses: Expense[] = [];
+  let balances: Record<string, number> = {};
+  let seeds = 0;
+
+  /** What an expense moves: the payer is owed the amount, and each who shares it owes their share. */
+  const spend = ({ amount, paidBy, sharedBy }: Expense, sign: 1 | -1): void => {
+    const share = Math.floor(amount / sharedBy.length);
+    balances[paidBy]! += sign * amount;
+    // The fault: the cents an uneven split leaves over are owed by nobody.
+    for (const who of sharedBy) balances[who]! -= sign * share;
+  };
+  const kept = (expense: Omit<Expense, 'id'>): Expense => {
+    const one = { id: expenses.reduce((last, e) => Math.max(last, e.id), 0) + 1, ...expense };
+    expenses.push(one);
+    spend(one, 1);
+    return one;
+  };
+  const seed = (): void => {
+    expenses = [];
+    balances = Object.fromEntries(GROUP.map((who) => [who, 0]));
+    kept({ label: 'Groceries', amount: 9000, paidBy: 'ann', sharedBy: ['ann', 'bob', 'cy'] });
+    kept({ label: 'Taxi', amount: 1200, paidBy: 'bob', sharedBy: ['ann', 'bob'] });
+  };
+
+  const answer = async (request: IncomingMessage): Promise<Answer> => {
+    const { pathname } = new URL(request.url ?? '/', 'http://x');
+    if (request.method === 'OPTIONS') return [204, null];
+    const sent = request.method === 'GET' ? {} : await sentTo(request);
+    if (pathname === '/seed') return [200, { installed: (seed(), ++seeds) }];
+    if (pathname === '/login') return sent.password === PASSWORDS[String(sent.name)] ? [200, { name: sent.name }, { 'set-cookie': `who=${String(sent.name)}; Path=/` }] : [401, { code: 'auth.wrong' }];
+    const who = /who=(\w+)/.exec(request.headers.cookie ?? '')?.[1];
+    if (!who || !GROUP.includes(who)) return [401, { code: 'auth.signedOut' }];
+
+    if (pathname === '/api/balances' && request.method === 'GET') return [200, GROUP.map((one) => ({ who: one, balance: balances[one] }))];
+    if (pathname === '/api/expenses' && request.method === 'GET') return [200, expenses];
+    if (pathname === '/api/expenses' && request.method === 'POST') {
+      const sharedBy = Array.isArray(sent.sharedBy) ? sent.sharedBy.map(String) : [];
+      if (!isAmount(sent.amount)) return [400, { code: 'expenses.amountNotPositive' }];
+      if (!sharedBy.length || sharedBy.some((one) => !GROUP.includes(one))) return [400, { code: 'expenses.notInTheGroup' }];
+      return [201, kept({ label: String(sent.label ?? ''), amount: sent.amount, paidBy: who, sharedBy })];
+    }
+    const id = Number(/^\/api\/expenses\/(\d+)$/.exec(pathname)?.[1]);
+    if (id && request.method === 'DELETE') {
+      const expense = expenses.find((one) => one.id === id);
+      if (!expense) return [404, { code: 'expenses.unknown' }];
+      if (expense.paidBy !== who) return [403, { code: 'expenses.notTheirs' }];
+      expenses = expenses.filter((one) => one !== expense);
+      spend(expense, -1);
+      return [204, null];
+    }
+    if (pathname === '/api/settlements' && request.method === 'POST') {
+      const to = String(sent.to);
+      if (!isAmount(sent.amount)) return [400, { code: 'settlements.amountNotPositive' }];
+      if (!GROUP.includes(to) || to === who) return [400, { code: 'settlements.notInTheGroup' }];
+      if (balances[who]! + sent.amount > 0) return [400, { code: 'settlements.moreThanOwed' }];
+      if (balances[to]! < sent.amount) return [400, { code: 'settlements.notOwed' }];
+      balances[who]! += sent.amount;
+      balances[to]! -= sent.amount;
+      return [201, { from: who, to, amount: sent.amount }];
+    }
+    return [404, { code: 'unknown' }];
+  };
+
+  const server: Server = createServer((request, response) => {
+    answer(request).then(([status, body, headers]) => response.writeHead(status, { ...CORS, 'content-type': 'application/json', ...headers }).end(body === null ? undefined : JSON.stringify(body)));
+  });
+  await new Promise<void>((listening) => server.listen(port, '127.0.0.1', listening));
+  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seeded: () => seeds, close: () => new Promise((closed) => server.close(() => closed())) };
+}
+
+if (import.meta.main) {
+  const running = await splitter(Number(process.argv[2] ?? 4000));
+  console.log(`The splitter is at ${running.origin}`);
+}

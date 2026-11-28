@@ -1,0 +1,49 @@
+name: AddExpense
+description: A member pays for some of the group, who then owe them a share each.
+agent: Member
+entry: POST /api/expenses
+input: ExpenseGiven
+output: Expense
+DomPre:
+  - ( ) the expense is not kept yet
+DomPost:
+  - (x) the expense is kept: expense(output.id) != null
+ReqPre:
+  - (x) the requester is signed in
+  - (x) the amount is above zero: input.amount > 0
+  - (x) it is shared among the group: count(input.sharedBy) > 0 && all(input.sharedBy, w ~> inTheGroup(w))
+ReqPost:
+  - (x) it is one expense more, as given, paid by the requester: >-
+      count(expenses) == count(old.expenses) + 1
+      && expense(output.id).amount == input.amount && expense(output.id).paidBy == me
+  - (x) the balances still sum to zero: balanced
+  - (x) each who shares it, the payer aside, owes their share more, to the cent: >-
+      let n = count(input.sharedBy) in
+      all(input.sharedBy, w ~> w == me || abs((owed(w) - old.owed(w)) * n + input.amount) < n)
+  - (x) nobody else's balance moves: >-
+      all(old.balances, b ~> b.who == me || contains(input.sharedBy, b.who) || owed(b.who) == b.balance)
+examples:
+  - when: Bob pays a lunch for the three, which splits evenly
+    given: test/base, as bob
+    input: { label: Lunch, amount: 4500, sharedBy: [ann, bob, cy] }
+    then: 201
+    and:
+      - Cy sees it too: seenBy.cy.expense(output.id).paidBy == 'bob'
+
+  - when: Ann pays a dinner for the three, which leaves a cent over
+    given: test/base, as ann
+    input: { label: Dinner, amount: 10000, sharedBy: [ann, bob, cy] }
+    then: 201
+
+counterexamples:
+  - when: the amount is nothing
+    for: the amount is above zero
+    given: test/base, as ann
+    input: { label: Nothing, amount: 0, sharedBy: [ann, bob] }
+    then: 400 expenses.amountNotPositive
+
+  - when: it is shared with somebody out of the group
+    for: it is shared among the group
+    given: test/base, as ann
+    input: { label: Flowers, amount: 2000, sharedBy: [ann, dan] }
+    then: 400 expenses.notInTheGroup

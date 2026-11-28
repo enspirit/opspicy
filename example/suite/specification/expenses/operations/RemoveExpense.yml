@@ -1,0 +1,39 @@
+name: RemoveExpense
+description: A member takes back an expense they paid, as if it had never been.
+agent: Member
+entry: DELETE /api/expenses/:id
+input: ExpenseId
+DomPre:
+  - (x) the expense is kept: expense(input.id) != null
+DomPost:
+  - (x) the expense is kept no more: expense(input.id) == null
+ReqPre:
+  - (x) the requester is signed in
+  # Of an expense that is kept: of one that is not, the DomPre says it.
+  - (x) the requester paid it: expense(input.id) == null || expense(input.id).paidBy == me
+ReqPost:
+  - (x) it is one expense fewer: count(expenses) == count(old.expenses) - 1
+  - (x) the balances still sum to zero: balanced
+  - (x) each who shared it, the payer aside, owes their share less, to the cent: >-
+      let e = old.expense(input.id), n = count(e.sharedBy) in
+      all(e.sharedBy, w ~> w == me || abs((owed(w) - old.owed(w)) * n - e.amount) < n)
+examples:
+  - when: Ann takes back the groceries
+    given: test/base, as ann
+    input: { id: 1 }
+    then: 204
+    and:
+      - nobody owes Ann any more, and Ann owes Bob for the taxi: owed('ann') == -600 && owed('bob') == 600 && owed('cy') == 0
+
+counterexamples:
+  - when: Ann takes back an expense nobody paid
+    for: the expense is kept
+    given: test/base, as ann
+    input: { id: 99 }
+    then: 404 expenses.unknown
+
+  - when: Bob takes back what Ann paid
+    for: the requester paid it
+    given: test/base, as bob
+    input: { id: 1 }
+    then: 403 expenses.notTheirs
