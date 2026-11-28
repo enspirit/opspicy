@@ -15,6 +15,7 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  // example/suite is type-checked where a suite is: in the image (its own tsconfig.json).
-  "include": ["src", "test", "example/keeper.ts", "build.ts"]
+  // example/suite and test/boards/suite are type-checked where a suite is: in the image (its own tsconfig.json).
+  "include": ["src", "test", "example/keeper.ts", "build.ts"],
+  "exclude": ["test/boards/suite"]
 }

@@ -1,0 +1,8 @@
+actors:
+  - name: member
+    description: A member.
+    is: Member
+    with: { name: member, pass: s3cret-of-member }
+  - name: visitor
+    description: Nobody in particular.
+    is: Visitor

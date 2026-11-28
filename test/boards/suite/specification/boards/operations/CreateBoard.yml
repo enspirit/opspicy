@@ -1,0 +1,23 @@
+name: CreateBoard
+description: A member makes a board.
+agent: Member
+entry: POST /api/boards
+input: BoardGiven
+output: Board
+ReqPre:
+  - (x) the requester is signed in
+  - (x) it has a name: "!isBlank(input.name | '')"
+DomPost:
+  - (x) there is one more board, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
+examples:
+  - when: a member makes a board
+    given: test/base, as member
+    input: { name: Suppliers }
+    then: 201
+
+counterexamples:
+  - when: the name is blank
+    for: it has a name
+    given: test/base, as member
+    input: { name: '  ' }
+    then: 400 boards.nameRequired

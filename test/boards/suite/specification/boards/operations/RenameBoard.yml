@@ -1,0 +1,15 @@
+name: RenameBoard
+description: A member gives a board another name.
+agent: Member
+entry: PUT /api/boards/:id
+input: BoardRenamed
+output: Board
+ReqPre:
+  - (x) the requester is signed in
+DomPost:
+  - (x) the board has the name given: board(input.id).name == input.name
+examples:
+  - when: a member renames a board
+    given: test/base, as member
+    input: { id: 1, name: Bills }
+    then: 200

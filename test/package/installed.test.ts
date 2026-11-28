@@ -1,8 +1,8 @@
 // What would be published, installed as anybody installs it: `npm pack` of this repository,
 // then `npm install` of that file in a directory made for the test. The directory is outside
 // the repository, so the package is under a `node_modules` that is no checkout's, where Node
-// runs no TypeScript. What is run is the `opspicy` npm put there, on the suite of example/ and
-// against its keeper of boards, which runs in this process.
+// runs no TypeScript. What is run is the `opspicy` npm put there, on the suite of test/boards/
+// and against its keeper of boards, which runs in this process.
 //
 // Slow, and `npm install` asks the registry for what the package depends on: this is
 // `npm run test:package`, and no part of `npm test`.
@@ -27,9 +27,9 @@ const COMMAND = join(project, 'node_modules', '.bin', 'opspicy');
 const suite = join(project, 'suite');
 const typed = join(project, 'typed');
 
-/** The `config.ts` of example/, as a suite writes it where the package is installed: its type is the package's. */
+/** The `config.ts` of test/boards/, as a suite writes it where the package is installed: its type is the package's. */
 const CONFIGURED = CONFIG.replace("'/opt/opspicy/src/configuration.ts'", "'@enspirit/opspicy'");
-/** What type-checks a `config.ts` there: as example/suite does it, with Node's types from this checkout, the project having no compiler of its own. */
+/** What type-checks a `config.ts` there: as test/boards/suite does it, with Node's types from this checkout, the project having no compiler of its own. */
 const TSCONFIG = {
   compilerOptions: { target: 'ES2023', module: 'NodeNext', strict: true, verbatimModuleSyntax: true, erasableSyntaxOnly: true, noEmit: true, lib: ['ES2023'], typeRoots: [join(REPOSITORY, 'node_modules', '@types')], types: ['node'] },
   include: ['*.ts'],
@@ -48,7 +48,7 @@ before(async () => {
   mkdirSync(project);
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'a-reviewer', private: true, type: 'module' }));
   npm(['install', '--no-audit', '--no-fund', join(made, String(packed[0]))], project);
-  cpSync(join(REPOSITORY, 'example', 'suite'), suite, { recursive: true });
+  cpSync(join(REPOSITORY, 'test', 'boards', 'suite'), suite, { recursive: true });
   writeFileSync(join(suite, 'config.ts'), CONFIGURED);
   keeper = await boardKeeper();
 });

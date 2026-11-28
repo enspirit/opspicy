@@ -1,4 +1,4 @@
-// The command, end to end: what it answers (0, 1, 2) and what it says, on the suite of example/
+// The command, end to end: what it answers (0, 1, 2) and what it says, on the suite of test/boards/
 // and against its keeper of boards, which runs in this process and is called over the wire.
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';

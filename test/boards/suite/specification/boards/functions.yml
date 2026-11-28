@@ -1,0 +1,3 @@
+- name: board(id)
+  description: The board of this number.
+  formaldef: first(filter(boards, b ~> b.id == id))
