@@ -1,0 +1,21 @@
+description: |
+  What the Splitter keeps track of: the members of a group, what they pay for one another, and
+  what each is owed or owes.
+objects:
+  - name: Member
+    description: >-
+      Somebody of the group, known by their name. The group is set when it is made: nobody joins
+      or leaves it.
+    type: Who
+  - name: Expense
+    description: >-
+      What one member paid for some of the group: an amount, who paid it, and who shares it, the
+      payer among them or not. Each who shares it owes a share of it, to the cent: the cents an
+      amount leaves over when it does not split evenly are owed by the first of them, one each.
+    type: Expense
+  - name: Balance
+    description: >-
+      What a member is owed, from what they paid and what they share, and from what they paid
+      back or were paid back. Below zero, it is their debt. The balances of a group always sum
+      to zero.
+    type: Balance
