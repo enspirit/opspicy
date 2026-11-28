@@ -1,6 +1,6 @@
 {
   "name": "@enspirit/opspicy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Specifies the operations of a system by their clauses, as sentences that Elo gives a meaning, and runs them black-box",
   "repository": {
