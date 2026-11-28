@@ -105,7 +105,7 @@ test('`opspicy` runs the suite against the keeper of boards, and finds its one f
   const { code, out, err } = await installed([suite], { BOARDS_API: keeper.origin, BOARDS_MAY_BE_EMPTIED: 'yes' });
   assert.equal(code, 1, out + err);
   assert.match(out, /✗ example: a member renames a board\n +DomPost "the board has the name given" does not hold after the call/);
-  assert.match(out, /3 operations, 1 observations, 9 cases: 8 pass, 1 fail/);
+  assert.match(out, /3 operations, 1 observations, 10 cases: 9 pass, 1 fail/);
 });
 
 test('`Configure` is declared to a `config.ts` written where the package is installed, and what is no configuration is told', () => {

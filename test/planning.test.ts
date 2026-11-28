@@ -59,8 +59,25 @@ test('the fast run tells what is checked in the complete run only, and looks thr
   assert.deepEqual(witnessesOf(fast, fast.cases[0]!), []);
 });
 
-test('what nothing checks is told as a gap', () => {
-  const one = operation();
+test('what nothing checks is told as a gap: a rule, a ReqPre, that no counterexample violates; a DomPre need not be', () => {
+  const one = operation({ DomPre: [{ 'it is not made yet': 'true' }], DomPost: [{ 'it is made': 'true' }] });
   assert.deepEqual(gapsOf(one, casesOf(one, model)), ['no counterexample violates "it has a name"']);
-  assert.deepEqual(gapsOf(operation({ examples: [] }), [])[0], 'no example shows it succeed');
+  assert.deepEqual(gapsOf(operation({ DomPre: ['it is not made yet'], DomPost: ['it is made'], examples: [] }), []), ['no example shows it succeed', 'no counterexample violates "the requester is signed in"', 'no counterexample violates "the requester is an administrator"', 'no counterexample violates "it has a name"']);
+});
+
+test('the clauses are what the operation is, then what the rules demand of it, whatever order the file says them in', () => {
+  const one = operation({ ReqPost: [{ 'it is listed': 'true' }], DomPost: [{ 'it is made': 'true' }], DomPre: ['it is not made yet'] });
+  assert.deepEqual(one.clauses.map((clause) => clause.kind), ['DomPre', 'DomPost', 'ReqPre', 'ReqPre', 'ReqPre', 'ReqPost']);
+});
+
+test('an operation that does not say its transition, every rule aside, is told as a gap: its DomPre and its DomPost; an observation makes none, and is asked none', () => {
+  const said = (more: Record<string, unknown>, observes = false) => {
+    const one = operationOf('f.yml', { name: 'X', description: 'Does an x.', agent: 'Member', entry: 'POST /api/x', examples: [{ when: 'done', given: 'test/base, as member', then: 200 }], ...more }, model, observes).operation;
+    return gapsOf(one, casesOf(one, model));
+  };
+  assert.deepEqual(said({}), ['no DomPre says the state it starts from', 'no DomPost says the state it makes']);
+  assert.deepEqual(said({ DomPost: ['it is done'] }), ['no DomPre says the state it starts from']);
+  // Told, it is said: the transition need not be checked to be written down, nor shown refused.
+  assert.deepEqual(said({ DomPre: ['( ) it is not done yet'], DomPost: ['( ) it is done'] }), []);
+  assert.deepEqual(said({}, true), []);
 });

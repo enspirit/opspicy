@@ -85,6 +85,6 @@ export function summaryLines(ran: Ran[]): string[] {
     '',
     `${ran.length - observing} operations, ${observing} observations, ${outcomes.length} cases: ${outcomes.length - lost} pass${lost ? red(`, ${lost} fail`) : ''}, in ${seconds} s`,
     `${clauses.length} clauses: ${checked} checked${only}, ${left ? `${left} checked in the complete run only, ` : ''}${clauses.length - checked - left} told and not checked`,
-    `${ran.reduce((sum, one) => sum + one.gaps.length, 0)} gaps: a precondition no counterexample violates, an operation no example shows`,
+    `${ran.reduce((sum, one) => sum + one.gaps.length, 0)} gaps: an operation that does not say its transition, a ReqPre no counterexample violates, an operation no example shows`,
   ];
 }

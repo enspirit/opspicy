@@ -63,8 +63,8 @@ export const POST: ClauseKind[] = ['DomPost', 'ReqPost'];
 /** The four that can be checked, then when an operation is performed without being asked: told, since one call shows nothing of it. */
 export const KINDS: ClauseKind[] = [...PRE, ...POST];
 export const TRIGGER: ClauseKind = 'ReqTrig';
-/** The clauses an operation says, each under its key. */
-export const SAID: ClauseKind[] = [...KINDS, TRIGGER];
+/** The clauses an operation says, each under its key, in the order they are shown: what it is, then what the rules demand of it. */
+export const SAID: ClauseKind[] = ['DomPre', 'DomPost', 'ReqPre', 'ReqPost', TRIGGER];
 
 /** A sentence, and what decides it when something does: its formaldef, an expression in Elo, true or false of what was observed. */
 export interface Clause extends Citizen {

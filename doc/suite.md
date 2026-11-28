@@ -48,7 +48,7 @@ A citizen also knows where it is written: its file, from the specification, and 
 | **condition** | `<area>/conditions.yml` | an expression in Elo | `violated` |
 | **type** | `<area>/types.elo` | what follows `=` | |
 | **operation**, **observation** | a file of its own | | `agent`, `entry`, `input`, `output`, its clauses and its cases |
-| **clause** | in its operation: `DomPre`, `ReqPre`, `DomPost`, `ReqPost`, `ReqTrig`, and the `and` of an example | an expression in Elo | |
+| **clause** | in its operation: `DomPre`, `DomPost`, `ReqPre`, `ReqPost`, `ReqTrig`, and the `and` of an example | an expression in Elo | |
 | **example**, **counterexample** | in its operation | | `when`, `given`, `input`, `then`, `for`, `and` |
 
 A description is required of every citizen: a file that leaves one out is not read.
@@ -81,13 +81,16 @@ entry: POST /api/boards
 input: BoardGiven          # a type of a types.elo
 output: Board
 
+DomPre:
+  - ( ) the board is not made yet                       # told: nothing names it before the call
 DomPost:
-  - (x) the member has one more board, with this name: >-
-      count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
+  - (x) the board is made: board(output.id) != null
 ReqPre:
   - (x) the requester is signed in                      # a condition: its formaldef is in a conditions.yml
   - (x) it has a name: "!isBlank(input.name | '')"      # its formaldef is its own
 ReqPost:
+  - (x) the member has one more board, with this name: >-
+      count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
   - ( ) the filter is kept reduced to the attributes we know   # told, not checked
   - (+) no other board is made, for anybody: count(db.boards) == count(old.db.boards) + 1   # in the complete run only
 
@@ -112,14 +115,34 @@ counterexamples:
 | `name`, `description`, `agent` | Its name; what it is for; who performs it, an agent of `agents.yml`. |
 | `entry` | The method and the route. A `:name` in the route is taken from the input, and left out of what is sent. What is left is the body, as JSON, or the query of a `GET`. An input that is not a record (a list, a text, a number) gives the route nothing and is sent whole, as the body. A part of the route given as `.` or `..` would lead to another route: nothing is called. `GET`, `POST`, `PUT` and `DELETE` are the methods read. |
 | `input`, `output` | The names of their types. The input of every example and the answer to it are checked against them; an operation that names no `output` has its answer checked for its status alone. A type is not dressed into: where it says a number or true or false, a text that reads as one (`"12"`) is not one. A text is a date, a moment or a duration where the type says so, since JSON has no other way to say them. |
-| `DomPre`, `ReqPre`, `DomPost`, `ReqPost` | Its clauses: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of an area. A sentence that is a [condition](#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
+| `DomPre`, `DomPost` | The transition the operation makes, every rule aside: what was not there is, or what was there is no more. One of each, nearly always. An operation that says none is told as a gap; an observation makes none. [Dom and Req](#dom-and-req-the-transition-and-the-rules) says what goes where. |
+| `ReqPre`, `ReqPost` | What the rules demand of it: every constraint on what it is given and the state it starts from, every constraint on what it answers and the state it makes. |
+| `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of an area. A sentence that is a [condition](#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
 | `ReqTrig` | When it is performed without being asked: sentences, told. One call shows nothing of a trigger, so one that is given a formaldef is not read. |
 | `(x)`, `(+)`, `( )` | Before a sentence, in its short forms: `(x)` says its formaldef decides it, `(+)` that it does in the complete run only, `( )` that it is told and has none. Said, it must be true: `(x)` or `(+)` on a sentence nothing gives a formaldef, or `( )` on one that has one, here or as a condition, and the file is not read. Neither is it where a sentence starts with what looks like a mark and is none: `(X)`, `[x]`, `()`, or `(x)` with no space after it. A sentence with no mark may be checked or told, never `(+)`: a clause that reads the database, itself or through a predicate or a function, and however it comes to it (`db.boards`, `fetch(db, 'boards')`, a `let`), says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
 | `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence that no other case of its kind says · `given: <Background>, as <actor>`, each named in its file · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, and of a counterexample `then: <status> <code>`: a status of 400 or more, and the code of the refusal, both said. |
-| `for` | Of a counterexample: the precondition it violates, in the operation's own words. |
+| `for` | Of a counterexample: the precondition it violates, in the operation's own words. A `ReqPre` that no counterexample violates is a gap; the `DomPre` may be shown refused (the expense removed is unknown), and need not. |
 | `and` | Of an example: what it alone also shows, as clauses. |
 
 An example is called by an actor who is the agent of the operation, or one who is that too: where an Administrator `is` a Member, an administrator may show what a member does. A counterexample is called by whoever violates what it is for.
+
+### Dom and Req: the transition, and the rules
+
+What an operation is and what the rules demand of it are said apart, and the one is easily taken for the other. Five rules decide where a sentence goes.
+
+1. **The transition first.** `DomPre` and `DomPost` are written, and shown, before `ReqPre`, `ReqPost` and `ReqTrig`.
+2. **`DomPre` and `DomPost` are the natural transition**, as the domain has it and whatever the system: something does not exist, then it does (a board is made), or the opposite (an expense is removed), or a thing that was one way is the other (a board that had another name has the name given). They say nothing of who may, of what is given, or of what else holds.
+3. **One `DomPre`, one `DomPost`**, in nearly every operation. A second is most often a rule that slipped in: the rule of thumb is not enforced, and is worth asking about.
+4. **Every constraint on the input, or on the state before, is a `ReqPre`**: who may (signed in), what the input must be (a name that is not blank, an amount above zero), what the state must be (the expense was paid by the requester, the payer owes at least that much). What the input's type already says, by its structure or by a constraint of Elo (`Int(a | a > 0)`), is not said again. A constraint that a counterexample is to show refused is said as a `ReqPre`: a counterexample is for a precondition, and the input of a counterexample is not checked against the type.
+5. **Every constraint on the answer, or on the state after, is a `ReqPost`**: what is made is as it was given, nothing else moved, an invariant still holds (the balances still sum to zero). What the output's type already says is not said again.
+
+| Said | Is not | But |
+| --- | --- | --- |
+| `DomPre: it has a name` | a transition: a constraint on the input | `DomPre: ( ) the board is not made yet`, and `ReqPre: it has a name` |
+| `DomPost: there is one more board, of this name` | the transition alone: two constraints on the state after | `DomPost: the board is made`, and `ReqPost: it is one board more, of this name` |
+| `DomPre: the amount is above zero`, `DomPre: it is shared among the group` | one `DomPre`, nor a transition | `ReqPre`, both |
+
+A `DomPre` often cannot be checked: before the call, nothing names what is not made yet. It is then told, `( )`, and the `DomPost` that says it is made is checked. An observation makes no transition and says neither: what it tells is its `ReqPost`.
 
 ## A formaldef
 

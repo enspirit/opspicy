@@ -51,7 +51,7 @@ test('a case that does not pass: 1, with what did not hold', async () => {
   const { code, out } = await opspicy([root], env);
   assert.equal(code, 1, out);
   assert.match(out, /✗ example: a member renames a board\n +DomPost "the board has the name given" does not hold after the call/);
-  assert.match(out, /3 operations, 1 observations, 9 cases: 8 pass, 1 fail/);
+  assert.match(out, /3 operations, 1 observations, 10 cases: 9 pass, 1 fail/);
   assert.match(out, /\n0 gaps: /);
   assert.deepEqual(out.match(/^ {2}✗ .*$/gm), ['  ✗ example: a member renames a board']);
 });
@@ -135,11 +135,12 @@ test('an operation that has no case is told, with what nothing shows of it, in t
   const file = join(mkdtempSync(join(tmpdir(), 'opspicy-')), 'last.json');
   const { code, out } = await opspicy([suite, `--report=${file}`], env);
   assert.equal(code, 1, out);
-  assert.match(out, /\nArchiveBoard — Member · POST \/api\/boards\/archive · boards\/operations\/ArchiveBoard\.yml\n {2}ReqPre  ✓ the requester is signed in\n {2}· no example shows it succeed\n {2}· no counterexample violates "the requester is signed in"\n/);
-  assert.match(out, /4 operations, 1 observations, 9 cases: 8 pass, 1 fail/);
-  // The gaps are those of the operation nothing shows: the example itself has none.
-  assert.match(out, /\n2 gaps: /);
-  assert.deepEqual(parseReport(readFileSync(file, 'utf8'))?.operations.map((one) => [one.name, one.cases.length, one.gaps]).at(0), ['ArchiveBoard', 0, ['no example shows it succeed', 'no counterexample violates "the requester is signed in"']]);
+  assert.match(out, /\nArchiveBoard — Member · POST \/api\/boards\/archive · boards\/operations\/ArchiveBoard\.yml\n {2}ReqPre  ✓ the requester is signed in\n {2}· no DomPre says the state it starts from\n {2}· no DomPost says the state it makes\n {2}· no example shows it succeed\n {2}· no counterexample violates "the requester is signed in"\n/);
+  assert.match(out, /4 operations, 1 observations, 10 cases: 9 pass, 1 fail/);
+  // The gaps are those of the operation that says no transition and that nothing shows: the others have none.
+  assert.match(out, /\n4 gaps: /);
+  const gaps = ['no DomPre says the state it starts from', 'no DomPost says the state it makes', 'no example shows it succeed', 'no counterexample violates "the requester is signed in"'];
+  assert.deepEqual(parseReport(readFileSync(file, 'utf8'))?.operations.map((one) => [one.name, one.cases.length, one.gaps]).at(0), ['ArchiveBoard', 0, gaps]);
   const narrowed = await opspicy([suite], { ...env, CASE: 'blank' });
   assert.deepEqual([narrowed.code, /ArchiveBoard/.test(narrowed.out)], [0, false], narrowed.out);
 });

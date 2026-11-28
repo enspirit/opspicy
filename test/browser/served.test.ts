@@ -119,7 +119,7 @@ test('the review is written beside the specification, and the page says where', 
   await reader.page.click('#save-md');
   await reader.page.waitForFunction(() => /Review written to .*review\.md/.test(document.querySelector('#toast')?.textContent ?? ''));
   assert.equal(existsSync(join(root, 'specification', 'review.md')), false);
-  assert.match(readFileSync(join(root, 'review.md'), 'utf8'), /^# Specification review\n\n- specification: boards\n[\s\S]*## 1\. comment · CreateBoard · ReqPre 2\n\n- ref: `clause-CreateBoard-ReqPre-2`\n[\s\S]*- source: `boards\/operations\/CreateBoard\.yml:9`\n[\s\S]*What of a name of 300 characters\?\n$/);
+  assert.match(readFileSync(join(root, 'review.md'), 'utf8'), /^# Specification review\n\n- specification: boards\n[\s\S]*## 1\. comment · CreateBoard · ReqPre 2\n\n- ref: `clause-CreateBoard-ReqPre-2`\n[\s\S]*- source: `boards\/operations\/CreateBoard\.yml:13`\n[\s\S]*What of a name of 300 characters\?\n$/);
 });
 
 test('nothing went wrong in the page, and it never held what an actor signs in with', async () => {
