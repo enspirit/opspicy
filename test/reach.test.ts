@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { modelOf } from '../src/modelling.ts';
-import { reachOf, reachProblems, statesRead } from '../src/reach.ts';
+import { observedIn, reachOf, reachProblems, statesRead } from '../src/reach.ts';
 import { operationOf } from '../src/reading.ts';
 import { SAID, state, word } from './said.ts';
 
@@ -70,4 +70,16 @@ test('what an operation says of its reach and cannot be is told, and the file is
   assert.match(told({ ReqPost: [{ 'it is kept': 'count(expenses) > 0' }], monitors: ['balances'], controls: [] }), /X\.yml: it reads "expenses", which it says it neither monitors nor controls/);
   // Said, controls need not cover what a postcondition reads: it may read a state it does not change, and monitor it.
   assert.deepEqual(reachProblems({ observes: false, clauses: [], cases: [] }, model, reachOf({ observes: false, clauses: [], cases: [] }, model, { controls: [] })), []);
+});
+
+test('the fast run observes what an operation monitors and controls, and every state where a formaldef reads what was observed whole', () => {
+  const all = ['expenses', 'balances', 'me'];
+  const listed = operation({ ReqPost: [{ 'it tells them': 'output == balances' }] }, true).operation;
+  assert.deepEqual(observedIn(listed.reach, all), ['balances']);
+  for (const whole of ['nothingChanged', "fetch(_, 'after') != null"]) {
+    const reading = operation({ ReqPost: [{ 'it is read whole': whole }] }).operation;
+    assert.deepEqual([reading.reach.whole, observedIn(reading.reach, all)], [true, all], whole);
+  }
+  // `_.before.<state>` and `_.after.<state>` name their state: nothing is read whole.
+  assert.equal(operation({ ReqPost: [{ 'it is kept': '_.after.expenses == _.before.expenses' }] }).operation.reach.whole, undefined);
 });

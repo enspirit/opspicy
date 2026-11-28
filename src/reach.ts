@@ -15,10 +15,11 @@ import type { Case, Clause, Definition, StateVariable } from './suite.ts';
 
 export type When = 'before' | 'after';
 
-/** The states an expression reads, by the moment it reads them at. */
+/** The states an expression reads, by the moment it reads them at; and whether it reads what was observed whole, which no list of states says (`nothingChanged`, `_` handed on). */
 export interface Read {
   before: Set<string>;
   after: Set<string>;
+  whole?: boolean;
 }
 
 /** What the reading of an expression needs: the states, and the words that may read them. */
@@ -42,7 +43,7 @@ function treeOf(text: string): Expr | null {
 
 /** The states an expression reads, said at a moment: before the call (a precondition, an input), or after it (a postcondition, which reads before through `old`). */
 export function statesRead(text: string, at: When, readable: Readable): Read {
-  const read: Read = { before: new Set(), after: new Set() };
+  const read: Read = { before: new Set(), after: new Set(), whole: false };
   const states = new Set(readable.state.map((one) => one.name));
   const words = new Map(readable.definitions.map((one) => [one.name, one.formaldef]));
   const followed = new Set<string>();
@@ -74,6 +75,7 @@ export function statesRead(text: string, at: When, readable: Readable): Read {
   const walk = (node: Expr, scope: Scope, when: When): void => {
     switch (node.type) {
       case 'variable':
+        if (!scope.has(node.name) && (node.name === 'nothingChanged' || node.name === '_')) read.whole = true;
         if (!scope.has(node.name) && !FREE.has(node.name)) named(node.name, when);
         return;
       case 'function_call':
@@ -133,7 +135,16 @@ export interface Reach {
   controls: string[];
   /** Which of the two its file says; the other is derived. */
   said: { monitors: boolean; controls: boolean };
+  /** Whether a formaldef of it reads what was observed whole: the fast run then observes every state for it. */
+  whole?: boolean;
 }
+
+/**
+ * The states a case of an operation observes in the fast run: those it monitors and controls,
+ * which hold every state its formaldefs read; every state when one reads what was observed whole.
+ * Nothing narrows what the complete run observes.
+ */
+export const observedIn = (reach: Reach, all: string[]): string[] => (reach.whole ? all : all.filter((name) => reach.monitors.includes(name) || reach.controls.includes(name)));
 
 const ordered = (all: Set<string>, readable: Readable): string[] => readable.state.map((one) => one.name).filter((name) => all.has(name));
 
@@ -143,10 +154,11 @@ const ordered = (all: Set<string>, readable: Readable): string[] => readable.sta
  * the input of a case reads, before it.
  */
 export function readBy(operation: { clauses: Clause[]; cases: Case[] }, readable: Readable): Read {
-  const all: Read = { before: new Set(), after: new Set() };
+  const all: Read = { before: new Set(), after: new Set(), whole: false };
   const add = (read: Read): void => {
     for (const name of read.before) all.before.add(name);
     for (const name of read.after) all.after.add(name);
+    all.whole ||= Boolean(read.whole);
   };
   for (const clause of [...operation.clauses, ...operation.cases.flatMap((kase) => kase.and)]) if (clause.formaldef) add(statesRead(clause.formaldef, isPre(clause) ? 'before' : 'after', readable));
   for (const kase of operation.cases) if (typeof kase.input === 'string') add(statesRead(kase.input, 'before', readable));
@@ -163,7 +175,7 @@ export function reachOf(operation: { observes: boolean; clauses: Clause[]; cases
   const read = readBy(operation, readable);
   const controls = said.controls ?? (operation.observes ? [] : ordered(read.after, readable));
   const monitors = said.monitors ?? ordered(new Set([...read.before, ...[...read.after].filter((name) => !controls.includes(name))]), readable);
-  return { monitors, controls, said: { monitors: said.monitors !== undefined, controls: said.controls !== undefined } };
+  return { monitors, controls, said: { monitors: said.monitors !== undefined, controls: said.controls !== undefined }, ...(read.whole ? { whole: true } : {}) };
 }
 
 /** What an operation says of its reach that cannot be: a state that is none, an observation that controls, a state it reads and says it neither monitors nor controls. */

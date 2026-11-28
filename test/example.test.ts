@@ -64,3 +64,12 @@ test('its operations say what they monitor and control, or it is derived: Settle
   assert.match(page('op-SettleUp'), /<dt>Monitors<\/dt><dd><a href="#state-balances">balances<\/a>, <a href="#state-expenses">expenses<\/a><\/dd><dt>Controls<\/dt><dd><a href="#state-balances">balances<\/a><\/dd>/);
   assert.match(page('op-AddExpense'), /<dt>Controls<\/dt><dd><a href="#state-expenses">expenses<\/a>, <a href="#state-balances">balances<\/a> <span class="m s"[^>]*>· derived<\/span><\/dd>/);
 });
+
+test('the fast run observes, for each case, the states its operation monitors and controls; the complete run, every state', async () => {
+  const asked = { ...env, O: 'ListBalances', CASE: 'Cy reads', LOG_LEVEL: 'TRACE' };
+  const observed = (out: string): string[] => [...new Set([...out.matchAll(/ observes, (?:before|after): GET (\S+)/g)].map((match) => match[1] ?? ''))];
+  const fast = await opspicy([SUITE, '--fast'], asked);
+  const complete = await opspicy([SUITE], asked);
+  assert.deepEqual([fast.code, complete.code], [0, 0], fast.out + complete.out);
+  assert.deepEqual([observed(fast.out), observed(complete.out)], [['/api/balances'], ['/api/expenses', '/api/balances']]);
+});
