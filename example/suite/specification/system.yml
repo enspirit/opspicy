@@ -1,0 +1,18 @@
+name: Splitter
+description: |
+  A group's shared expenses, and who owes whom.
+
+  Friends on a trip, flatmates, a team at lunch: somebody pays for some of the group, and the
+  others owe them a share. The Splitter keeps those **expenses**, and from them the **balance**
+  of each member: what they are owed, or, below zero, what they owe. It never handles money
+  itself.
+
+  - Whoever pays [adds an expense](#op-AddExpense): an amount, and who shares it.
+  - Whoever owes [settles up](#op-SettleUp) with somebody they owe, by paying them back outside
+    the Splitter and saying so here.
+  - Whoever paid an expense may [take it back](#op-RemoveExpense), as if it had never been.
+  - Anybody of the group [reads the balances](#op-ListBalances).
+
+  What one owes, somebody else is owed: whatever happens, **the balances sum to zero**. Amounts are
+  in cents, and a share is one too: the cents an amount leaves over when it does not split evenly
+  are owed by the first of those who share it, one each.
