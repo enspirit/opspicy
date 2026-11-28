@@ -8,9 +8,12 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { splitter } from '../example/splitter.ts';
+import { documentAt, optionsOf } from '../src/explorer/site.ts';
 import { opspicy } from './command.ts';
 
 const SUITE = fileURLToPath(new URL('../example/suite', import.meta.url));
+/** The explorer of the example, as one document. */
+const readSuiteHtml = (): string => documentAt(optionsOf([SUITE]));
 let running: Awaited<ReturnType<typeof splitter>>;
 let env: Record<string, string>;
 
@@ -54,4 +57,10 @@ test('its explorer is named after the system, says what it is first, and every l
   const linked = [...html.matchAll(/<div class="prose[^"]*">[\s\S]*?<\/div>/g)].flatMap((block) => [...block[0].matchAll(/href="#([^"]+)"/g)].map((link) => link[1]));
   assert.deepEqual(linked, ['op-AddExpense', 'op-SettleUp', 'op-RemoveExpense', 'op-ListBalances']);
   for (const id of linked) assert.match(html, new RegExp(`<section class="page" id="${id}"`), id);
+});
+
+test('its operations say what they monitor and control, or it is derived: SettleUp changes the balances alone', () => {
+  const page = (id: string): string => readSuiteHtml().split(`<section class="page" id="${id}"`)[1]?.split('</section>')[0] ?? '';
+  assert.match(page('op-SettleUp'), /<dt>Monitors<\/dt><dd><a href="#state-balances">balances<\/a>, <a href="#state-expenses">expenses<\/a><\/dd><dt>Controls<\/dt><dd><a href="#state-balances">balances<\/a><\/dd>/);
+  assert.match(page('op-AddExpense'), /<dt>Controls<\/dt><dd><a href="#state-expenses">expenses<\/a>, <a href="#state-balances">balances<\/a> <span class="m s"[^>]*>· derived<\/span><\/dd>/);
 });
