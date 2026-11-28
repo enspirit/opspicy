@@ -2,7 +2,9 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased
+## 0.3.1, 2026-11-28
+
+A fix of 0.3.0: a suite of 0.3.0 runs as it is.
 
 ### Fixed
 
