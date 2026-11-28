@@ -1,0 +1,2 @@
+# Why something is refused.
+Refusal = { code: String }

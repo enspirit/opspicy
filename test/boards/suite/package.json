@@ -1,0 +1,6 @@
+{
+  "name": "boards-suite",
+  "private": true,
+  "description": "The specification of the keeper of boards. No dependency: opspicy runs it",
+  "type": "module"
+}

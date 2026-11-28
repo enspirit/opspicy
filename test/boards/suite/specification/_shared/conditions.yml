@@ -1,0 +1,3 @@
+- description: the requester is signed in
+  formaldef: boards != null
+  violated: as visitor -> 401 auth.signedOut

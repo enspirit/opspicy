@@ -1,0 +1,12 @@
+# A board.
+Board = { id: Int, name: String }
+# The boards.
+Boards = [Board]
+# What a board is made of.
+BoardGiven = { name :? String }
+# A board, and the name to give it.
+BoardRenamed = { id: Int, name: String }
+# Who enters, and what proves it.
+Entering = { name: String, password: String }
+# Who entered.
+Entered = { name: String }
