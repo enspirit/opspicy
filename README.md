@@ -136,7 +136,8 @@ A command, a notation, and an image.
 ### The command
 
 ```sh
-opspicy [<suite>]                    # runs the suite of that directory: this one, when none is named
+opspicy                              # says how it is used; so do --help, -h, and `help [explorer|serve]`
+opspicy <suite>                      # runs the suite of that directory: `opspicy .` runs this one
 opspicy [<suite>] --check            # reads it, and says what cannot be read: no system needed
 opspicy [<suite>] --fast             # the fast run
 opspicy [<suite>] --report=<file>    # also writes what the run decided, as JSON, for the explorer
@@ -145,7 +146,10 @@ opspicy explorer [<suite>] [--report=<file>] [--out=explorer.html] [--name=<name
 opspicy serve [<suite>] [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080]
                                      # the same wiki, served read-only, re-read when the suite changes
 opspicy serve [<suite>] --api …      # the same, and it runs what its page asks: on this machine only
+opspicy --version                    # the version, and so does -v
 ```
+
+Given options only, the suite is the directory it is run in: `opspicy --check` reads that one. Each sub-command says how it is used, `opspicy serve --help`.
 
 There are three ways to have it, and it is the same command in each:
 

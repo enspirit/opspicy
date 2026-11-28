@@ -101,6 +101,13 @@ test('`opspicy serve` says where it is, and answers the page', async () => {
   }
 });
 
+test('the command npm installed says how it is used, and its version', async () => {
+  const { version } = JSON.parse(readFileSync(join(REPOSITORY, 'package.json'), 'utf8')) as { version: string };
+  const alone = await installed([]);
+  assert.deepEqual([alone.code, alone.err, alone.out.split('\n')[0]], [0, '', `opspicy ${version}: specifies the operations of a system by their clauses, and runs them.`]);
+  assert.deepEqual(await installed(['--version']), { code: 0, out: `opspicy ${version}\n`, err: '' });
+});
+
 test('`opspicy` runs the suite against the keeper of boards, and finds its one fault: 1', async () => {
   const { code, out, err } = await installed([suite], { BOARDS_API: keeper.origin, BOARDS_MAY_BE_EMPTIED: 'yes' });
   assert.equal(code, 1, out + err);

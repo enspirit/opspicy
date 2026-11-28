@@ -1,19 +1,27 @@
 #!/usr/bin/env node
-// opspicy [<suite>] [--check] [--fast] [--report=<file>]   runs the suite, or reads it (main)
+// opspicy <suite> [--check] [--fast] [--report=<file>]     runs the suite, or reads it (main)
 // opspicy explorer [<suite>] [--out=<file>] …              writes its explorer, one file (explorer/build)
 // opspicy serve [<suite>] [--port=<port>] [--api] …        serves its explorer (explorer/serve)
+// opspicy, opspicy --help, opspicy help [explorer|serve]   says how it is used (help.js)
 //
-// The suite is a directory: this one when none is named. Each of the three is a file that reads
+// The suite is a directory: this one when only options are given. Each of the three is a file that reads
 // the arguments of its process: this one says which (entry.js), takes the sub-command away, and
 // runs it in this same process. From a checkout and in the image that file is TypeScript, of
 // src/, which Node runs as it is; installed as a package it is the JavaScript of dist/.
 //
 // Node, not a shell: the one command is the same on macOS, Linux and Windows.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { entryOf } from './entry.js';
+import { entryOf, helpOf } from './entry.js';
+import { helpText } from './help.js';
 
 const root = new URL('../', import.meta.url);
+const help = helpOf(process.argv.slice(2));
+if (help) {
+  const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  console.log(helpText(help, version));
+  process.exit(0);
+}
 const { file, args } = entryOf(process.argv.slice(2), { at: fileURLToPath(root), sources: existsSync(new URL('src/main.ts', root)) });
 process.argv.splice(2, Infinity, ...args);
 await import(new URL(file, root).href);
