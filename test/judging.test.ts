@@ -91,10 +91,18 @@ test('what changed is named: of the state, of the relations, of what others see'
   assert.deepEqual(changed({ a: 1 }, { a: 1 }), []);
 });
 
-test('the input of an example is of the type its operation says', () => {
+test('the input of an example is of the type its operation says, and so is that of a counterexample for a precondition', () => {
   assert.deepEqual(inputMisfit(operation, example, { name: 'x' }, meaning), []);
   assert.match(inputMisfit(operation, example, { name: 3 }, meaning)[0] ?? '', /the input is not a BoardGiven/);
-  assert.deepEqual(inputMisfit(operation, counterexample, { name: 3 }, meaning), []);
+  assert.deepEqual(inputMisfit(operation, counterexample, { name: ' ' }, meaning), []);
+  assert.deepEqual(inputMisfit(operation, counterexample, { name: 3 }, meaning), ['the input is not a BoardGiven: the case violates more than what it is for, unless it says "for: BoardGiven": .name: expected String, got number']);
+});
+
+test('a counterexample for the type of the input sends what is not one, on purpose: one that is one does not violate what it is for', () => {
+  const typed = { ...counterexample, for: 'BoardGiven' };
+  assert.deepEqual(inputMisfit(operation, typed, { name: 3 }, meaning), []);
+  assert.deepEqual(inputMisfit(operation, typed, {}, meaning), []);
+  assert.deepEqual(inputMisfit(operation, typed, { name: 'x' }, meaning), ['the input is a BoardGiven: the case does not violate what it is for']);
 });
 
 test('a finding says what does not hold in the suite\'s own words, apart from what was seen of the system', () => {

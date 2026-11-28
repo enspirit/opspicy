@@ -186,6 +186,13 @@ export const sameSentence = (a: string, b: string): boolean => normal(a) === nor
 const normal = (sentence: string): string => sentence.trim().replace(/\s+/g, ' ').toLowerCase();
 export const isPre = (clause: Clause): boolean => PRE.includes(clause.kind);
 
+/**
+ * Whether a counterexample is for the type of the input: its input is not one, on purpose. Every
+ * operation refuses what is not of its type, a precondition no operation says; a counterexample
+ * that shows it refused names the type, `for: BoardGiven`, where another names a precondition.
+ */
+export const isForType = (operation: Pick<Operation, 'input'>, kase: Pick<Case, 'kind' | 'for'>): boolean => kase.kind === 'counterexample' && Boolean(operation.input) && kase.for === operation.input;
+
 /** The citizen of that name, among those of one kind. */
 export const named = <T extends Citizen>(all: T[], name: string): T | undefined => all.find((one) => one.name === name);
 

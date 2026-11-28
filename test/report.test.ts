@@ -26,6 +26,13 @@ const wire: Exchange[] = [
 const outcome = (at: number, findings: string[]): Outcome => ({ kase: operation.cases[at]!, findings, kept: findings, ms: 12, wire });
 const ran = (findings: string[]): Ran => ({ operation, outcomes: [outcome(0, []), outcome(1, findings)], gaps: ['no counterexample violates "x"'] });
 
+test('a counterexample for the type of the input is told as being for its type', () => {
+  const typed = { ...operation, input: 'BoardGiven' };
+  const kase = { ...operation.cases[0]!, kind: 'counterexample' as const, description: 'the name is a number', for: 'BoardGiven', then: { status: 400, code: 'boards.nameRequired' } };
+  const lines = operationLines({ operation: { ...typed, cases: [kase] }, outcomes: [{ kase, findings: [], kept: [], ms: 12, wire: [] }], gaps: [] }).join('\n');
+  assert.match(lines, /✓ counterexample: the name is a number {2}— for its type, BoardGiven$/m);
+});
+
 test('a run tells each operation with its clauses, its cases and its gaps, and nothing of the wire', () => {
   const lines = operationLines(ran(['it is not listed'])).join('\n');
   for (const told of [/CreateBoard — Member · POST \/api\/boards/, /ReqPost ✓ it is listed/, /✓ example: a member makes one/, /✗ example: a member makes another\n +it is not listed/, /no counterexample violates "x"/]) assert.match(lines, told);

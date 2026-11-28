@@ -1,7 +1,7 @@
 // The page of an operation: what it is, its input and its output, its clauses, its examples and
 // its counterexamples. What the suite says, and nothing of a run: that is in tests.ts.
 // Pure: the wiki is given, markup is what comes out.
-import { PRE, SAID, sameSentence } from '../suite.ts';
+import { PRE, SAID, isForType, sameSentence } from '../suite.ts';
 import type { Clause, ClauseKind, Condition, Type } from '../suite.ts';
 import { requestOf } from './calls.ts';
 import { eloHtml } from './elo.ts';
@@ -96,7 +96,7 @@ function casesShown(operation: OperationView, kind: CaseView['kind'], refs: Refs
     name: `${said(kase.description)}${kase.generated ? '<br><span class="m s">from a condition</span>' : ''}`,
     description: callerOf(kase),
     formaldef: alsoDecided(kase, refs) || undefined,
-    more: [sentOf(kase, refs), answeredOf(kase), example ? alsoShown(kase) : said(kase.for ?? '')],
+    more: [sentOf(kase, refs), answeredOf(kase), example ? alsoShown(kase) : isForType(operation, kase) ? `what is not ${typeLink(operation.input)}` : said(kase.for ?? '')],
   }));
   return citizens(example ? 'Examples' : 'Counterexamples', shown, { level: 'h3', columns: ['When', 'Caller', 'Sends', 'Answers', example ? 'Also shows' : 'Refuses'], widths: CASE_WIDTHS, note: `${cases.length} of them` });
 }
