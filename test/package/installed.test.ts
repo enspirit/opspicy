@@ -116,7 +116,8 @@ test('`opspicy` runs the suite against the keeper of boards, and finds its one f
 });
 
 test('`Configure` is declared to a `config.ts` written where the package is installed, and what is no configuration is told', () => {
-  const tsc = (): { status: number | null; stdout: string } => spawnSync(join(REPOSITORY, 'node_modules', '.bin', 'tsc'), ['-p', typed], { encoding: 'utf8' });
+  // Its errors in the plain form, a line each, whatever the terminal: `tsc` dresses them for one it thinks can show colours.
+  const tsc = (): { status: number | null; stdout: string } => spawnSync(join(REPOSITORY, 'node_modules', '.bin', 'tsc'), ['-p', typed, '--pretty', 'false'], { encoding: 'utf8' });
   mkdirSync(typed);
   writeFileSync(join(typed, 'tsconfig.json'), JSON.stringify(TSCONFIG));
   writeFileSync(join(typed, 'config.ts'), CONFIGURED);
