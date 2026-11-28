@@ -92,6 +92,8 @@ test('an observation changes nothing, whatever the method it is entered by', () 
 test('what changed is named: of the state, of the relations, of what others see', () => {
   assert.deepEqual(changed({ boards: [1], db: { users: [1], boards: [] }, seenBy: { admin: { boards: [] } } }, { boards: [1], db: { users: [2], boards: [] }, seenBy: { admin: { boards: [1] } } }), ['db.users', 'seenBy.admin.boards']);
   assert.deepEqual(changed({ a: 1 }, { a: 1 }), []);
+  // A state that is a record is named whole, whoever sees it: what an operation controls is a state.
+  assert.deepEqual(changed({ me: { name: 'a', role: 'user' }, seenBy: { admin: { me: { name: 'a', organization: { name: 'o' } } } } }, { me: { name: 'b', role: 'user' }, seenBy: { admin: { me: { name: 'b', organization: { name: 'p' } } } } }), ['me', 'seenBy.admin.me']);
 });
 
 test('the input of an example is of the type its operation says, and so is that of a counterexample for a precondition', () => {

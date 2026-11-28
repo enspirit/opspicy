@@ -2,6 +2,12 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## Unreleased
+
+### Fixed
+
+- **A state that is a record, seen by another, is named whole when it changes**: `me`, not `me.language`. 0.3.0 named it by the part that changed, which no operation can control, so that an operation was told it changed what it does control: `"me.language" changed, which ChooseLanguage does not control`.
+
 ## 0.3.0, 2026-11-28
 
 A specification says what its system is, in its own words, and the explorer is organised as KAOS sets things apart: the system, its specification, and what tests them. An operation monitors and controls states, and a run holds it to what it controls. A suite of 0.1 or 0.2 is rewritten for it by `opspicy upgrade`.

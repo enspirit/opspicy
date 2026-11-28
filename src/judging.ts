@@ -68,11 +68,15 @@ function answer(operation: Operation, kase: Case, observed: Observed, meaning: M
   return [...typed, ...(kase.then.code && code !== kase.then.code ? [{ says: `it is not refused as ${kase.then.code}`, saw: `refused as ${excerpt(code)}` }] : [])];
 }
 
-/** The names of what is not as it was: of the state, of the relations, of what others see. */
+/**
+ * The names of what is not as it was: of the state, of the relations, of what others see. Each is
+ * named as a whole, `me` or `seenBy.admin.me`, never by a part of it: a state is what an operation
+ * controls, and what others see is a state.
+ */
 export function changed(before: unknown, after: unknown, path = ''): string[] {
   if (JSON.stringify(before) === JSON.stringify(after)) return [];
   const nested = (value: unknown): value is State => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  const deeper = path === '' || path === 'db' || path.startsWith('seenBy');
+  const deeper = path === '' || path === 'db' || path === 'seenBy' || /^seenBy\.[^.]+$/.test(path);
   if (!deeper || !nested(before) || !nested(after)) return [path];
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((name) => changed(before[name], after[name], path ? `${path}.${name}` : name));
 }
