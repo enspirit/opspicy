@@ -8,7 +8,7 @@ import type { Says, Written } from './citizens.ts';
 import { RESERVED } from './naming.ts';
 import { observedOf } from './notation.ts';
 import { named } from './suite.ts';
-import type { Actor, Agent, Citizen, Home, Model, Relation, StateVariable, System } from './suite.ts';
+import type { Actor, Agent, Citizen, DomainObject, Home, Model, Relation, StateVariable, System } from './suite.ts';
 import { conditionsOf, definitionsOf, typesOf } from './words.ts';
 import type { AreaSaid } from './words.ts';
 
@@ -17,7 +17,7 @@ type Problems = string[];
 /** What a suite says apart from its operations, as it is written: in the files of its specification, and by area. */
 export interface Said {
   system?: unknown;
-  glossary?: unknown;
+  objects?: unknown;
   areas?: unknown;
   agents?: unknown;
   backgrounds?: unknown;
@@ -156,14 +156,14 @@ function unplaced(areas: Citizen[], words: AreaSaid[]): Problems {
 
 /** The model of a suite, from what it says. */
 export function modelOf(said: Said): { model: Model; problems: Problems } {
-  const [inSystem, inGlossary, inAreas, inAgents, inBackgrounds, inState, inWorld, inWords]: Problems[] = [[], [], [], [], [], [], [], []];
+  const [inSystem, inObjects, inAreas, inAgents, inBackgrounds, inState, inWorld, inWords]: Problems[] = [[], [], [], [], [], [], [], []];
   const words = said.words ?? [];
   const at = (file: Home): Place => placeOf(`${file}.yml`, said.lines?.[file]);
   /** Where an item of the list of a file is: under the key the file says it by. */
   const within = (file: Home, key: string): Place => (...path) => at(file)(key, ...path);
   const { system, description: ofSystem } = systemOf(said.system, inSystem, at('system'));
-  const glossaryFile = sectionOf(said.glossary, 'terms', inGlossary);
-  const glossary = plain(glossaryFile.list, 'term', inGlossary, within('glossary', 'terms'));
+  const objectsFile = sectionOf(said.objects, 'objects', inObjects);
+  const objects: DomainObject[] = listed('object', objectsFile.list, inObjects, within('objects', 'objects'), { also: ['type'] }).map(({ name, description, source, raw }) => ({ name, description, source, ...(text(raw.type) ? { type: text(raw.type) } : {}) }));
   const areasFile = sectionOf(said.areas, 'areas', inAreas);
   const areas = plain(areasFile.list, 'area', inAreas, within('areas', 'areas'));
   inAreas.push(...unplaced(areas, words));
@@ -177,8 +177,8 @@ export function modelOf(said: Said): { model: Model; problems: Problems } {
   const definitions = definitionsOf(words, observed.state.map((one) => one.name), inWords);
   const types = words.flatMap((one) => typesOf(one.types ?? '', one.area, inWords));
   for (const condition of conditions) if (condition.violated && !named(known.actors, condition.violated.actor)) inWords.push(`condition "${condition.description}": nobody is called "${condition.violated.actor}" in the world`);
-  const texts = { system: ofSystem, glossary: glossaryFile.description, areas: areasFile.description, agents: agentsFile.description, backgrounds: backgroundsFile.description, state: ofState, world: ofWorld };
+  const texts = { system: ofSystem, objects: objectsFile.description, areas: areasFile.description, agents: agentsFile.description, backgrounds: backgroundsFile.description, state: ofState, world: ofWorld };
   const descriptions = Object.fromEntries(Object.entries(texts).filter(([, text]) => text)) as Model['descriptions'];
-  const problems = [...under('system.yml', inSystem), ...under('glossary.yml', inGlossary), ...under('areas.yml', inAreas), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('state.yml', inState), ...under('world.yml', inWorld), ...inWords];
-  return { model: { system, descriptions, glossary, areas, agents, backgrounds, ...known, ...observed, definitions, conditions, types }, problems };
+  const problems = [...under('system.yml', inSystem), ...under('objects.yml', inObjects), ...under('areas.yml', inAreas), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('state.yml', inState), ...under('world.yml', inWorld), ...inWords];
+  return { model: { system, descriptions, objects, areas, agents, backgrounds, ...known, ...observed, definitions, conditions, types }, problems };
 }

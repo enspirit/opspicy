@@ -8,7 +8,7 @@ A suite is a directory. What it says is in its `specification/`, apart from how 
 config.ts                       how the suite meets the system
 specification/
   system.yml                    what the specified system is called, and is
-  glossary.yml                  the terms of its domain
+  objects.yml                   the objects of its domain: what each is
   areas.yml                     the areas: a directory each
   agents.yml                    who performs the operations
   backgrounds.yml               where a case starts
@@ -40,7 +40,7 @@ A citizen also knows where it is written: its file, from the specification, and 
 
 | Citizen | Written in | Its formaldef | Its kind adds |
 | --- | --- | --- | --- |
-| **term** | `glossary.yml`, under `terms` | | |
+| **object** | `objects.yml`, under `objects` | | `type`: the type of its shape |
 | **area** | `areas.yml` | | |
 | **agent** | `agents.yml` | | `is`: another agent it also is |
 | **Background** | `backgrounds.yml` | | |
@@ -183,13 +183,13 @@ Each file at the root of `specification/` is the home of one section of [the exp
 | --- | --- | --- | --- |
 | `system.yml` | the `name` of the system, and its `description`: what it is, what it is for, how it goes | | **The system**: Overview, named after it |
 | `areas.yml` | `description` | `areas` | The system: Overview, its areas |
-| `glossary.yml` | `description` | `terms` | The system: Glossary |
+| `objects.yml` | `description` | `objects` | The system: Objects, and a page each |
 | `agents.yml` | `description` | `agents` | The system: Agents |
 | `state.yml` | `description` | `state`, `relations` | The system: State |
 | `world.yml` | `description` | `actors`, and what else the runner knows | **Testing**: World |
 | `backgrounds.yml` | `description` | `backgrounds` | Testing: Backgrounds |
 
-The directories are the areas, a page each. Two sections of the explorer are no file's: **Words** and **Types** are indexes, of the predicates, the functions, the conditions and the types every area declares. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its area: what a type means is said by the comment above it, `# An amount, in cents, above zero.`.
+The directories are the areas, a page each: **The specification**, what the software must do, apart from **the system**, the domain it acts in, as KAOS sets them apart. Two sections of the explorer are no file's: **Words** and **Types** are indexes, of the predicates, the functions, the conditions and the types every area declares. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its area: what a type means is said by the comment above it, `# An amount, in cents, above zero.`.
 
 Who writes a specification and who reads it go by the same structure. The explorer only sets its sections in two chapters for its two readers, as the files are: **The system**, what anybody reading about the software wants, and **Testing**, what the runner needs and who runs it reads, apart.
 
@@ -223,9 +223,21 @@ A file that is a list alone is not read: that was the form of opspicy 0.2, which
 | | |
 | --- | --- |
 | `areas` | The **areas**: every directory of the specification, and no other. `_shared` among them. |
-| `terms` | The **terms** of the domain: each a name and what it means, at an address of its own, `#term-balance`, which the search finds. |
+| `objects` | The **objects** of the domain, the object model of KAOS as far as what each is: a name, what it is in the words of the domain, and the `type` of its shape, one of a `types.elo`, which says what it is made of. A verb is no object: it is an operation. |
 | `agents` | The **agents**: who performs the operations. One may say it `is` another, and then performs whatever the other does: `is: Member` of an Administrator. |
 | `backgrounds` | The **Backgrounds**: the states a case starts from, each by the name the configuration sets it by. |
+
+### Objects, state and types
+
+Three files speak of the same things, each of one side of them:
+
+| | Says | Of the Splitter's expenses |
+| --- | --- | --- |
+| `objects.yml` | **what** the domain is made of, in its words | An expense is what one member paid for some of the group. |
+| `state.yml` | **how** it is observed, through the front door, before and after an operation | `expenses`, told by `GET /api/expenses -> Expenses` |
+| `types.elo` | the **shape** of what is exchanged | `Expense = { id: Int, label: String, amount: Cents, … }` |
+
+They are linked by the types, and nothing more is written: an object is observed by a state that tells its type or a list of it (`Expenses = [Expense]`); a predicate or a function reads it when it reads such a state, itself or through another; an operation is about it when its `DomPre` or its `DomPost` reads it, and says something else of it when another of its clauses does. The page of an object in the explorer says all of it. So does the Types index of each type: the shape of an object (an object type), what an operation exchanges and nothing else (a message type), or other data.
 
 `state.yml` says what is observed:
 

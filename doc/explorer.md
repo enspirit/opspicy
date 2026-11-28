@@ -9,12 +9,12 @@ Each row that has a formaldef ends with a button, ƒ, that opens it: the script 
 | Chapter | Page | Shows | From |
 | --- | --- | --- | --- |
 | The system | Overview | What the system is, then its areas, each with its description and what it holds. | `system.yml`, `areas.yml` |
-| | Glossary | The terms of the domain. | `glossary.yml` |
+| | Objects | The objects of the domain, each with a page of its own: what it is, the type of its shape, and what follows of it: the states that observe it, the words that read it, the operations whose transition is about it, and those that say something else of it. | `objects.yml` |
 | | Agents | The agents, each with a page of its own: what it is, who of the actors is one, what it performs. | `agents.yml` |
 | | State | The state, and the relations behind it. | `state.yml` |
-| Areas | An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. | `<area>/` |
+| The specification | An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. | `<area>/` |
 | | An operation | What it is, who performs it, its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. | `<area>/operations/`, `observations/` |
-| Index | Words, Types | Every predicate, function, condition and type of the suite, by name: each leads to where it is at home. An index says nothing of its own. | the areas |
+| Index | Words, Types | Every predicate, function, condition and type of the suite, by name, the types as object types, message types and other data: each leads to where it is at home. An index says nothing of its own. | the areas |
 | Testing | World | The actors, and the names of what else the runner knows. | `world.yml` |
 | | Backgrounds | Where a case starts. | `backgrounds.yml` |
 | | Last run | What fails, then each area and each operation with its cases. | the report |

@@ -73,7 +73,8 @@ test('every citizen of a suite knows its file, from the specification, and its l
 test('what cannot be read is told with where it is', () => {
   const cases: [Record<string, string>, RegExp][] = [
     [{ 'state.yml': `${SUITE['state.yml']}predicates: []\n` }, /state\.yml: "predicates" is not something it says \(description, state, relations\)/],
-    [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds system\.yml, glossary\.yml, areas\.yml, agents\.yml, backgrounds\.yml, state\.yml, world\.yml and its areas/],
+    [{ 'objects.yml': 'objects:\n- name: Board\n  description: A board.\n  type: Bored\n' }, /objects\.yml: object "Board": "Bored" is not a type of the suite/],
+    [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds system\.yml, objects\.yml, areas\.yml, agents\.yml, backgrounds\.yml, state\.yml, world\.yml and its areas/],
     [{ 'boards/notions.yml': said('mine', 'Mine.') }, /boards\/notions\.yml is not read: an area holds predicates\.yml, functions\.yml, conditions\.yml/],
     [{ 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(bords, b ~> b.id == id)\n') }, /function "board": Undefined variable: 'bords'/],
     [{ 'boards/functions.yml': '- board(id): find(boards, b ~> b.id == id)\n' }, /boards\/functions\.yml: a function says its "name", its "description" and its "formaldef"/],

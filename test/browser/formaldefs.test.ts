@@ -81,7 +81,8 @@ test('a row of a listing (Words, Types) shows its formaldef in place, with the a
   await use().page.locator('#types-type-Owner td').nth(1).click();
   assert.deepEqual(await opened('types'), ['types-type-Owner']);
   await use().page.locator('#types-type-Count .rb.fd').click();
-  assert.deepEqual(await opened('types'), ['types-type-Count', 'types-type-Owner']);
+  // In the order of the page: what an operation exchanges, then other data.
+  assert.deepEqual(await opened('types'), ['types-type-Owner', 'types-type-Count']);
   assert.equal(await hash(), '#types');
   await use().go('words');
   await use().page.locator('#words-predicate-ownsBoard td').nth(1).click();

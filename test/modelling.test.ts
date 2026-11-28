@@ -9,26 +9,27 @@ import { credentialsOf, isA } from '../src/suite.ts';
 import { typesOf } from '../src/words.ts';
 import { AGENTS, SAID, actor, state, word } from './said.ts';
 
-test('the system is its name and its description, and the glossary the terms of its domain', () => {
+test('the system is its name and its description, and its objects what its domain is made of, each with the type of its shape', () => {
   const lines = linesOf('name: x\ndescription: x\n');
-  const glossary = { description: 'What is said.', terms: [{ name: 'expense', description: 'What one paid.' }] };
-  const { model, problems } = modelOf({ system: { name: 'Splitter', description: 'Shared expenses.\n' }, glossary, lines: { system: lines, glossary: linesOf('description: x\nterms:\n  - name: expense\n    description: x\n') } });
+  const objects = { description: 'What is kept.', objects: [{ name: 'Expense', description: 'What one paid.', type: 'Expense' }, { name: 'Group', description: 'Who share.' }] };
+  const { model, problems } = modelOf({ system: { name: 'Splitter', description: 'Shared expenses.\n' }, objects, lines: { system: lines, objects: linesOf('description: x\nobjects:\n  - name: Expense\n    description: x\n    type: Expense\n  - name: Group\n    description: x\n') } });
   assert.deepEqual(problems, []);
-  assert.deepEqual([model.system, model.descriptions, model.glossary], [{ name: 'Splitter', source: 'system.yml:1' }, { system: 'Shared expenses.', glossary: 'What is said.' }, [{ name: 'expense', description: 'What one paid.', source: 'glossary.yml:3' }]]);
-  // Each is optional: a suite that says nothing of its system has no name, no description and no term.
-  assert.deepEqual([modelOf({}).model.system, modelOf({}).model.descriptions, modelOf({}).model.glossary], [{}, {}, []]);
+  assert.deepEqual([model.system, model.descriptions, model.objects], [{ name: 'Splitter', source: 'system.yml:1' }, { system: 'Shared expenses.', objects: 'What is kept.' }, [{ name: 'Expense', description: 'What one paid.', source: 'objects.yml:3', type: 'Expense' }, { name: 'Group', description: 'Who share.', source: 'objects.yml:6' }]]);
+  // Each is optional: a suite that says nothing of its system has no name, no description and no object.
+  assert.deepEqual([modelOf({}).model.system, modelOf({}).model.descriptions, modelOf({}).model.objects], [{}, {}, []]);
   const told = (said: Record<string, unknown>): string => modelOf(said).problems.join('\n');
   assert.match(told({ system: { title: 'Splitter' } }), /^system\.yml: "title" is not something it says \(name, description\)$/);
   assert.match(told({ system: { description: ['a', 'list'] } }), /system\.yml: "description" is a text, in Markdown/);
   assert.match(told({ system: { name: '  ' } }), /system\.yml: "name" is the name of the system, a text/);
   assert.match(told({ system: ['Splitter'] }), /system\.yml: it says the "name" of the system, and its "description"/);
-  assert.match(told({ glossary: { terms: [{ name: 'expense' }] } }), /glossary\.yml: .*term/);
-  assert.match(told({ glossary: { terms: [{ name: 'expense', description: 'a' }, { name: 'expense', description: 'b' }] } }), /glossary\.yml: term "expense" is said twice/);
+  assert.match(told({ objects: { objects: [{ name: 'Expense' }] } }), /objects\.yml: .*object/);
+  assert.match(told({ objects: { objects: [{ name: 'Expense', description: 'a' }, { name: 'Expense', description: 'b' }] } }), /objects\.yml: object "Expense" is said twice/);
+  assert.match(told({ objects: { objects: [{ name: 'Expense', description: 'a', type: 'Expense', attributes: [] }] } }), /objects\.yml: .*attributes/);
 });
 
 test('each file at the root that lists citizens is a map: its description, and its list under its name; a list alone was the form of 0.2', () => {
   const told = (said: Record<string, unknown>): string => modelOf(said).problems.join('\n');
-  for (const [file, key] of [['areas', 'areas'], ['agents', 'agents'], ['backgrounds', 'backgrounds'], ['glossary', 'terms']] as const) {
+  for (const [file, key] of [['areas', 'areas'], ['agents', 'agents'], ['backgrounds', 'backgrounds'], ['objects', 'objects']] as const) {
     assert.equal(told({ [file]: [] }), `${file}.yml: it says its "description" and its "${key}": a list alone is the form of opspicy 0.2, which \`opspicy upgrade\` rewrites`, file);
     assert.match(told({ [file]: { [key]: [], items: [] } }), new RegExp(`${file}\\.yml: "items" is not something it says \\(description, ${key}\\)`), file);
     assert.match(told({ [file]: { description: 3 } }), new RegExp(`${file}\\.yml: "description" is a text, in Markdown`), file);

@@ -153,7 +153,16 @@ export interface Definition extends Citizen {
 
 /** What the operations of a suite are said of, and what they are said with. */
 /** The files at the root of a specification: each the home of one section of the explorer, which its `description` leads. */
-export type Home = 'system' | 'areas' | 'glossary' | 'agents' | 'state' | 'world' | 'backgrounds';
+export type Home = 'system' | 'objects' | 'areas' | 'agents' | 'state' | 'world' | 'backgrounds';
+
+/**
+ * An object of the domain: what it is, in the words of the domain, and the type of what it is
+ * made of, which a `types.elo` declares. Who observes it, what is said of it and what changes it
+ * are told of it, not said: they follow from the state, the words and the operations.
+ */
+export interface DomainObject extends Citizen {
+  type?: string;
+}
 
 /** What the specified system is called, from `system.yml`. What it is, is its description. */
 export interface System {
@@ -166,8 +175,8 @@ export interface Model {
   system: System;
   /** What each file at the root says of its section, in the words of the domain, in Markdown: what the system is, who uses it, what it keeps. */
   descriptions: Partial<Record<Home, string>>;
-  /** The terms of the domain, from `glossary.yml`. */
-  glossary: Citizen[];
+  /** The objects of the domain, from `objects.yml`: the object model of KAOS, as far as it says what each is. */
+  objects: DomainObject[];
   areas: Area[];
   agents: Agent[];
   backgrounds: Background[];
@@ -194,7 +203,7 @@ export interface Suite {
 }
 
 /** A suite that says nothing. */
-export const NOTHING_SAID: Model = { system: {}, descriptions: {}, glossary: [], areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
+export const NOTHING_SAID: Model = { system: {}, descriptions: {}, objects: [], areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
 
 /** Two sentences are the same whatever their case and spacing. */
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);

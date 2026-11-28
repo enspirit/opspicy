@@ -9,7 +9,7 @@ import type { Shown } from './html.ts';
 import { areaTitle, crumbs, operationPage } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
-import type { AreaView, OperationView, Wiki } from './wiki.ts';
+import type { AreaView, ObjectView, OperationView, TypeKind, Wiki } from './wiki.ts';
 
 /**
  * What a section says first: what its file says of it, in the words of the domain, when it says
@@ -125,9 +125,33 @@ function agentsPage(wiki: Wiki): Page {
   return homePage(wiki, 'agents', 'agents', 'Agents', how, citizens('Agents', agents, { columns: ['Agent', '', 'Is also', 'Operations'], widths: ['16%', '60%', '12%', '12%'] }));
 }
 
-function glossaryPage(wiki: Wiki): Page {
-  const terms = wiki.glossary.map((one): Shown => ({ id: idOf('term', one.name), source: one.source, name: `<b>${esc(one.name)}</b>`, description: said(one.description) }));
-  return homePage(wiki, 'glossary', 'glossary', 'Glossary', 'The terms of the domain, each at an address of its own.', citizens('Terms', terms, { widths: WIDTHS }));
+const links = (kind: string, names: string[]): string => names.map((name) => link(`#${idOf(kind, name)}`, name)).join(', ') || '<span class="m">none</span>';
+const operationsLinked = (all: OperationView[]): string => all.map((one) => link(`#${idOf('op', one.name)}`, one.name)).join(', ') || '<span class="m">none</span>';
+
+function objectsPage(wiki: Wiki): Page {
+  const objects = wiki.objects.map((one) =>
+    listed('objects', idOf('object', one.name), { source: one.source, name: '', description: said(one.description) }, link(`#${idOf('object', one.name)}`, one.name), [one.type ? link(`#${idOf('type', one.type)}`, one.type) : '', links('state', one.observedBy.map((state) => state.name)), operationsLinked(one.transitions)]),
+  );
+  const how = 'The objects of the domain, each with the type of what it is made of. Who observes each, what is said of it and which operations make it or take it away follow from the state, the words and the operations: each object leads to a page that tells them.';
+  return homePage(wiki, 'objects', 'objects', 'Objects', how, citizens('Objects', objects, { columns: ['Object', '', 'Type', 'Observed by', 'Its transitions'], widths: ['14%', '42%', '12%', '14%', '18%'] }));
+}
+
+/** An object, on a page of its own: what it is, then what follows of it. */
+function objectPage(object: ObjectView, wiki: Wiki): Page {
+  const id = idOf('object', object.name);
+  const type = object.type ? wiki.types.find((one) => one.name === object.type) : undefined;
+  const body = `${crumbs(link('#home', 'Overview'), link('#objects', 'Objects'))}<h1>${esc(object.name)}</h1>
+    <p class="lead">${said(object.description)}</p>
+    <dl class="meta">
+      <dt>Type</dt><dd>${object.type ? link(`#${idOf('type', object.type)}`, object.type) : '<span class="m">none said</span>'}</dd>
+      <dt>Observed by</dt><dd>${links('state', object.observedBy.map((one) => one.name))}</dd>
+      <dt>Words</dt><dd>${object.words.map((one) => link(`#${idOf(one.kind, one.name)}`, one.name)).join(', ') || '<span class="m">none</span>'}</dd>
+      <dt>Its transitions</dt><dd>${operationsLinked(object.transitions)}</dd>
+      <dt>Also said of in</dt><dd>${operationsLinked(object.saidIn)}</dd>
+    </dl>
+    <p class="sub how">What follows of it is read in the formaldefs: a state observes it when it tells its type, or a list of it; a word reads it when it reads such a state, itself or through another word; an operation is about it when its DomPre or its DomPost does.</p>
+    ${type ? `<h2>What it is made of</h2>${elo(`${type.name} = ${type.formaldef}`, wiki.refs, { self: idOf('type', type.name) })}` : ''}`;
+  return { id, kind: 'Object', title: object.name, nav: 'objects', ...(object.source ? { source: object.source } : {}), said: object.description, quote: object.description, body };
 }
 
 /** A word or a type, where an index names it: its name leads to where it is at home, in its area, and its formaldef is here too. */
@@ -149,9 +173,12 @@ function wordsPage(wiki: Wiki): Page {
 
 function typesPage(wiki: Wiki): Page {
   const types = wiki.areas.flatMap((area) => area.types).sort((a, b) => a.name.localeCompare(b.name));
-  const lead = 'An index of the data exchanged, as the areas declare it in their types.elo, each with what it means. Each is at home in its area: its name leads there.';
+  const of = (kind: TypeKind): Shown[] => types.filter((one) => (wiki.typeKinds.get(one.name) ?? 'data') === kind).map((one) => indexed('types', typeShown(one, wiki.refs), one));
+  const lead = 'An index of the data, as the areas declare it in their types.elo, each with what it means: the shape of an object, what an operation exchanges, and other data. Each is at home in its area: its name leads there.';
   const body = `<h1>Types</h1><p class="lead">${esc(lead)}</p>
-    ${citizens('Types', types.map((one) => indexed('types', typeShown(one, wiki.refs), one)), INDEX)}`;
+    ${citizens('Object types', of('object'), INDEX)}
+    ${citizens('Message types', of('message'), INDEX)}
+    ${citizens('Other data', of('data'), INDEX)}`;
   return { id: 'types', kind: 'Types', title: 'Types', said: lead, body };
 }
 
@@ -178,5 +205,5 @@ function backgroundsPage(wiki: Wiki): Page {
 /** The pages of the specification, in the order the navigation shows them. */
 export function specPagesOf(wiki: Wiki): Page[] {
   const around = { types: new Map(wiki.areas.flatMap((area) => area.types).map((one) => [one.name, one])), conditions: wiki.areas.flatMap((area) => area.conditions), refs: wiki.refs };
-  return [overviewPage(wiki), glossaryPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki.refs)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), wordsPage(wiki), typesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
+  return [overviewPage(wiki), objectsPage(wiki), ...wiki.objects.map((one) => objectPage(one, wiki)), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki.refs)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), wordsPage(wiki), typesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
 }

@@ -20,7 +20,7 @@ test('"f" puts the cursor in the filter, and the rows without the word are hidde
   await use().press('f');
   assert.equal(await focused(), 'filter');
   await use().page.keyboard.type('member');
-  assert.deepEqual(await visibleRows('types'), ['types-type-Board', 'types-type-Boards', 'types-type-NewBoard', 'types-type-Owner']);
+  assert.deepEqual(await visibleRows('types'), ['types-type-Board', 'types-type-NewBoard', 'types-type-Owner', 'types-type-Boards']);
   assert.equal(await count(), '4 of 6');
 });
 

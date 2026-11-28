@@ -40,11 +40,11 @@ const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-labe
   <p class="chap">The system</p>
   <div class="nav">
     ${link('#home', 'Overview')}
-    ${link('#glossary', 'Glossary')}
+    ${link('#objects', 'Objects')}
     ${link('#agents', 'Agents')}
     ${link('#state', 'State')}
   </div>
-  <p class="chap">Areas</p>
+  <p class="chap">The specification</p>
   <div class="nav">${wiki.areas
     .map((area) => `<a href="#${esc(idOf('area', area.name))}">${esc(areaTitle(area.name))}<span>${area.operations.length}</span></a>`)
     .join('')}</div>

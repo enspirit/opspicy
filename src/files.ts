@@ -5,7 +5,7 @@
 //
 //   config.ts                                how the suite meets the system (configuration.ts)
 //   specification/
-//     system.yml, glossary.yml              what the specified system is, in its own words, and its terms (optional)
+//     system.yml, objects.yml               what the specified system is, and the objects of its domain
 //     areas.yml, agents.yml, backgrounds.yml  the areas, who performs operations, where a case starts
 //     state.yml                             what is observed: the routes that tell, the relations behind
 //     world.yml                             what the runner knows: who calls, and what they hold
@@ -71,9 +71,9 @@ const AREAS = 'areas.yml';
 const AGENTS = 'agents.yml';
 const BACKGROUNDS = 'backgrounds.yml';
 const SYSTEM = 'system.yml';
-const GLOSSARY = 'glossary.yml';
+const OBJECTS = 'objects.yml';
 /** What a specification holds beside its areas. */
-const HELD = [SYSTEM, GLOSSARY, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD];
+const HELD = [SYSTEM, OBJECTS, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD];
 const SAID = ['predicates.yml', 'functions.yml', 'conditions.yml', 'types.elo', OPERATIONS, OBSERVATIONS];
 
 /** What is filed with the operations or the observations of an area and is not a `.yml` file: it would be there, and not read. */
@@ -110,9 +110,9 @@ function saidBy(root: string, area: string, problems: string[]): AreaSaid {
 /** What the suite says apart from its operations, as it is written: its own files, and the words of each area. */
 function saidIn(root: string, areas: string[], problems: string[]): Said {
   const said = (name: string): { data?: unknown; lines?: Lines } => (existsSync(join(root, name)) ? written(join(root, name), problems) : {});
-  const [system, glossary, areasSaid, agents, backgrounds, state, world] = [SYSTEM, GLOSSARY, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD].map(said);
-  const lines = { system: system?.lines, glossary: glossary?.lines, areas: areasSaid?.lines, agents: agents?.lines, backgrounds: backgrounds?.lines, state: state?.lines, world: world?.lines };
-  return { system: system?.data, glossary: glossary?.data, areas: areasSaid?.data, agents: agents?.data, backgrounds: backgrounds?.data, state: state?.data, world: world?.data, lines, words: areas.map((area) => saidBy(root, area, problems)) };
+  const [system, objects, areasSaid, agents, backgrounds, state, world] = [SYSTEM, OBJECTS, AREAS, AGENTS, BACKGROUNDS, STATE, WORLD].map(said);
+  const lines = { system: system?.lines, objects: objects?.lines, areas: areasSaid?.lines, agents: agents?.lines, backgrounds: backgrounds?.lines, state: state?.lines, world: world?.lines };
+  return { system: system?.data, objects: objects?.data, areas: areasSaid?.data, agents: agents?.data, backgrounds: backgrounds?.data, state: state?.data, world: world?.data, lines, words: areas.map((area) => saidBy(root, area, problems)) };
 }
 
 /** The types of the suite as one text: what every area uses first, since a type is declared before it is used. */
@@ -163,6 +163,9 @@ function untyped(model: Model, declared: string[]): string[] {
   const unknown = model.state.filter((one) => one.type && !declared.includes(one.type));
   const problems = unknown.map((one) => `${STATE}: state "${one.name}": "${one.type}" is not a type of the suite`);
   for (const one of unknown) one.type = undefined;
+  const shapeless = model.objects.filter((one) => one.type && !declared.includes(one.type));
+  problems.push(...shapeless.map((one) => `${OBJECTS}: object "${one.name}": "${one.type}" is not a type of the suite`));
+  for (const one of shapeless) one.type = undefined;
   return problems;
 }
 

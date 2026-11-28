@@ -7,7 +7,8 @@ import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
+import type { Agent, Area, Background, Case, Citizen, Condition, Definition, DomainObject, Operation, Relation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
+import { definitionsUsed } from '../naming.ts';
 import { refsOf } from './elo.ts';
 import type { Refs } from './elo.ts';
 
@@ -58,8 +59,10 @@ export interface Wiki {
   system: System;
   /** What each file at the root says of its section, in Markdown. */
   descriptions: Model['descriptions'];
-  /** The terms of the domain. */
-  glossary: Citizen[];
+  /** The objects of the domain, each with what follows of it. */
+  objects: ObjectView[];
+  /** What each type is to the system: the shape of an object, what an operation exchanges, or other data. */
+  typeKinds: Map<string, TypeKind>;
   problems: string[];
   areas: AreaView[];
   operations: OperationView[];
@@ -128,6 +131,51 @@ function areasOf(suite: Suite, operations: OperationView[]): AreaView[] {
   }));
 }
 
+/**
+ * An object of the domain, with what follows of it: the states that observe it, the words that
+ * read it, the operations whose transition is about it, and those that say something else of it.
+ * None of it is written: it is read in the formaldefs, through the words they use.
+ */
+export interface ObjectView extends DomainObject {
+  observedBy: StateVariable[];
+  words: Definition[];
+  transitions: OperationView[];
+  saidIn: OperationView[];
+}
+
+/** What a type is to the system: the shape of an object or a list of one, what an operation exchanges, or other data. */
+export type TypeKind = 'object' | 'message' | 'data';
+
+/** The type a list type lists, `Expense` of `Expenses = [Expense]`; the type itself otherwise. */
+const listed = (types: Type[], name: string): string => /^\[\s*(\w+)\s*\]$/.exec(types.find((one) => one.name === name)?.formaldef.trim() ?? '')?.[1] ?? name;
+
+function typeKindsOf(model: Model, operations: Operation[]): Map<string, TypeKind> {
+  const objects = new Set(model.objects.flatMap((one) => (one.type ? [one.type] : [])));
+  const exchanged = new Set(operations.flatMap((one) => [one.input, one.output]).filter((one): one is string => Boolean(one)));
+  return new Map(model.types.map((one) => [one.name, objects.has(listed(model.types, one.name)) ? 'object' : exchanged.has(one.name) ? 'message' : 'data']));
+}
+
+/** The states a formaldef reads: those it names, and those the predicates and the functions it names read in turn. */
+function statesRead(text: string, model: Model): Set<string> {
+  let used: Definition[] = [];
+  try {
+    used = definitionsUsed(text, model.definitions);
+  } catch {
+    // A word said in terms of itself is told where the suite is read: here, it reads what it names.
+  }
+  const words = new Set([text, ...used.map((one) => one.formaldef)].flatMap((source) => source.replace(/'(?:[^'\\]|\\.)*'/g, "''").match(/[A-Za-z_]\w*/g) ?? []));
+  return new Set(model.state.map((one) => one.name).filter((name) => words.has(name)));
+}
+
+function objectView(object: DomainObject, model: Model, operations: OperationView[]): ObjectView {
+  const observedBy = object.type ? model.state.filter((one) => one.type && listed(model.types, one.type) === object.type) : [];
+  const observing = new Set(observedBy.map((one) => one.name));
+  const reads = (text: string | undefined): boolean => Boolean(text) && [...statesRead(text ?? '', model)].some((name) => observing.has(name));
+  const transitions = operations.filter((one) => one.clauses.some((clause) => (clause.kind === 'DomPre' || clause.kind === 'DomPost') && reads(clause.formaldef)));
+  const saidIn = operations.filter((one) => !transitions.includes(one) && [...one.clauses, ...one.cases.flatMap((kase) => kase.and)].some((clause) => reads(clause.formaldef)));
+  return { ...object, observedBy, words: model.definitions.filter((one) => reads(one.formaldef)), transitions, saidIn };
+}
+
 /** The wiki of a suite, and of its last run when there is one. */
 export function wikiOf(suite: Suite, report: Report | null): Wiki {
   const { model } = suite;
@@ -135,7 +183,8 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
   return {
     system: model.system,
     descriptions: model.descriptions,
-    glossary: model.glossary,
+    objects: model.objects.map((one) => objectView(one, model, operations)),
+    typeKinds: typeKindsOf(model, suite.operations),
     problems: suite.problems,
     areas: areasOf(suite, operations),
     operations,
