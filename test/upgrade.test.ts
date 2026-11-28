@@ -36,11 +36,29 @@ test('a suite of opspicy 0.2 is upgraded, reads, and is then left as it is: 0', 
   const once = await opspicy(['upgrade', suite]);
   assert.deepEqual([once.code, once.err], [0, '']);
   assert.match(once.out, /is upgraded:\n {2}specification\/areas\.yml: its list is now under "areas"[^\n]*\n {2}specification\/agents\.yml[^\n]*\n {2}specification\/backgrounds\.yml/);
+  // Nothing to look at in this one; what no file shows is told, once.
+  assert.doesNotMatch(once.out, /To look at/);
+  assert.match(once.out, /\n\nAnd what no file shows:\n {2}`opspicy` alone now says how it is used[^\n]*\n {2}After an example, every state that changed must be one the operation controls[^\n]*\n {2}The explorer goes by the name[^\n]*\n\nCHANGELOG\.md says everything that changed\.\n$/);
   assert.deepEqual(readSuite(suite).problems, []);
   const upgradedAgents = readFileSync(join(suite, 'specification', 'agents.yml'), 'utf8');
   const twice = await opspicy(['upgrade', suite]);
-  assert.deepEqual([twice.code, twice.out.trim()], [0, `${suite} is already in the form this opspicy reads: nothing to do.`]);
+  assert.deepEqual([twice.code, twice.out.trim()], [0, `${suite} is already in the form this opspicy reads: nothing to rewrite.`]);
   assert.equal(readFileSync(join(suite, 'specification', 'agents.yml'), 'utf8'), upgradedAgents);
+});
+
+test('what it cannot decide is found and told: a counterexample whose input is not of its type, a description that was a value of the world', async () => {
+  const suite = suiteOf02();
+  const world = join(suite, 'specification', 'world.yml');
+  writeFileSync(world, `description: kept as a value\n${readFileSync(world, 'utf8')}`);
+  const created = join(suite, 'specification', 'boards', 'operations', 'CreateBoard.yml');
+  writeFileSync(created, readFileSync(created, 'utf8').replace("input: { name: '  ' }", 'input: { name: 3 }'));
+  const { code, out } = await opspicy(['upgrade', suite]);
+  assert.equal(code, 0, out);
+  assert.match(out, /\n\nTo look at, which it cannot decide:\n {2}specification\/world\.yml: its "description" was a value of the world;[^\n]*\n {2}specification\/boards\/operations\/CreateBoard\.yml: counterexample "the name is blank": its input is not a BoardGiven \(\.name: expected String, got number\): correct it, or say `for: BoardGiven` where that is what it shows\n/);
+  // Run again, the counterexample is still told, until it is corrected; the world, once.
+  const twice = await opspicy(['upgrade', suite]);
+  assert.match(twice.out, /CreateBoard\.yml: counterexample "the name is blank"/);
+  assert.doesNotMatch(twice.out, /world\.yml|And what no file shows/);
 });
 
 test('a directory that holds no specification is told so, and nothing is written: 2', async () => {

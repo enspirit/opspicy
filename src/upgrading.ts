@@ -1,12 +1,18 @@
 // What `opspicy upgrade` does (upgrade.ts): rewrites a suite written for an earlier opspicy in
-// the form this one reads, in place, and says what it changed. What it rewrites it keeps as it was written: its comments, its order, its
-// quotes. Run again, it finds nothing to do.
+// the form this one reads, in place, and says what it changed. What it rewrites it keeps as it
+// was written: its comments, its order, its quotes. Run again, it finds nothing to do.
 //
-// From 0.2: areas.yml, agents.yml and backgrounds.yml were a list each. Each is now a map, of its
-// description and its list (README, CHANGELOG.md): the list is moved under its key, as it was.
+// From 0.1 and 0.2, whose suites are written alike: areas.yml, agents.yml and backgrounds.yml were
+// a list each. Each is now a map, of its description and its list (CHANGELOG.md): the list is moved
+// under its key, as it was. What it cannot decide, it finds and says: a counterexample whose input
+// is not of its operation's type, a description that was a value of the world. What no file shows
+// (a script that runs `opspicy` alone, a state an operation changes and does not control) it says too.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { YAMLMap, isSeq, parseDocument } from 'yaml';
+import { readSuite } from './files.ts';
+import { meaningOf } from './meaning.ts';
+import { isForType } from './suite.ts';
 
 /** The files that were a list, and the key their list is now under. */
 const LISTS: Record<string, string> = { 'areas.yml': 'areas', 'agents.yml': 'agents', 'backgrounds.yml': 'backgrounds' };
@@ -28,15 +34,49 @@ export function upgraded(text: string, key: string): string | null {
   return document.toString();
 }
 
-/** Rewrites the files of a suite that are in an earlier form; says which it rewrote. */
-export function upgrade(suite: string): string[] {
+/** What an upgrade did, and what it found and cannot decide: the suite's to look at. */
+export interface Upgraded {
+  rewritten: string[];
+  found: string[];
+}
+
+/** What `world.yml` says as its `description`, when it says one: in 0.2, a value of the world; now, the text of its page. */
+function worldDescribed(root: string): string[] {
+  const path = join(root, 'world.yml');
+  if (!existsSync(path)) return [];
+  const world = parseDocument(readFileSync(path, 'utf8')).toJS() as Record<string, unknown> | null;
+  return world && typeof world === 'object' && 'description' in world ? ['specification/world.yml: its "description" was a value of the world; it is now the text the World page leads with, in Markdown, and a formaldef no longer reads it as `world.description`: rename it, if a formaldef reads it'] : [];
+}
+
+/**
+ * The counterexamples whose input, written as data, is not of the type of their operation's input,
+ * and which are for a precondition: in 0.2 they passed, now they violate more than what they are
+ * for. Their input is corrected, or they say `for: <the type>`, where that is what they show.
+ */
+function inputsOutOfType(suite: string): string[] {
+  const read = readSuite(suite);
+  if (read.problems.length) return read.problems.map((problem) => `it cannot be read: ${problem}`);
+  const meaning = meaningOf(read.types);
+  return read.operations.flatMap((operation) =>
+    operation.cases.flatMap((kase) => {
+      if (kase.kind !== 'counterexample' || !operation.input || isForType(operation, kase) || typeof kase.input === 'string') return [];
+      const misfit = meaning.misfit(operation.input, kase.input);
+      return misfit ? [`specification/${operation.file}: counterexample "${kase.description}": its input is not a ${operation.input} (${misfit}): correct it, or say \`for: ${operation.input}\` where that is what it shows`] : [];
+    }),
+  );
+}
+
+/** Rewrites the files of a suite that are in an earlier form, and says which it rewrote, and what it found that it cannot decide. */
+export function upgrade(suite: string): Upgraded {
   const root = join(suite, 'specification');
   if (!existsSync(root)) throw new Error(`${suite} holds no specification/: nothing to upgrade`);
-  return Object.entries(LISTS).flatMap(([file, key]) => {
+  const rewritten = Object.entries(LISTS).flatMap(([file, key]) => {
     const path = join(root, file);
     const text = existsSync(path) ? upgraded(readFileSync(path, 'utf8'), key) : null;
     if (text === null) return [];
     writeFileSync(path, text);
     return [`specification/${file}: its list is now under "${key}", beside the description it may say`];
   });
+  // What a suite of 0.2 said its own way is told when it is rewritten from that form, and once.
+  return { rewritten, found: [...(rewritten.length ? worldDescribed(root) : []), ...inputsOutOfType(suite)] };
 }

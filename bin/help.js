@@ -93,11 +93,12 @@ Documentation: ${DOCUMENTATION}/blob/main/doc/explorer.md`;
 const UPGRADE = `opspicy upgrade [<suite>]
 
 Rewrites, in place, the files of a suite written for an earlier opspicy in the form this one
-reads, and says what it changed: comments, order and quotes are kept. Run again, it finds
-nothing to do. The suite is the current directory when none is named. Commit before, and
-read the difference after.
+reads, and says what it changed: comments, order and quotes are kept. Then it says what it found
+and cannot decide (a counterexample whose input is not of its operation's type), and, the first
+time, what changed that no file shows. Run again, it finds nothing to rewrite. The suite is the
+current directory when none is named. Commit before, and read the difference after.
 
-From 0.2: areas.yml, agents.yml and backgrounds.yml, a list each, become a map of their
+From 0.1 and 0.2: areas.yml, agents.yml and backgrounds.yml, a list each, become a map of their
 description and their list.
 
 Documentation: ${DOCUMENTATION}/blob/main/CHANGELOG.md`;
