@@ -234,6 +234,8 @@ A wiki of a suite, as one HTML document that fetches nothing: the specification,
 
 **[`doc/explorer.md`](doc/explorer.md) is its reference**: its pages, [the notes and the review file](doc/explorer.md#notes-and-the-review-file), [calling an operation](doc/explorer.md#calling-an-operation), [running a case](doc/explorer.md#running-a-case), [the API](doc/explorer.md#served-with---api), and what the document says to its own script.
 
+**[`doc/derived.md`](doc/derived.md) is where every rule opspicy derives a category by is written**, apart from what a suite says: which counterexamples a condition gives, what a gap is, what the fast run leaves out, the kind of a type, the result of an operation, what is masked. A rule that is not there is not one opspicy follows.
+
 ## Depends on
 
 | | |
