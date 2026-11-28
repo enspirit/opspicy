@@ -28,7 +28,7 @@ test('▶ is on the rows of the cases, on an operation\'s page and on a tests pa
   await use().go('test-CreateBoard');
   assert.equal(await use().page.locator(`#test-CreateBoard tr[data-case] .rb.run`).count(), 3);
   assert.equal(await use().page.locator('#test-CreateBoard tr.citizen:not([data-case]) .rb.run').count(), 0);
-  for (const id of ['types', 'words', 'area-boards']) {
+  for (const id of ['types', 'definitions', 'area-boards']) {
     await use().go(id);
     assert.equal(await use().page.locator(`#${id} .rb.run`).count(), 0);
   }

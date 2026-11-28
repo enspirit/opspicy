@@ -9,7 +9,7 @@ const SCOPES = {
   All: null,
   Operations: ['Operation', 'Observation'],
   Types: ['Type'],
-  Words: ['Predicate', 'Function', 'Condition'],
+  Definitions: ['Predicate', 'Function', 'Condition'],
   Clauses: ['Clause'],
   Cases: ['Case'],
   State: ['State', 'Relation'],

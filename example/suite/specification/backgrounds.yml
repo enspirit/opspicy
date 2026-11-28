@@ -1,4 +1,5 @@
-- name: test/base
-  description: >-
-    Ann, Bob and Cy. Ann paid 90.00 of groceries for the three, Bob 12.00 of taxi for Ann and Bob:
-    Ann is owed 54.00, Bob owes 24.00 and Cy 30.00.
+backgrounds:
+  - name: test/base
+    description: >-
+      Ann, Bob and Cy. Ann paid 90.00 of groceries for the three, Bob 12.00 of
+      taxi for Ann and Bob: Ann is owed 54.00, Bob owes 24.00 and Cy 30.00.

@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 type EntryOf = (args: string[], where: { at: string; sources: boolean }) => { file: string; args: string[] };
-type HelpOf = (args: string[]) => 'opspicy' | 'explorer' | 'serve' | 'version' | null;
-type HelpText = (asked: 'opspicy' | 'explorer' | 'serve' | 'version', version: string) => string;
+type HelpOf = (args: string[]) => 'opspicy' | 'explorer' | 'serve' | 'upgrade' | 'version' | null;
+type HelpText = (asked: 'opspicy' | 'explorer' | 'serve' | 'upgrade' | 'version', version: string) => string;
 // JavaScript with no declaration: named by its address, as Node finds it, and typed here.
 const { entryOf, helpOf } = (await import(new URL('../bin/entry.js', import.meta.url).href)) as { entryOf: EntryOf; helpOf: HelpOf };
 const { helpText } = (await import(new URL('../bin/help.js', import.meta.url).href)) as { helpText: HelpText };
@@ -27,6 +27,7 @@ test('the sub-command is the first argument or none, and is not handed on: each 
     [['a/suite', 'serve'], 'src/main.ts', ['a/suite', 'serve']],
     [['--check', 'explorer'], 'src/main.ts', ['--check', 'explorer']],
     [['serve', 'explorer'], 'src/explorer/serve.ts', ['explorer']],
+    [['upgrade', 'a/suite'], 'src/upgrade.ts', ['a/suite']],
     // What every object has is no sub-command.
     [['constructor'], 'src/main.ts', ['constructor']],
     [['Serve'], 'src/main.ts', ['Serve']],
@@ -58,6 +59,8 @@ test('the command says how it is used with nothing to do, or when asked, of the 
     [['a/suite', '--check', '--help'], 'opspicy'],
     [['help', 'serve'], 'serve'],
     [['help', 'explorer'], 'explorer'],
+    [['help', 'upgrade'], 'upgrade'],
+    [['upgrade', '--help'], 'upgrade'],
     [['help', 'nothing'], 'opspicy'],
     [['explorer', '--help'], 'explorer'],
     [['serve', 'a/suite', '--api', '-h'], 'serve'],
@@ -78,9 +81,10 @@ test('the command says how it is used with nothing to do, or when asked, of the 
 test('each help says every option and variable that what it helps reads', () => {
   const command = helpText('opspicy', '1.2.3');
   assert.match(command, /^opspicy 1\.2\.3: /);
-  for (const said of ['--check', '--fast', '--report=<file>', '--help', '--version', 'O=', 'METHOD=', 'CASE=', 'ROBUST=', 'FAILFAST=', 'FAST=', 'LOG_LEVEL=', 'opspicy explorer', 'opspicy serve', 'Exit status']) assert.ok(command.includes(said), said);
+  for (const said of ['--check', '--fast', '--report=<file>', '--help', '--version', 'O=', 'METHOD=', 'CASE=', 'ROBUST=', 'FAILFAST=', 'FAST=', 'LOG_LEVEL=', 'opspicy explorer', 'opspicy serve', 'opspicy upgrade', 'Exit status']) assert.ok(command.includes(said), said);
   const both = ['--report=<file>', '--name=<name>', '--version=<version>', '--runner=<command>', '--help'];
   for (const said of [...both, '--out=<file>']) assert.ok(helpText('explorer', '1.2.3').includes(said), `explorer ${said}`);
   for (const said of [...both, '--host=<host>', '--port=<port>', '--api']) assert.ok(helpText('serve', '1.2.3').includes(said), `serve ${said}`);
+  assert.match(helpText('upgrade', '1.2.3'), /^opspicy upgrade \[<suite>\]\n/);
   assert.equal(helpText('version', '1.2.3'), 'opspicy 1.2.3');
 });

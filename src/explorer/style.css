@@ -89,6 +89,12 @@ h3{font-size:15px;font-weight:600;margin:28px 0 8px}
 .meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 22px;margin:22px 0 0;font-size:15px}
 .meta dt{color:var(--muted)}.meta dd{margin:0;overflow-wrap:anywhere}
 .sub{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.prose{max-width:66ch;margin:14px 0 0;line-height:1.6}
+.prose p,.prose ul{margin:10px 0 0}.prose ul{padding-left:22px}.prose li{margin:4px 0}
+.prose h3{margin:22px 0 0;font-size:16px}
+.prose.lead p:first-child,.prose:not(.lead)>:first-child{margin-top:0}
+.how{max-width:66ch;margin-top:14px}
+.by{margin:12px 0 0;font-size:12px;color:var(--muted)}.by a{color:inherit}
 .page-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .fold-all{font-size:13px;color:var(--ink);background:none;border:1px solid var(--rule);border-radius:999px;padding:3px 12px;cursor:pointer;white-space:nowrap}
 .fold-all:hover{background:var(--hover)}

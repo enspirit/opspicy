@@ -74,7 +74,7 @@ test('the formaldefs are left out of the search when asked', () => {
 test('a scope keeps the kinds it names, and the results are by kind, in a fixed order, the best first', () => {
   const hits = find('board');
   assert.deepEqual(ranking.scoped(hits, 'Types').map((hit) => hit.entry.h), ['type-Board', 'type-Boards']);
-  assert.deepEqual(ranking.scoped(hits, 'Words').map((hit) => hit.entry.h), ['predicate-seesBoard']);
+  assert.deepEqual(ranking.scoped(hits, 'Definitions').map((hit) => hit.entry.h), ['predicate-seesBoard']);
   assert.equal(ranking.scoped(hits, 'All').length, 5);
   assert.deepEqual(ranking.scoped(find('tests'), 'Tests').map((hit) => hit.entry.h), ['tests']);
   assert.deepEqual(ranking.grouped(hits).map((group) => [group.kind, group.hits.map((hit) => hit.entry.h)]), [

@@ -13,9 +13,9 @@ import type { Suite } from '../src/suite.ts';
 import { AGENTS, BACKGROUNDS, actor, state } from './said.ts';
 
 const { model, problems: inModel } = modelOf({
-  agents: AGENTS,
-  backgrounds: BACKGROUNDS,
-  areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }],
+  agents: { agents: AGENTS },
+  backgrounds: { backgrounds: BACKGROUNDS },
+  areas: { areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }] },
   world: { actors: [actor('member', 'Member'), actor('visitor', 'Visitor', null)] },
   state: { state: [state('boards', 'GET /api/boards')] },
   words: [{ area: '_shared', conditions: [{ name: 'signed in', description: 'the requester is signed in', formaldef: 'boards != null', violated: 'as visitor -> 401 auth.signedOut' }] }, { area: 'boards', types: '# A board.\nBoard = { id: Int }' }],

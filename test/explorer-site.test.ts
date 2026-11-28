@@ -1,16 +1,19 @@
 // The explorer of a suite on disk: read from a directory made for the test, where every citizen
 // has a line, and written as the one document a file or a server gives.
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { documentAt, optionsOf } from '../src/explorer/site.ts';
+import { documentAt, nameOf, optionsOf } from '../src/explorer/site.ts';
 import { suiteOf } from './disk.ts';
 
 const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;
 
 const SUITE = suiteOf({
-  'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards.'),
-  'agents.yml': said('Member', 'Somebody who signed in.'),
-  'backgrounds.yml': said('test/base', 'An organisation, and its members.'),
+  'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards.'),
+  'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.'),
+  'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
   'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example, password: a-password }\n',
   'state.yml': `state:\n  - name: boards\n    description: The boards who looks sees.\n    formaldef: GET /api/boards -> Boards\nrelations:\n  - name: boards\n    description: The boards as they are kept.\n    table: boards\n    key: [id]\n    attributes: [name]\n`,
   '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n',
@@ -57,27 +60,27 @@ test('every row of a citizen says where the citizen is written: its file and its
   assert.deepEqual(rows.filter((row) => !/ data-source="[\w/.-]+\.(?:yml|elo):\d+"/.test(row)), []);
   const expected: [string, string][] = [
     ['id="function-board"', 'boards/functions.yml:1'],
-    ['id="words-function-board"', 'boards/functions.yml:1'],
+    ['id="definitions-function-board"', 'boards/functions.yml:1'],
     ['id="condition-_shared-conditions-1"', '_shared/conditions.yml:1'],
     ['id="type-Boards"', 'boards/types.elo:4'],
     ['id="clause-CreateBoard-ReqPre-2"', 'boards/operations/CreateBoard.yml:9'],
     ['id="case-CreateBoard-examples-1"', 'boards/operations/CreateBoard.yml:13'],
     ['id="case-CreateBoard-counterexamples-1"', 'boards/operations/CreateBoard.yml:21'],
     ['id="area-boards-op-CreateBoard"', 'boards/operations/CreateBoard.yml:1'],
-    ['id="home-area-boards"', 'areas.yml:3'],
+    ['id="home-area-boards"', 'areas.yml:4'],
     ['id="actor-member"', 'world.yml:2'],
     ['id="state-boards"', 'state.yml:2'],
     ['id="relation-boards"', 'state.yml:6'],
-    ['id="background-test-base"', 'backgrounds.yml:1'],
-    ['id="agents-agent-Member"', 'agents.yml:1'],
+    ['id="background-test-base"', 'backgrounds.yml:2'],
+    ['id="agents-agent-Member"', 'agents.yml:2'],
   ];
   for (const [address, source] of expected) assert.equal(sourceOf(address), source, address);
 });
 
 test('the page of a citizen says where it is written too', () => {
   assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards" data-source="boards\/operations\/CreateBoard\.yml:1">/);
-  assert.match(html, /<section class="page" id="area-boards" data-kind="Area" data-source="areas\.yml:3">/);
-  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents" data-source="agents\.yml:1">/);
+  assert.match(html, /<section class="page" id="area-boards" data-kind="Area" data-source="areas\.yml:4">/);
+  assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents" data-source="agents\.yml:2">/);
 });
 
 test('every link of the document leads somewhere, those inside Elo among them, and no address is given twice', () => {
@@ -93,4 +96,16 @@ test('the page says the name it was given, or that of its directory, and never w
   assert.match(html, /<script type="application\/json" id="meta">\{"name":"boards","version":"4f2c1ab","generated":"[^"]+","runner":"opspicy [^"]+","run":null\}<\/script>/);
   assert.match(documentAt({ ...optionsOf([SUITE]) }), /id="meta">\{"name":"opspicy-[^"]+","generated"/);
   assert.doesNotMatch(html, /a-password|m@x\.example/);
+});
+
+test('a specification that names its system is named after it, unless it is given a name: the page and the API it is served with say the same', () => {
+  const named = mkdtempSync(join(tmpdir(), 'opspicy-'));
+  cpSync(SUITE, named, { recursive: true });
+  writeFileSync(join(named, 'specification', 'system.yml'), 'name: Board keeper\ndescription: Boards of emails.\n');
+  assert.equal(nameOf(named), 'Board keeper');
+  assert.match(documentAt(optionsOf([named])), /id="meta">\{"name":"Board keeper","generated"/);
+  // Given a name, it keeps the notes under it, and goes by the name of its system still.
+  const given = documentAt(optionsOf([named, '--name=boards']));
+  assert.match(given, /id="meta">\{"name":"boards","generated"/);
+  assert.match(given, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>Board keeper<\/a>/);
 });

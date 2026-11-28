@@ -146,6 +146,7 @@ opspicy explorer [<suite>] [--report=<file>] [--out=explorer.html] [--name=<name
 opspicy serve [<suite>] [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080]
                                      # the same wiki, served read-only, re-read when the suite changes
 opspicy serve [<suite>] --api …      # the same, and it runs what its page asks: on this machine only
+opspicy upgrade [<suite>]            # rewrites a suite of an earlier opspicy, in place: CHANGELOG.md says what changed
 opspicy --version                    # the version, and so does -v
 ```
 
@@ -216,14 +217,16 @@ A directory: a `config.ts`, which says how the suite meets the system, and a `sp
 ```
 config.ts
 specification/
-  areas.yml  agents.yml  backgrounds.yml  state.yml  world.yml
+  system.yml  agents.yml  state.yml                              the system
+  areas.yml   and a directory per area, below                    the specification
+  world.yml   backgrounds.yml                                    testing
   _shared/        predicates.yml  functions.yml  conditions.yml  types.elo
   <area>/         predicates.yml  functions.yml  conditions.yml  types.elo
     operations/<Operation>.yml
     observations/<Observation>.yml
 ```
 
-Everything it says is a **citizen**: a name, a description, and for some a formaldef. **[`doc/suite.md`](doc/suite.md) is the reference**: [the metamodel](doc/suite.md#the-metamodel-citizens), [an operation's file](doc/suite.md#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it), [what a formaldef reads](doc/suite.md#a-formaldef), [the state and the world](doc/suite.md#the-state-and-the-world-stateyml-worldyml), [what an area says](doc/suite.md#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo), and [the configuration](doc/suite.md#the-configuration-configts).
+Everything it says is a **citizen**: a name, a description, and for some a formaldef. **[`doc/suite.md`](doc/suite.md) is the reference**: [the metamodel](doc/suite.md#the-metamodel-citizens), [an operation's file](doc/suite.md#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it), [what a formaldef reads](doc/suite.md#a-formaldef), [the files at the root, one section each](doc/suite.md#the-files-at-the-root-one-file-one-section), [what an area says](doc/suite.md#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo), and [the configuration](doc/suite.md#the-configuration-configts).
 
 ### The explorer
 
