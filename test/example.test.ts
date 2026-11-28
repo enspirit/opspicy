@@ -29,8 +29,9 @@ test('a run finds the cent an uneven split loses, and only there: every clause i
   assert.equal(code, 1, out);
   assert.deepEqual(out.match(/^ {2}✗ .*$/gm), ['  ✗ example: Ann pays a dinner for the three, which leaves a cent over']);
   assert.match(out, /✗ example: Ann pays a dinner .*\n +ReqPost "the balances still sum to zero" does not hold after the call\n/);
+  assert.match(out, /✓ counterexample: the amount is nothing {2}— for its type, ExpenseGiven\n/);
   assert.match(out, /3 operations, 1 observations, 16 cases: 15 pass, 1 fail/);
-  assert.match(out, /29 clauses: 28 checked, 1 told and not checked/);
+  assert.match(out, /27 clauses: 26 checked, 1 told and not checked/);
   assert.match(out, /\n0 gaps: /);
 });
 

@@ -10,7 +10,6 @@ DomPost:
   - (x) the expense is kept: expense(output.id) != null
 ReqPre:
   - (x) the requester is signed in
-  - (x) the amount is above zero: input.amount > 0
   - (x) it is shared among the group: count(input.sharedBy) > 0 && all(input.sharedBy, w ~> inTheGroup(w))
 ReqPost:
   - (x) it is one expense more, as given, paid by the requester: >-
@@ -36,8 +35,10 @@ examples:
     then: 201
 
 counterexamples:
+  # What is not an ExpenseGiven is refused, as every operation refuses what is not of its type:
+  # this one is said, to show it refused where it matters most.
   - when: the amount is nothing
-    for: the amount is above zero
+    for: ExpenseGiven
     given: test/base, as ann
     input: { label: Nothing, amount: 0, sharedBy: [ann, bob] }
     then: 400 expenses.amountNotPositive
