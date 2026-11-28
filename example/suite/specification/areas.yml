@@ -1,4 +1,4 @@
 - name: _shared
   description: What every area says.
-- name: boards
-  description: The boards.
+- name: expenses
+  description: What the group spends, and who owes whom.

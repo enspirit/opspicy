@@ -1,0 +1,18 @@
+# Somebody of the group, by their name.
+Who = String
+# What somebody paid for the group, in cents.
+Expense = { id: Int, label: String, amount: Int, paidBy: Who, sharedBy: [Who] }
+# What the group spent.
+Expenses = [Expense]
+# What is paid, for whom.
+ExpenseGiven = { label: String, amount: Int, sharedBy: [Who] }
+# The number of an expense.
+ExpenseId = { id: Int }
+# What one is owed, in cents; below zero, what one owes.
+Balance = { who: Who, balance: Int }
+# Who is owed what.
+Balances = [Balance]
+# What is paid back, to whom.
+Repayment = { to: Who, amount: Int }
+# What was paid back, by whom, to whom.
+Repaid = { from: Who, to: Who, amount: Int }

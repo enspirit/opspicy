@@ -1,8 +1,16 @@
 actors:
-  - name: member
-    description: A member.
+  - name: ann
+    description: Ann, of the group.
     is: Member
-    with: { name: member, pass: s3cret-of-member }
+    with: { name: ann, password: ann-s3cret }
+  - name: bob
+    description: Bob, of the group.
+    is: Member
+    with: { name: bob, password: bob-s3cret }
+  - name: cy
+    description: Cy, of the group.
+    is: Member
+    with: { name: cy, password: cy-s3cret }
   - name: visitor
     description: Nobody in particular.
     is: Visitor

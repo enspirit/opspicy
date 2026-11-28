@@ -1,5 +1,5 @@
 - name: Visitor
   description: Anybody.
 - name: Member
-  description: Somebody who signed in.
+  description: One of the group, signed in.
   is: Visitor

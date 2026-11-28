@@ -1,6 +1,6 @@
 {
-  "name": "boards-suite",
+  "name": "splitter-suite",
   "private": true,
-  "description": "The specification of the keeper of boards. No dependency: opspicy runs it",
+  "description": "The specification of the splitter of shared expenses. No dependency: opspicy runs it",
   "type": "module"
 }

@@ -1,0 +1,46 @@
+name: SettleUp
+description: A member pays back some of what they owe, to somebody who is owed.
+agent: Member
+entry: POST /api/settlements
+input: Repayment
+output: Repaid
+DomPre:
+  - (x) the requester has a debt: owed(me) < 0
+DomPost:
+  - (x) the debt of the requester is smaller: owed(me) > old.owed(me)
+ReqPre:
+  - (x) the requester is signed in
+  - (x) the amount is above zero: input.amount > 0
+  - (x) the requester owes at least that much: owed(me) + input.amount <= 0
+  - (x) whom it is paid to is owed at least that much: owed(input.to) >= input.amount
+ReqPost:
+  - (x) the requester owes that much less: owed(me) == old.owed(me) + input.amount
+  - (x) whom it is paid to is owed that much less: owed(input.to) == old.owed(input.to) - input.amount
+  - (x) the balances still sum to zero: balanced
+  - (x) it is no expense: expenses == old.expenses
+examples:
+  - when: Bob pays Ann back all that Bob owes
+    given: test/base, as bob
+    input: { to: ann, amount: 2400 }
+    then: 201
+    and:
+      - Bob is square: owed('bob') == 0
+
+counterexamples:
+  - when: Bob pays Ann nothing
+    for: the amount is above zero
+    given: test/base, as bob
+    input: { to: ann, amount: 0 }
+    then: 400 settlements.amountNotPositive
+
+  - when: Bob pays Ann more than Bob owes
+    for: the requester owes at least that much
+    given: test/base, as bob
+    input: { to: ann, amount: 3000 }
+    then: 400 settlements.moreThanOwed
+
+  - when: Cy pays Bob, who is owed nothing
+    for: whom it is paid to is owed at least that much
+    given: test/base, as cy
+    input: { to: bob, amount: 1000 }
+    then: 400 settlements.notOwed

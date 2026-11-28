@@ -66,10 +66,10 @@ jobs:
       - run: docker build -t enspirit/opspicy:ci .
       - name: The suite of the example is read, and what of it is code is type-checked
         run: docker run --rm -v "$PWD/example/suite":/suite:ro enspirit/opspicy:ci sh -c 'opspicy --check && tsc -p .'
-      - name: It is run against the keeper of boards, and its one fault is found
+      - name: It is run against the splitter, and its one fault is found
         run: |
-          docker run --rm -v "$PWD/example":/example:ro -e BOARDS_API=http://127.0.0.1:4000 -e BOARDS_MAY_BE_EMPTIED=yes enspirit/opspicy:ci sh -c '
-            node /example/keeper.ts 4000 & sleep 2
+          docker run --rm -v "$PWD/example":/example:ro -e SPLITTER_API=http://127.0.0.1:4000 -e SPLITTER_MAY_BE_EMPTIED=yes enspirit/opspicy:ci sh -c '
+            node /example/splitter.ts 4000 & sleep 2
             opspicy /example/suite --report=/tmp/last.json; status=$?
             opspicy explorer /example/suite --report=/tmp/last.json --out=/tmp/explorer.html
             test "$status" -eq 1'

@@ -1,7 +1,7 @@
 // The system the tests run a suite against, and the suite that specifies it: those of boards/, a
-// keeper of boards small enough to bend a case at a time, apart from the example of the README.
-// The suite is copied to a directory made for the test, since a served explorer writes a review
-// beside the specification.
+// keeper of boards small enough to bend a case at a time. The example of the README is another
+// system (example/), which test/example.test.ts runs as a reader does. The suite is copied to a directory made for the
+// test, since a served explorer writes a review beside the specification.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
