@@ -7,7 +7,7 @@ import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, Type } from '../suite.ts';
+import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
 import { refsOf } from './elo.ts';
 import type { Refs } from './elo.ts';
 
@@ -54,6 +54,10 @@ export interface RunView {
 }
 
 export interface Wiki {
+  /** What the specified system is called. */
+  system: System;
+  /** What each file at the root says of its section, in Markdown. */
+  descriptions: Model['descriptions'];
   problems: string[];
   areas: AreaView[];
   operations: OperationView[];
@@ -69,6 +73,8 @@ export interface Wiki {
   /** What a name in a formaldef leads to: the anchors of the citizens, by name. */
   refs: Refs;
   run: RunView | null;
+  /** What each type is to the system, as what is written says: what a state tells, what an operation exchanges, or other data. */
+  typeKinds: Map<string, TypeKind>;
 }
 
 /** A name, made safe for an anchor, as the suite is read to have no two at one (addresses.ts); and the anchor of a citizen of a kind: `predicate-seesBoard`. */
@@ -122,11 +128,28 @@ function areasOf(suite: Suite, operations: OperationView[]): AreaView[] {
   }));
 }
 
+/** What a type is to the system: what a state tells, or an item of it; what an operation exchanges; or other data. */
+export type TypeKind = 'state' | 'message' | 'data';
+
+/**
+ * The kind of each type, from what is written and nothing else: a type `state.yml` says a state
+ * tells, or the items of one that is a list (`Expense` of `Expenses = [Expense]`), is a state
+ * type; a type an operation names as its input or its output, and no state tells, is a message.
+ */
+function typeKindsOf(model: Model, operations: Operation[]): Map<string, TypeKind> {
+  const itemOf = (name: string): string | undefined => /^\[\s*(\w+)\s*\]$/.exec(model.types.find((one) => one.name === name)?.formaldef.trim() ?? '')?.[1];
+  const told = new Set(model.state.flatMap((one) => (one.type ? [one.type, itemOf(one.type) ?? one.type] : [])));
+  const exchanged = new Set(operations.flatMap((one) => [one.input, one.output]).filter((one): one is string => Boolean(one)));
+  return new Map(model.types.map((one) => [one.name, told.has(one.name) ? 'state' : exchanged.has(one.name) ? 'message' : 'data']));
+}
+
 /** The wiki of a suite, and of its last run when there is one. */
 export function wikiOf(suite: Suite, report: Report | null): Wiki {
   const { model } = suite;
   const operations = suite.operations.map((operation) => operationView(operation, suite, report)).sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
   return {
+    system: model.system,
+    descriptions: model.descriptions,
     problems: suite.problems,
     areas: areasOf(suite, operations),
     operations,
@@ -139,6 +162,7 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
     worldKeys: Object.keys(model.world),
     refs: refsOf(model),
     run: report ? runOf(report, operations) : null,
+    typeKinds: typeKindsOf(model, suite.operations),
   };
 }
 

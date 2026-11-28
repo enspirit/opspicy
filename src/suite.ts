@@ -152,7 +152,20 @@ export interface Definition extends Citizen {
 }
 
 /** What the operations of a suite are said of, and what they are said with. */
+/** The files at the root of a specification: each the home of one section of the explorer, which its `description` leads. */
+export type Home = 'system' | 'areas' | 'agents' | 'state' | 'world' | 'backgrounds';
+
+/** What the specified system is called, from `system.yml`. What it is, is its description. */
+export interface System {
+  name?: string;
+  source?: string;
+}
+
 export interface Model {
+  /** What the specified system is called. */
+  system: System;
+  /** What each file at the root says of its section, in the words of the domain, in Markdown: what the system is, who uses it, what it keeps. */
+  descriptions: Partial<Record<Home, string>>;
   areas: Area[];
   agents: Agent[];
   backgrounds: Background[];
@@ -179,7 +192,7 @@ export interface Suite {
 }
 
 /** A suite that says nothing. */
-export const NOTHING_SAID: Model = { areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
+export const NOTHING_SAID: Model = { system: {}, descriptions: {}, areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
 
 /** Two sentences are the same whatever their case and spacing. */
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);

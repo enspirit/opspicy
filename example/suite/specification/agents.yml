@@ -1,5 +1,6 @@
-- name: Visitor
-  description: Anybody.
-- name: Member
-  description: One of the group, signed in.
-  is: Visitor
+agents:
+  - name: Visitor
+    description: Anybody.
+  - name: Member
+    description: One of the group, signed in.
+    is: Visitor

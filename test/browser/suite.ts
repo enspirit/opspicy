@@ -85,9 +85,9 @@ const REPORT = {
 /** The suite, on disk. */
 export const suiteHere = (): string =>
   suiteOf({
-    'areas.yml': said('_shared', 'What every area says.') + said('boards', 'The boards of a member.') + said('members', 'Who is a member.'),
-    'agents.yml': said('Member', 'Somebody who signed in.') + said('Visitor', 'Somebody who did not.'),
-    'backgrounds.yml': said('test/base', 'An organisation, and its members.'),
+    'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards of a member.') + said('members', 'Who is a member.'),
+    'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.') + said('Visitor', 'Somebody who did not.'),
+    'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
     'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example, password: a-password }\n  - name: visitor\n    description: Somebody not signed in.\n    is: Visitor\n',
     'state.yml': 'state:\n  - name: boards\n    description: The boards who looks sees.\n    formaldef: GET /api/boards -> Boards\n  - name: members\n    description: The members who looks sees.\n    formaldef: GET /api/members -> Owner\nrelations:\n  - name: boards\n    description: The boards as they are kept.\n    table: boards\n    key: [id]\n    attributes: [name]\n',
     '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n  violated: as visitor -> 401 auth.signedOut\n',

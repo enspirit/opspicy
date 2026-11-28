@@ -34,13 +34,13 @@ test('the ƒ of a row does the same, and its aria-expanded follows', async () =>
 });
 
 test('a click on a link inside a row does not open its formaldef', async () => {
-  await use().open('words');
+  await use().open('definitions');
   // The link would lead away: it is stopped on its way, so that only what the row does with the click is seen.
-  await use().page.evaluate(() => document.querySelector('#words-function-board a')!.addEventListener('click', (event) => event.preventDefault()));
-  await use().page.locator('#words-function-board a').first().click();
-  assert.deepEqual(await opened('words'), []);
-  await use().page.locator('#words-function-board td').nth(1).click();
-  assert.deepEqual(await opened('words'), ['words-function-board']);
+  await use().page.evaluate(() => document.querySelector('#definitions-function-board a')!.addEventListener('click', (event) => event.preventDefault()));
+  await use().page.locator('#definitions-function-board a').first().click();
+  assert.deepEqual(await opened('definitions'), []);
+  await use().page.locator('#definitions-function-board td').nth(1).click();
+  assert.deepEqual(await opened('definitions'), ['definitions-function-board']);
 });
 
 test('the button of a table shows the formaldefs of that table only', async () => {
@@ -76,17 +76,18 @@ test('"Formal definitions" and "d" show every formaldef of every page, and the c
   assert.deepEqual(await opened('types'), []);
 });
 
-test('a row of a listing (Words, Types) shows its formaldef in place, with the address unchanged', async () => {
+test('a row of a listing (Formal definitions, Types) shows its formaldef in place, with the address unchanged', async () => {
   await use().open('types');
   await use().page.locator('#types-type-Owner td').nth(1).click();
   assert.deepEqual(await opened('types'), ['types-type-Owner']);
   await use().page.locator('#types-type-Count .rb.fd').click();
-  assert.deepEqual(await opened('types'), ['types-type-Count', 'types-type-Owner']);
+  // In the order of the page: state types, message types, then other data.
+  assert.deepEqual(await opened('types'), ['types-type-Owner', 'types-type-Count']);
   assert.equal(await hash(), '#types');
-  await use().go('words');
-  await use().page.locator('#words-predicate-ownsBoard td').nth(1).click();
-  assert.deepEqual(await opened('words'), ['words-predicate-ownsBoard']);
-  assert.equal(await hash(), '#words');
+  await use().go('definitions');
+  await use().page.locator('#definitions-predicate-ownsBoard td').nth(1).click();
+  assert.deepEqual(await opened('definitions'), ['definitions-predicate-ownsBoard']);
+  assert.equal(await hash(), '#definitions');
 });
 
 test('a row reached by its address is open', async () => {

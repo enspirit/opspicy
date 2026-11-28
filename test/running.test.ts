@@ -28,7 +28,7 @@ test('no Background is set where the configuration does not say, as true, that t
 });
 
 test('the world a formaldef reads names who calls by the name the world gives them, whatever they sign in with', () => {
-  const byName = modelOf({ agents: AGENTS, backgrounds: BACKGROUNDS, world: { actors: [actor('member', 'Member', { name: 'milo', pass: 'p' }), actor('visitor', 'Visitor', null)], token: 't' } }).model;
+  const byName = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', { name: 'milo', pass: 'p' }), actor('visitor', 'Visitor', null)], token: 't' } }).model;
   const as = (name: string): unknown => worldOf(byName, { ...operation.cases[0]!, given: { seed: 'test/base', actor: name } });
   assert.deepEqual(as('member'), { token: 't', actors: { member: { name: 'milo', pass: 'p' }, visitor: null }, requester: { name: 'member', pass: 'p' } });
   assert.deepEqual((as('visitor') as { requester: unknown }).requester, { name: 'visitor' });

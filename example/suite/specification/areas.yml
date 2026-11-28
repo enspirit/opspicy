@@ -1,4 +1,5 @@
-- name: _shared
-  description: What every area says.
-- name: expenses
-  description: What the group spends, and who owes whom.
+areas:
+  - name: _shared
+    description: What every area says.
+  - name: expenses
+    description: What the group spends, and who owes whom.

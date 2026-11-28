@@ -10,7 +10,8 @@ Usage:
   opspicy <suite> [options]              run a suite against the system it specifies
   opspicy explorer [<suite>] [options]   write the suite's explorer, one HTML file
   opspicy serve [<suite>] [options]      serve the suite's explorer over HTTP
-  opspicy help [explorer | serve]        show this help, or that of a sub-command
+  opspicy upgrade [<suite>]              rewrite a suite written for an earlier opspicy
+  opspicy help [explorer | serve | upgrade]   show this help, or that of a sub-command
 
 A suite is a directory holding a config.ts and a specification/. Given options only,
 the suite is the current directory: \`opspicy --check\` reads the one you are in.
@@ -89,12 +90,24 @@ Example:
 
 Documentation: ${DOCUMENTATION}/blob/main/doc/explorer.md`;
 
-const TEXTS = { opspicy: OPSPICY, explorer: EXPLORER, serve: SERVE };
+const UPGRADE = `opspicy upgrade [<suite>]
+
+Rewrites, in place, the files of a suite written for an earlier opspicy in the form this one
+reads, and says what it changed: comments, order and quotes are kept. Run again, it finds
+nothing to do. The suite is the current directory when none is named. Commit before, and
+read the difference after.
+
+From 0.2: areas.yml, agents.yml and backgrounds.yml, a list each, become a map of their
+description and their list.
+
+Documentation: ${DOCUMENTATION}/blob/main/CHANGELOG.md`;
+
+const TEXTS = { opspicy: OPSPICY, explorer: EXPLORER, serve: SERVE, upgrade: UPGRADE };
 
 /**
  * What is printed for what helpOf (entry.js) found asked.
  *
- * @param {'opspicy' | 'explorer' | 'serve' | 'version'} asked
+ * @param {'opspicy' | 'explorer' | 'serve' | 'upgrade' | 'version'} asked
  * @param {string} version the version of the package
  * @returns {string}
  */
