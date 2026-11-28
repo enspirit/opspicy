@@ -1,6 +1,6 @@
 # A suite
 
-What a suite of specifications is made of: its files, the notation they are written in, and how it meets the system it specifies. What runs it, and how a case runs, is in the [README](../README.md).
+What a suite of specifications is made of: its files, the notation they are written in, and how it meets the system it specifies. What runs it, and how a case runs, is in the [README](../README.md); what opspicy computes from what a suite says, rather than reads in it, is in [What opspicy derives](derived.md).
 
 A suite is a directory. What it says is in its `specification/`, apart from how it is run, and by area: what an area says is beside its operations.
 
@@ -186,7 +186,7 @@ Each file at the root of `specification/` is the home of one section of [the exp
 | `world.yml` | `description` | `actors`, and what else the runner knows | **Testing**: World |
 | `backgrounds.yml` | `description` | `backgrounds` | Testing: Backgrounds |
 
-The directories are the areas, a page each, with their operations: **The specification**, what the software must do, apart from **The system**, the domain it acts in, as KAOS sets them apart. Two sections of the explorer are no file's: **Formal definitions** and **Types** are indexes, of the predicates, the functions, the conditions and the types every area declares. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its area: what a type means is said by the comment above it, `# An amount, in cents, above zero.`. The Types index sets them apart by what is written of them: a **state type** is what `state.yml` says a state tells, or an item of one that is a list (`Expense` of `Expenses = [Expense]`); a **message type** is what an operation is given or answers, and no state tells; the rest is **other data**.
+The directories are the areas, a page each, with their operations: **The specification**, what the software must do, apart from **The system**, the domain it acts in, as KAOS sets them apart. Two sections of the explorer are no file's: **Formal definitions** and **Types** are indexes, of the predicates, the functions, the conditions and the types every area declares. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its area: what a type means is said by the comment above it, `# An amount, in cents, above zero.`. The Types index sets state types, message types and other data apart, by what `state.yml` and the operations say of each type: [the rule](derived.md#the-kind-of-a-type) is with every other that opspicy derives.
 
 Who writes a specification and who reads it go by the same structure. The explorer only sets its sections in two chapters for its two readers, as the files are: **The system**, what anybody reading about the software wants, and **Testing**, what the runner needs and who runs it reads, apart.
 
