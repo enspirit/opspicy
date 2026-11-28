@@ -77,7 +77,6 @@ AddExpense — Member · POST /api/expenses · expenses/operations/AddExpense.ym
   DomPre  · the expense is not kept yet  (told, not checked)
   DomPost ✓ the expense is kept
   ReqPre  ✓ the requester is signed in
-  ReqPre  ✓ the amount is above zero
   ReqPre  ✓ it is shared among the group
   ReqPost ✓ it is one expense more, as given, paid by the requester
   ReqPost ✓ the balances still sum to zero
@@ -86,7 +85,7 @@ AddExpense — Member · POST /api/expenses · expenses/operations/AddExpense.ym
   ✓ example: Bob pays a lunch for the three, which splits evenly
   ✗ example: Ann pays a dinner for the three, which leaves a cent over
       ReqPost "the balances still sum to zero" does not hold after the call
-  ✓ counterexample: the amount is nothing  — for "the amount is above zero"
+  ✓ counterexample: the amount is nothing  — for its type, ExpenseGiven
   ✓ counterexample: it is shared with somebody out of the group  — for "it is shared among the group"
   ✓ counterexample: called as visitor  — for "the requester is signed in"  [from a condition]
 ```
@@ -95,7 +94,7 @@ Its four specifications are small. Each operation says first the transition it m
 
 | | Its transition | What the rules demand of it |
 | --- | --- | --- |
-| [`AddExpense`](example/suite/specification/expenses/operations/AddExpense.yml) | The expense is not kept yet; then it is. | An amount above zero, shared among the group. It is one expense more, as given; each who shares it owes their share more, to the cent; nobody else's balance moves; another member sees it too. |
+| [`AddExpense`](example/suite/specification/expenses/operations/AddExpense.yml) | The expense is not kept yet; then it is. | Shared among the group; an amount above zero, which its type says, `Int(c \| c > 0)`, and a counterexample `for` the type shows refused. It is one expense more, as given; each who shares it owes their share more, to the cent; nobody else's balance moves; another member sees it too. |
 | [`SettleUp`](example/suite/specification/expenses/operations/SettleUp.yml) | The requester has a debt; then a smaller one. | The requester owes at least the amount, and whom it is paid to is owed at least that much: constraints on the state, not on the input. Both balances move by exactly that much, and no expense is made. |
 | [`RemoveExpense`](example/suite/specification/expenses/operations/RemoveExpense.yml) | The expense is kept; then it is not. | Only who paid it, and who shared it owes their share less. |
 | [`ListBalances`](example/suite/specification/expenses/observations/ListBalances.yml) | None: an observation makes no transition. | What it tells is the state, and sums to zero. |

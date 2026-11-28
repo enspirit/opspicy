@@ -10,7 +10,6 @@ DomPost:
   - (x) the debt of the requester is smaller: owed(me) > old.owed(me)
 ReqPre:
   - (x) the requester is signed in
-  - (x) the amount is above zero: input.amount > 0
   - (x) the requester owes at least that much: owed(me) + input.amount <= 0
   - (x) whom it is paid to is owed at least that much: owed(input.to) >= input.amount
 ReqPost:
@@ -28,7 +27,7 @@ examples:
 
 counterexamples:
   - when: Bob pays Ann nothing
-    for: the amount is above zero
+    for: Repayment
     given: test/base, as bob
     input: { to: ann, amount: 0 }
     then: 400 settlements.amountNotPositive
