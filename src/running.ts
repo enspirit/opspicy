@@ -11,6 +11,7 @@
 import { Unrunnable, unrun, whole } from './finding.ts';
 import type { Finding } from './finding.ts';
 import { inputMisfit, judge } from './judging.ts';
+import { observedIn } from './reach.ts';
 import type { Meaning } from './meaning.ts';
 import { addressed, queryOf } from './notation.ts';
 import { witnessesOf } from './planning.ts';
@@ -131,15 +132,17 @@ async function run(reach: Reach, model: Model, meaning: Meaning, operation: Oper
   await heard.step({ doing: 'sets the Background', seed: kase.given.seed }, () => reach.config.background(kase.given.seed));
   const { requester, witnesses } = await browsers(reach, callers, origin, heard);
   const world = worldOf(model, kase);
+  // The fast run observes what the operation monitors and controls; the complete run, every state.
+  const only = reach.relations ? undefined : observedIn(operation.reach, model.state.map((one) => one.name));
   heard.doing('observes, before');
-  const before = await observe(reach, model, requester, witnesses);
+  const before = await observe(reach, model, requester, witnesses, only);
   const input = typeof kase.input === 'string' ? meaning.value(kase.input, { before, world }, 'given') : kase.input;
   heard.doing('calls');
   const answer = await call(requester, operation, input);
   // What an operation starts and does not wait for is part of what it brings about: the state is observed once it is done.
   if (operation.entry.method !== 'GET' && answer.status < 400) await rested(reach, heard);
   heard.doing('observes, after');
-  const after = await observe(reach, model, requester, witnesses);
+  const after = await observe(reach, model, requester, witnesses, only);
   return [...inputMisfit(operation, kase, input, meaning), ...judge(operation, kase, { input, world, before, after, status: answer.status, body: answer.body }, meaning, reach.config.refusal)];
 }
 

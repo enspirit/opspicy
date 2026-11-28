@@ -139,11 +139,12 @@ async function seenBy(model: Model, theirs: Browser): Promise<State> {
   return seen;
 }
 
-/** The state, now: as the requester sees it, as the witnesses do, and the relations of the database. */
-export async function observe(reach: Reach, model: Model, requester: Browser, witnesses: Record<string, Browser>): Promise<State> {
-  const state = await seenBy(model, requester);
+/** The state, now: as the requester sees it, as the witnesses do, and the relations of the database; only the states named, when some are. */
+export async function observe(reach: Reach, model: Model, requester: Browser, witnesses: Record<string, Browser>, only?: string[]): Promise<State> {
+  const observed = only ? { ...model, state: model.state.filter((one) => only.includes(one.name)) } : model;
+  const state = await seenBy(observed, requester);
   const others: State = {};
-  for (const [name, theirs] of Object.entries(witnesses)) others[name] = await seenBy(model, theirs);
+  for (const [name, theirs] of Object.entries(witnesses)) others[name] = await seenBy(observed, theirs);
   const db: State = {};
   for (const relation of model.relations) db[relation.name] = reach.database && reach.relations ? await tuples(reach.database, relation) : null;
   return { ...state, seenBy: others, db };

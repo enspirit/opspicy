@@ -84,8 +84,8 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 ### The fast run
 
 - **From:** the marks of the clauses.
-- **Rule:** in the fast run, a clause marked `(+)` is told and not checked, as if it had no formaldef; every other clause is checked as in the complete run. No relation is read, so "nothing changed" is said of the routes of the state alone.
-- **Code:** `mustOnly` in [`src/planning.ts`](../src/planning.ts).
+- **Rule:** in the fast run, a clause marked `(+)` is told and not checked, as if it had no formaldef; every other clause is checked as in the complete run. No relation is read, so "nothing changed" is said of the routes of the state alone. And each case observes, before and after the call, only the states [its operation monitors and controls](#what-an-operation-monitors-and-controls), which hold every state its formaldefs read: every state, when one of them reads what was observed whole (`nothingChanged`, or `_` handed on to something). So "nothing changed" and [what it may change](#what-an-operation-may-change) are said, in the fast run, of those states alone: a run is as long as what each operation touches, and not as the whole system. The complete run observes every state, for every case.
+- **Code:** `mustOnly` in [`src/planning.ts`](../src/planning.ts), `observedIn` in [`src/reach.ts`](../src/reach.ts), its use in [`src/running.ts`](../src/running.ts).
 
 ### Gaps
 

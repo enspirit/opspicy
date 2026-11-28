@@ -125,7 +125,7 @@ Nothing is instrumented: a precondition is never *made* to hold. A case chooses 
 | | Checks | Reads |
 | --- | --- | --- |
 | **complete** | Every clause that has a formaldef. | The routes of the state, and the relations of the database. |
-| **fast** (`--fast`) | What must hold: every clause but those marked `(+)`, which it tells. | The routes of the state, and no relation. "Nothing changed" is then said of the routes alone. What the configuration's `atRest` asks of the database is still asked. |
+| **fast** (`--fast`) | What must hold: every clause but those marked `(+)`, which it tells. | Of the routes of the state, those [each operation monitors and controls](doc/derived.md#the-fast-run), and no relation: a run is as long as what the operations touch. "Nothing changed" is then said of those routes alone. What the configuration's `atRest` asks of the database is still asked. |
 
 The fast run is the system as a black box: it passes whatever the schema is, so it is the one that must stay as it is when the system is rebuilt inside. A clause that reads the database is checked in the complete run only, and [says so](doc/suite.md#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it).
 
