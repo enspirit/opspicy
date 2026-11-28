@@ -152,7 +152,30 @@ export interface Definition extends Citizen {
 }
 
 /** What the operations of a suite are said of, and what they are said with. */
+/**
+ * What the specified system is, in its own words, from `system.yml`: what the explorer is named
+ * after, and what its pages say of the domain before they say how opspicy reads it. Each text is
+ * Markdown, and each is optional; the glossary is the terms of the domain, citizens.
+ */
+export interface System {
+  name?: string;
+  description?: string;
+  /** What it is for, and how it goes: the overview. */
+  about?: string;
+  /** Who uses it: beside the agents and the actors. */
+  agents?: string;
+  /** What its data means: beside the types. */
+  types?: string;
+  /** What it keeps: beside the state. */
+  state?: string;
+  /** Its terms, each a name and what it means. */
+  glossary: Citizen[];
+  source?: string;
+}
+
 export interface Model {
+  /** What the specified system is, in its own words. */
+  system: System;
   areas: Area[];
   agents: Agent[];
   backgrounds: Background[];
@@ -179,7 +202,7 @@ export interface Suite {
 }
 
 /** A suite that says nothing. */
-export const NOTHING_SAID: Model = { areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
+export const NOTHING_SAID: Model = { system: { glossary: [] }, areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
 
 /** Two sentences are the same whatever their case and spacing. */
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);

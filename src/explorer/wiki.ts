@@ -7,7 +7,7 @@ import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, Type } from '../suite.ts';
+import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, System, Type } from '../suite.ts';
 import { refsOf } from './elo.ts';
 import type { Refs } from './elo.ts';
 
@@ -54,6 +54,8 @@ export interface RunView {
 }
 
 export interface Wiki {
+  /** What the specified system is, in its own words. */
+  system: System;
   problems: string[];
   areas: AreaView[];
   operations: OperationView[];
@@ -127,6 +129,7 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
   const { model } = suite;
   const operations = suite.operations.map((operation) => operationView(operation, suite, report)).sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
   return {
+    system: model.system,
     problems: suite.problems,
     areas: areasOf(suite, operations),
     operations,

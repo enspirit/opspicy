@@ -7,6 +7,7 @@ A suite is a directory. What it says is in its `specification/`, apart from how 
 ```
 config.ts                       how the suite meets the system
 specification/
+  system.yml                    what the specified system is, in its own words (optional)
   areas.yml                     the areas: a directory each
   agents.yml                    who performs the operations
   backgrounds.yml               where a case starts
@@ -38,6 +39,7 @@ A citizen also knows where it is written: its file, from the specification, and 
 
 | Citizen | Written in | Its formaldef | Its kind adds |
 | --- | --- | --- | --- |
+| **term** | `system.yml`, under `glossary` | | |
 | **area** | `areas.yml` | | |
 | **agent** | `agents.yml` | | `is`: another agent it also is |
 | **Background** | `backgrounds.yml` | | |
@@ -171,6 +173,37 @@ A name that names nothing at its moment keeps the file from being read: a state 
 So does a member that no type has, where the suite says the type: of `input` and `output`, which are of the types the operation names; of a state that says its type; of a row of `db`, which has the columns `state.yml` reads. `board(output.id).nam`, `old.me.rol` and `any(seenBy.admin.members, m ~> m.emial == …)` are not read. What has no type is not checked: a state without one, `world`, what a function is given (`withId(boards, 1).nam` is read).
 
 A member of something absent is `null`, not an error. `fetch(record, 'key')` reads a key that is not a name, and `fetch(record, [key])` one that is only known when the expression is applied.
+
+## What the system is: `system.yml`
+
+Everything else a specification says, it says in opspicy's terms: operations, clauses, cases, a state that routes tell. `system.yml` is where it says what the specified software is about, in the words of its domain and for whoever reads it first: what it is for, who uses it, what its data means, what it keeps, and the terms it is spoken of with. Nothing in it is checked, and nothing is run from it: [the explorer](explorer.md) is named after the system, and leads its pages with it. The file is optional, and so is each of its keys.
+
+```yaml
+name: Splitter
+description: A group's shared expenses, and who owes whom.
+about: |
+  Friends on a trip, flatmates, a team at lunch: somebody pays for some of the group, and the
+  others owe them a share. […]
+
+  - Whoever pays [adds an expense](#op-AddExpense): an amount, and who shares it.
+agents: |
+  The members of a group, who sign in with their name. […]
+glossary:
+  - name: balance
+    description: What a member is owed, or, below zero, what they owe.
+```
+
+| Key | Says | Shown |
+| --- | --- | --- |
+| `name` | The name of the system. | As the name of the explorer, and of the specification when it is given none (`--name=`): the notes of a reader are kept under it. |
+| `description` | What it is, in a sentence. | Under its name, on the overview. |
+| `about` | What it is for, and how it goes: its main operations and its rules, in prose. | On the overview. |
+| `agents` | Who uses it. | First on Agents and actors. |
+| `types` | What its data means: units, names, what may be below zero. | First on Types. |
+| `state` | What it keeps, and what follows from what. | First on State and world. |
+| `glossary` | Its **terms**, a list of citizens: each a name and what it means. | First on Words, each at an address of its own, `#term-balance`, which the search finds. |
+
+The texts are in Markdown: paragraphs, lists, headings, `code`, **strong**, *emphasis*, and links to a page of the explorer, `[adds an expense](#op-AddExpense)`, or to the web. Anything else is shown as text, and no HTML of the file reaches the page. A description and a term say one line of it.
 
 ## What a suite says of itself: `areas.yml`, `agents.yml`, `backgrounds.yml`
 

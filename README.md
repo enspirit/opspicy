@@ -216,7 +216,7 @@ A directory: a `config.ts`, which says how the suite meets the system, and a `sp
 ```
 config.ts
 specification/
-  areas.yml  agents.yml  backgrounds.yml  state.yml  world.yml
+  system.yml  areas.yml  agents.yml  backgrounds.yml  state.yml  world.yml
   _shared/        predicates.yml  functions.yml  conditions.yml  types.elo
   <area>/         predicates.yml  functions.yml  conditions.yml  types.elo
     operations/<Operation>.yml

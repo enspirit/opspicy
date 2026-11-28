@@ -85,13 +85,14 @@ export function reportAt(file: string | undefined): Report | null {
   return report;
 }
 
-/** The name of a suite, when it is given none: that of its directory. */
-export const nameOf = (suite: string): string => basename(resolve(suite));
+/** The name of a suite, when it is given none: that of the system its specification names, or of its directory. The page and its API say the same: the notes of one are kept under it. */
+export const nameOf = (suite: string): string => suiteAt(suite).model.system.name ?? basename(resolve(suite));
 
 /** The whole wiki, as one HTML document, written now. */
 export function documentAt({ suite, report, name, version, runner }: Options): string {
-  const about = { name: name ?? nameOf(suite), version, generated: new Date().toISOString(), runner: runner ?? `opspicy ${suite}` };
-  return documentOf(wikiOf(suiteAt(suite), reportAt(report)), dressHere(), about);
+  const read = suiteAt(suite);
+  const about = { name: name ?? read.model.system.name ?? basename(resolve(suite)), version, generated: new Date().toISOString(), runner: runner ?? `opspicy ${suite}` };
+  return documentOf(wikiOf(read, reportAt(report)), dressHere(), about);
 }
 
 /**

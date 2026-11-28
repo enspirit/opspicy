@@ -1,6 +1,6 @@
 # The explorer
 
-A wiki of a suite, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one).
+A wiki of a suite, named after the system it specifies when its [`system.yml`](suite.md#what-the-system-is-systemyml) names one, in two parts that never mix: the **specification** (what the suite says, and nothing of a run) and the **tests** (the last run of each operation, its cases with what did not hold and its time, when there is a report of one).
 
 It relies on [the metamodel](suite.md#the-metamodel-citizens): every citizen is shown the same way, a row with its name and its description, and its formaldef in a row of its own under it, folded. A formaldef is opened by a click on its row, by the button on the heading of its table, by "Formal definitions" in the bar on top of every page for all of them (`d`, and it is remembered), or by the address of its citizen.
 
@@ -8,12 +8,12 @@ Each row that has a formaldef ends with a button, ƒ, that opens it: the script 
 
 | Page | Shows |
 | --- | --- |
-| Overview | The areas, each with its description and what it holds. |
+| Overview | What the system is, as `system.yml` says it, then the areas, each with its description and what it holds. |
 | An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. |
 | An operation | What it is, who performs it, its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. |
-| Agents and actors | The agents, each with a page of its own (what it is, who of the actors is one, what it performs), and the actors. |
-| Words, Types | Every predicate, function, condition and type of the suite, by name: each leads to where it is at home. |
-| State and world | The state, the relations, the Backgrounds, and the names of what the world holds. |
+| Agents and actors | Who uses the system, as `system.yml` says it, then the agents, each with a page of its own (what it is, who of the actors is one, what it performs), and the actors. |
+| Words, Types | The terms of the glossary, and what the data means, as `system.yml` says them, then every predicate, function, condition and type of the suite, by name: each leads to where it is at home. |
+| State and world | What the system keeps, as `system.yml` says it, then the state, the relations, the Backgrounds, and the names of what the world holds. |
 | Tests | The last run: what fails, then each area and each operation with its cases. |
 
 Every citizen has an address of its own (`#predicate-seesBoard`, `#type-Board`, `#agent-Member`, `#clause-CreateBoard-ReqPre-2`, `#case-CreateBoard-examples-1`, and `#clause-CreateBoard-examples-1-and-1` for what an example alone also shows), which the search finds: a sentence by its words, and any of them by what its formaldef holds. What the search finds takes the place of the page, by kind, the best first: several words must all be found, and a word is worth most in a name, least in a formaldef (`/` goes to the field, the arrows move through the results, and "ƒ in formaldefs" leaves the formaldefs out). Elo and JSON are highlighted, and in Elo a name of the suite leads to its citizen, as Elo's parser reads it: a predicate, a function, a state, a type, a relation after `db.`, an actor after `seenBy.`, and never a variable or a member of the same name.
@@ -27,7 +27,7 @@ What the page's script would have to guess, the document says ([`src/explorer/in
 | `#index` | What the search finds, as JSON: an entry `{h, k, n, x, c, ctx}` per page and per citizen at its address: its anchor, its kind, its name or its sentence, what else it says, its formaldef as text, the title of its page. A note reads three more, where they apply, to say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of a condition); `q`, its description as written. |
 | `data-request` on the row of a case | What the case sends, as JSON: `actor`, `background`, `method`, `path`, and its `input`, or `elo`, the expression that gives it, which only a run can tell the value of. |
 | `#calls` | How each operation is called, as JSON, by the anchor of its page: `method`, `path`, `route` (the parts of the path the input gives), `actors` (who of the world may perform it), and `input`: the name of its type and the declarations it needs, each before what uses it, as elo-form takes them. |
-| `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, its directory's otherwise), its `version` when `--version=` tells one, when it was `generated`, the `runner` (the command that runs the suite, `--runner=`, `opspicy <suite>` otherwise), and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
+| `#meta` | What the document is the explorer of, as JSON: the `name` of the specification (`--name=`, otherwise that of its system, as `system.yml` says it, or of its directory), its `version` when `--version=` tells one, when it was `generated`, the `runner` (the command that runs the suite, `--runner=`, `opspicy <suite>` otherwise), and the last `run`: when, fast or complete, and how many cases ran, passed, failed and were not run. |
 
 One HTML document, whether it is written to a file or served, that fetches nothing it does not hold (over http it asks its own host `/api/health`, once, to know whether it is served): its style ([`src/explorer/style.css`](../src/explorer/style.css)), its one font and its script ([`src/explorer/script/`](../src/explorer/script/)) are inside it. Which page is shown is decided by its address alone, in the style. It reads without its script, every formaldef then shown, and so it does when its script stops while it loads: the script adds the search, the formaldef at one click, the theme and the keys. Every colour, font and tint is a token of the first block of the style, light and dark in one pair: the system's scheme is followed, unless the sidebar chooses one.
 

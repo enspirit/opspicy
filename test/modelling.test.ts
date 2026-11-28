@@ -9,6 +9,23 @@ import { credentialsOf, isA } from '../src/suite.ts';
 import { typesOf } from '../src/words.ts';
 import { AGENTS, SAID, actor, state, word } from './said.ts';
 
+test('the system is what its file says of it, in its own words: a name, texts in Markdown, and the terms of its glossary', () => {
+  const written = { name: 'Splitter', description: 'Shared expenses.', about: 'It keeps them.\n', agents: 'A group.', types: 'Cents.', state: 'Expenses.', glossary: [{ name: 'expense', description: 'What one paid.' }] };
+  const lines = linesOf('name: x\nglossary:\n  - name: expense\n    description: x\n');
+  const { model, problems } = modelOf({ system: written, lines: { system: lines } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.system, { name: 'Splitter', description: 'Shared expenses.', about: 'It keeps them.', agents: 'A group.', types: 'Cents.', state: 'Expenses.', glossary: [{ name: 'expense', description: 'What one paid.', source: 'system.yml:3' }], source: 'system.yml:1' });
+  // Each is optional: a suite that says nothing of its system has an empty glossary, and no source.
+  assert.deepEqual(modelOf({}).model.system, { glossary: [] });
+  const told = (system: unknown): string => modelOf({ system }).problems.join('\n');
+  assert.match(told({ title: 'Splitter' }), /^system\.yml: "title" is not something it says \(name, description, about, agents, types, state, glossary\)$/);
+  assert.match(told({ about: ['a', 'list'] }), /system\.yml: "about" is a text, in Markdown/);
+  assert.match(told({ name: '  ' }), /system\.yml: "name" is a text/);
+  assert.match(told(['Splitter']), /system\.yml: it says what the system is/);
+  assert.match(told({ glossary: [{ name: 'expense' }] }), /system\.yml: .*term/);
+  assert.match(told({ glossary: [{ name: 'expense', description: 'a' }, { name: 'expense', description: 'b' }] }), /system\.yml: term "expense" is said twice/);
+});
+
 test('a state says the route that tells it, and may say the type of what is told', () => {
   const { model, problems } = modelOf({ state: { state: [state('me', 'GET /api/me -> Profile'), state('boards', 'GET /api/boards')] } });
   assert.deepEqual(problems, []);

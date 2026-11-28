@@ -4,12 +4,19 @@
 import { isA } from '../suite.ts';
 import type { Agent, Condition, Definition, Type } from '../suite.ts';
 import type { Refs } from './elo.ts';
-import { citizens, elo, esc, link, list, mono, plural, said } from './html.ts';
+import { citizens, elo, esc, inline, link, list, markdown, mono, plural, said } from './html.ts';
 import type { Shown } from './html.ts';
 import { areaTitle, crumbs, operationPage } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
 import type { AreaView, OperationView, Wiki } from './wiki.ts';
+
+/**
+ * What a page says first: what the specification says of its system on that matter, when it says
+ * something, and how opspicy reads the page, which then follows, quieter.
+ */
+const introOf = (domain: string | undefined, how: string): string =>
+  domain ? `<div class="prose lead">${markdown(domain)}</div><p class="sub how">${esc(how)}</p>` : `<p class="lead">${esc(how)}</p>`;
 
 const tile = (value: number | string, label: string): string => `<div class="tile"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
 const WIDTHS = ['30%', '70%'];
@@ -32,13 +39,16 @@ function overviewPage(wiki: Wiki): Page {
     const of = count(area.operations);
     return listed('home', idOf('area', area.name), { source: area.source, name: '', description: said(area.description) }, link(`#${idOf('area', area.name)}`, areaTitle(area.name)), [String(area.operations.length), String(of.clauses), String(of.examples), String(of.counterexamples)]);
   });
-  const lead = 'What each operation of the system promises, area by area. Every name is a page or leads to one: follow the links. The results of the last run are under Tests.';
-  const body = `<h1>Specification</h1>
-    <p class="lead">${lead}</p>
+  const { system } = wiki;
+  const how = 'What each operation of the system promises, area by area. Every name is a page or leads to one: follow the links. The results of the last run are under Tests.';
+  const lead = system.description ?? how;
+  const intro = system.description || system.about ? `${system.description ? `<p class="lead">${inline(system.description)}</p>` : ''}${system.about ? `<div class="prose">${markdown(system.about)}</div>` : ''}<p class="sub how">${esc(how)}</p>` : `<p class="lead">${esc(how)}</p>`;
+  const body = `<h1>${esc(system.name ?? 'Specification')}</h1>
+    ${intro}
     ${problemsOf(wiki)}
     <div class="tiles">${tiles.join('')}</div>
     ${citizens('Areas', areas, { columns: ['Area', '', 'Operations', 'Clauses', 'Examples', 'Counterexamples'], widths: ['14%', '46%', '10%', '10%', '10%', '10%'] })}`;
-  return { id: 'home', kind: 'Specification', title: 'Specification', said: lead, body };
+  return { id: 'home', kind: 'Specification', title: system.name ?? 'Specification', said: lead, ...(system.source ? { source: system.source } : {}), body };
 }
 
 /**
@@ -105,7 +115,7 @@ function agentsPage(wiki: Wiki): Page {
   const actors = wiki.actors.map((one): Shown => ({ id: idOf('actor', one.name), source: one.source, name: mono(one.name), description: said(one.description), more: [link(`#${idOf('agent', one.is)}`, one.is), one.signsIn ? 'signs in' : '<span class="m">not signed in</span>'] }));
   const lead = 'Who performs the operations, and who of the Backgrounds calls in a case. What an actor signs in with is not shown.';
   const body = `<h1>Agents and actors</h1>
-    <p class="lead">${lead}</p>
+    ${introOf(wiki.system.agents, lead)}
     ${citizens('Agents', agents, { columns: ['Agent', '', 'Is also', 'Operations'], widths: ['16%', '60%', '12%', '12%'] })}
     ${citizens('Actors', actors, { columns: ['Actor', '', 'Is', ''], widths: ['16%', '60%', '12%', '12%'] })}`;
   return { id: 'agents', kind: 'Agents', title: 'Agents and actors', said: lead, body };
@@ -120,8 +130,10 @@ function wordsPage(wiki: Wiki): Page {
   const of = <T>(pick: (area: AreaView) => T[]): T[] => wiki.areas.flatMap(pick);
   const definitions = (all: Definition[]): Shown[] => all.map((one) => indexed('words', definitionShown(one, wiki.refs), one));
   const lead = 'What the sentences are written with: the predicates, true or false of the state, the functions, which give something of it, and the conditions, which several operations say in the same words. Each is at home in its area: its name leads there.';
+  const glossary = wiki.system.glossary.map((one): Shown => ({ id: idOf('term', one.name), source: one.source, name: `<b>${esc(one.name)}</b>`, description: inline(one.description) }));
   const body = `<h1>Words</h1>
-    <p class="lead">${lead}</p>
+    ${glossary.length ? `<p class="lead">The terms of the domain, then ${esc(lead.charAt(0).toLowerCase())}${esc(lead.slice(1))}</p>` : `<p class="lead">${esc(lead)}</p>`}
+    ${glossary.length ? citizens('Glossary', glossary, { widths: WIDTHS }) : ''}
     ${citizens('Predicates', definitions(of((area) => area.predicates)), INDEX)}
     ${citizens('Functions', definitions(of((area) => area.functions)), INDEX)}
     ${citizens('Conditions', of((area) => area.conditions).map((one) => indexed('words', conditionShown(one, wiki.refs), one)), INDEX)}`;
@@ -130,7 +142,7 @@ function wordsPage(wiki: Wiki): Page {
 
 function typesPage(wiki: Wiki): Page {
   const types = wiki.areas.flatMap((area) => area.types).sort((a, b) => a.name.localeCompare(b.name));
-  const body = `<h1>Types</h1><p class="lead">The data exchanged, as the areas declare it in their ${mono('types.elo')}. Each is at home in its area: its name leads there.</p>
+  const body = `<h1>Types</h1>${introOf(wiki.system.types, 'The data exchanged, as the areas declare it in their types.elo. Each is at home in its area: its name leads there.')}
     ${citizens('Types', types.map((one) => indexed('types', typeShown(one, wiki.refs), one)), INDEX)}`;
   return { id: 'types', kind: 'Types', title: 'Types', said: 'The data exchanged, as the areas declare it in their types.elo.', body };
 }
@@ -141,7 +153,7 @@ function statePage(wiki: Wiki): Page {
   const backgrounds = wiki.backgrounds.map((one): Shown => ({ id: idOf('background', one.name), source: one.source, name: mono(one.name), description: said(one.description) }));
   const lead = 'What is observed, by the routes that tell it and behind them; where a case starts; and what the runner knows. Values of the world are not shown: some of them are secrets.';
   const body = `<h1>State and world</h1>
-    <p class="lead">${lead}</p>
+    ${introOf(wiki.system.state, lead)}
     ${citizens('State', state, { columns: ['State', '', 'Route', 'Type'], widths: ['12%', '48%', '26%', '14%'] })}
     ${citizens('Relations', relations, { columns: ['Relation', '', 'Table', 'Key', 'Attributes'], widths: ['14%', '40%', '12%', '8%', '26%'] })}
     ${citizens('Backgrounds', backgrounds, { columns: ['Background', ''], widths: ['16%', '84%'] })}

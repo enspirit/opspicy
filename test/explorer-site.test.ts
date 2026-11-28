@@ -1,8 +1,11 @@
 // The explorer of a suite on disk: read from a directory made for the test, where every citizen
 // has a line, and written as the one document a file or a server gives.
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { documentAt, optionsOf } from '../src/explorer/site.ts';
+import { documentAt, nameOf, optionsOf } from '../src/explorer/site.ts';
 import { suiteOf } from './disk.ts';
 
 const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;
@@ -93,4 +96,16 @@ test('the page says the name it was given, or that of its directory, and never w
   assert.match(html, /<script type="application\/json" id="meta">\{"name":"boards","version":"4f2c1ab","generated":"[^"]+","runner":"opspicy [^"]+","run":null\}<\/script>/);
   assert.match(documentAt({ ...optionsOf([SUITE]) }), /id="meta">\{"name":"opspicy-[^"]+","generated"/);
   assert.doesNotMatch(html, /a-password|m@x\.example/);
+});
+
+test('a specification that names its system is named after it, unless it is given a name: the page and the API it is served with say the same', () => {
+  const named = mkdtempSync(join(tmpdir(), 'opspicy-'));
+  cpSync(SUITE, named, { recursive: true });
+  writeFileSync(join(named, 'specification', 'system.yml'), 'name: Board keeper\ndescription: Boards of emails.\n');
+  assert.equal(nameOf(named), 'Board keeper');
+  assert.match(documentAt(optionsOf([named])), /id="meta">\{"name":"Board keeper","generated"/);
+  // Given a name, it keeps the notes under it, and goes by the name of its system still.
+  const given = documentAt(optionsOf([named, '--name=boards']));
+  assert.match(given, /id="meta">\{"name":"boards","generated"/);
+  assert.match(given, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>Board keeper<\/a>/);
 });

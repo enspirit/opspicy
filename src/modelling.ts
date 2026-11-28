@@ -8,7 +8,7 @@ import type { Says, Written } from './citizens.ts';
 import { RESERVED } from './naming.ts';
 import { observedOf } from './notation.ts';
 import { named } from './suite.ts';
-import type { Actor, Agent, Citizen, Model, Relation, StateVariable } from './suite.ts';
+import type { Actor, Agent, Citizen, Model, Relation, StateVariable, System } from './suite.ts';
 import { conditionsOf, definitionsOf, typesOf } from './words.ts';
 import type { AreaSaid } from './words.ts';
 
@@ -16,13 +16,14 @@ type Problems = string[];
 
 /** What a suite says apart from its operations, as it is written: in the files of its specification, and by area. */
 export interface Said {
+  system?: unknown;
   areas?: unknown;
   agents?: unknown;
   backgrounds?: unknown;
   state?: unknown;
   world?: unknown;
   /** Where each of those files says what, by its name without `.yml`. */
-  lines?: Partial<Record<'areas' | 'agents' | 'backgrounds' | 'state' | 'world', Lines>>;
+  lines?: Partial<Record<'system' | 'areas' | 'agents' | 'backgrounds' | 'state' | 'world', Lines>>;
   /** What each directory of the specification says, what every area says first. */
   words?: AreaSaid[];
 }
@@ -101,6 +102,24 @@ function knownIn(written: unknown, agents: Agent[], problems: Problems, place: P
   return { actors: listed('actor', actors, problems, (at) => place('actors', at), { also: ['is', 'with'] }).map((item) => actorOf(item, agents, problems)), world };
 }
 
+/** What `system.yml` says, each text in Markdown. */
+const SYSTEM_TEXTS = ['name', 'description', 'about', 'agents', 'types', 'state'] as const;
+
+/** What the specified system is, from `system.yml`: its name, its texts, and the terms of its glossary. */
+function systemOf(written: unknown, problems: Problems, place: Place): System {
+  if (written !== undefined && written !== null && (typeof written !== 'object' || Array.isArray(written))) problems.push('it says what the system is: its name, its description, about, agents, types, state, and its glossary');
+  const raw = record(written);
+  for (const key of Object.keys(raw)) if (![...SYSTEM_TEXTS, 'glossary'].includes(key)) problems.push(`"${key}" is not something it says (${SYSTEM_TEXTS.join(', ')}, glossary)`);
+  const system: System = { glossary: plain(raw.glossary, 'term', problems, (at) => place('glossary', at)) };
+  for (const key of SYSTEM_TEXTS) {
+    if (raw[key] === undefined || raw[key] === null) continue;
+    if (typeof raw[key] !== 'string' || !raw[key].trim()) problems.push(`"${key}" is a text, in Markdown`);
+    else system[key] = raw[key].trim();
+  }
+  if (Object.keys(raw).length) system.source = place();
+  return system;
+}
+
 /** Every directory of the specification is an area that `areas.yml` describes, and nothing else is one. */
 function unplaced(areas: Citizen[], words: AreaSaid[]): Problems {
   const directories = words.map((said) => said.area);
@@ -112,9 +131,10 @@ function unplaced(areas: Citizen[], words: AreaSaid[]): Problems {
 
 /** The model of a suite, from what it says. */
 export function modelOf(said: Said): { model: Model; problems: Problems } {
-  const [inAreas, inAgents, inBackgrounds, inState, inWorld, inWords]: Problems[] = [[], [], [], [], [], []];
+  const [inSystem, inAreas, inAgents, inBackgrounds, inState, inWorld, inWords]: Problems[] = [[], [], [], [], [], [], []];
   const words = said.words ?? [];
   const at = (file: keyof NonNullable<Said['lines']>): Place => placeOf(`${file}.yml`, said.lines?.[file]);
+  const system = systemOf(said.system, inSystem, at('system'));
   const areas = plain(said.areas, 'area', inAreas, at('areas'));
   inAreas.push(...unplaced(areas, words));
   const agents = agentsOf(said.agents, inAgents, at('agents'));
@@ -125,6 +145,6 @@ export function modelOf(said: Said): { model: Model; problems: Problems } {
   const definitions = definitionsOf(words, observed.state.map((one) => one.name), inWords);
   const types = words.flatMap((one) => typesOf(one.types ?? '', one.area, inWords));
   for (const condition of conditions) if (condition.violated && !named(known.actors, condition.violated.actor)) inWords.push(`condition "${condition.description}": nobody is called "${condition.violated.actor}" in the world`);
-  const problems = [...under('areas.yml', inAreas), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('state.yml', inState), ...under('world.yml', inWorld), ...inWords];
-  return { model: { areas, agents, backgrounds, ...known, ...observed, definitions, conditions, types }, problems };
+  const problems = [...under('system.yml', inSystem), ...under('areas.yml', inAreas), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('state.yml', inState), ...under('world.yml', inWorld), ...inWords];
+  return { model: { system, areas, agents, backgrounds, ...known, ...observed, definitions, conditions, types }, problems };
 }

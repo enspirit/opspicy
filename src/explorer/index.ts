@@ -81,5 +81,6 @@ export function indexOf(wiki: Wiki, pages: Page[]): Entry[] {
     ...wiki.relations.map((one) => ({ h: idOf('relation', one.name), k: 'Relation', n: `db.${one.name}`, x: told(one.description, one.table, one.attributes.join(', ')), c: '', ctx: STATE, q: one.description })),
     ...wiki.backgrounds.map((one) => plain('background', 'Background', STATE, one)),
     ...wiki.actors.map((one) => plain('actor', 'Actor', AGENTS, one, one.is)),
+    ...wiki.system.glossary.map((one) => plain('term', 'Term', 'Words', one)),
   ];
 }

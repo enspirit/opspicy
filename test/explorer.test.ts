@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { callsOf, requestOf } from '../src/explorer/calls.ts';
 import { documentOf } from '../src/explorer/document.ts';
 import type { Entry } from '../src/explorer/index.ts';
-import { citizens } from '../src/explorer/html.ts';
+import { citizens, markdown } from '../src/explorer/html.ts';
+import { indexOf } from '../src/explorer/index.ts';
 import { specPagesOf } from '../src/explorer/pages.ts';
 import { testPagesOf } from '../src/explorer/tests.ts';
 import { wikiOf } from '../src/explorer/wiki.ts';
@@ -97,6 +98,31 @@ test('a counterexample for the type of the input says it refuses what is not one
   assert.deepEqual(typed.problems, []);
   const body = specPagesOf(wikiOf({ ...suite, operations: [typed.operation] }, null)).find((one) => one.id === 'op-CreateBoard')!.body;
   assert.match(body, /<td>what is not <a href="#type-Board">Board<\/a><\/td>/);
+});
+
+test('what the specification says of its system leads its pages, before how opspicy reads them; it names the explorer', () => {
+  const system = { name: 'Splitter', description: 'Shared *expenses*.', about: 'It keeps expenses.\n\n- one\n  more\n- [two](#op-CreateBoard)', agents: 'Members of a group.', types: 'Amounts in **cents**.', state: 'The expenses.', glossary: [{ name: 'expense', description: 'What one paid for `the group`.', source: 'system.yml:9' }], source: 'system.yml' };
+  const told = { ...suite, model: { ...suite.model, system } };
+  const html = documentOf(wikiOf(told, null), BARE, ABOUT);
+  assert.match(html, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>Splitter<\/a>/);
+  assert.match(html, /<title>Splitter · specification<\/title>/);
+  const pages = specPagesOf(wikiOf(told, null));
+  const at = (id: string): string => pages.find((one) => one.id === id)!.body;
+  assert.match(at('home'), /^<h1>Splitter<\/h1>\s*<p class="lead">Shared <em>expenses<\/em>\.<\/p><div class="prose"><p>It keeps expenses\.<\/p><ul><li>one more<\/li><li><a href="#op-CreateBoard">two<\/a><\/li><\/ul><\/div><p class="sub how">What each operation of the system promises/);
+  assert.match(at('agents'), /<div class="prose lead"><p>Members of a group\.<\/p><\/div><p class="sub how">Who performs the operations/);
+  assert.match(at('types'), /<div class="prose lead"><p>Amounts in <strong>cents<\/strong>\.<\/p><\/div>/);
+  assert.match(at('state'), /<div class="prose lead"><p>The expenses\.<\/p><\/div>/);
+  assert.match(at('words'), /<tr id="term-expense" class="citizen"[^>]*><td><b>expense<\/b><\/td><td>What one paid for <code>the group<\/code>\.<\/td>/);
+  assert.equal(pages.find((one) => one.id === 'home')!.source, 'system.yml');
+  assert.deepEqual(indexOf(wikiOf(told, null), pages).find((one) => one.h === 'term-expense'), { h: 'term-expense', k: 'Term', n: 'expense', x: 'What one paid for `the group`.', c: '', ctx: 'Words', q: 'What one paid for `the group`.' });
+  // Saying nothing of its system, a specification is shown as opspicy reads it.
+  assert.match(page('home'), /^<h1>Specification<\/h1>\s*<p class="lead">What each operation of the system promises/);
+  assert.doesNotMatch(page('words'), /Glossary/);
+});
+
+test('a text of the specification in Markdown reaches the page as text: no HTML of its own, and no link but to a page or the web', () => {
+  assert.equal(markdown('<b>a</b> [x](javascript:alert(1)) [y](https://e.org/?a="b") **`*c*`**'), '<p>&lt;b&gt;a&lt;/b&gt; [x](javascript:alert(1)) <a href="https://e.org/?a=&quot;b&quot;">y</a> <strong><code>*c*</code></strong></p>');
+  assert.equal(markdown('# A title\n\none\ntwo'), '<h3>A title</h3><p>one two</p>');
 });
 
 test('each citizen is at home on one page, under an address of its own', () => {
@@ -281,7 +307,10 @@ test('the page knows what it is the explorer of, when it was written, and the la
 
 test('the document has its chrome: the sidebar, the bar of tools, where the search shows, and a page says the entry it is under', () => {
   const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), { css: 'body{}', script: 'route();' }, ABOUT);
-  assert.match(html, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>opspicy explorer<\/a>/);
+  // Named as it was given, the system's specification saying no name of its own.
+  assert.match(html, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>boards<\/a>/);
+  assert.match(html, /<title>boards · specification<\/title>/);
+  assert.match(html, /<p class="by">A specification read by <a href="https:\/\/github\.com\/enspirit\/opspicy">opspicy<\/a><\/p>/);
   assert.match(html, /<input class="find" id="q" type="search"[^>]*aria-keyshortcuts="\/"/);
   assert.match(html, /<a href="#area-boards">Boards<span>1<\/span><\/a>/);
   assert.match(html, /<a href="#tests">Last run<span>✓ 2 cases<\/span><\/a>/);

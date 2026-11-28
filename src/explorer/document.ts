@@ -31,8 +31,11 @@ function metaOf(wiki: Wiki, about: About): object {
 
 const THEMES = '<select id="thm" aria-label="Theme"><option value="">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select>';
 
-const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
-  <a class="brand" href="#home"><i aria-hidden="true"></i>opspicy explorer</a>
+/** The name the explorer goes by: that of the specified system, as its specification says it, or the name it was given. */
+const nameOf = (wiki: Wiki, about: About): string => wiki.system.name ?? about.name;
+
+const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-label="Explorer">
+  <a class="brand" href="#home"><i aria-hidden="true"></i>${esc(nameOf(wiki, about))}</a>
   <div class="searchbox"><input class="find" id="q" type="search" placeholder="Search everything" aria-label="Search every page, citizen and formaldef" aria-keyshortcuts="/" autocomplete="off"><kbd>/</kbd></div>
   <p class="chap">Specification</p>
   <div class="nav">
@@ -53,7 +56,8 @@ const navOf = (wiki: Wiki): string => `<nav class="side" aria-label="Explorer">
   <p class="chap work">Your work</p>
   <div class="nav work"><a href="#review">Review <span class="count" id="note-count"></span></a><button type="button" data-conf>Connection <span id="conf-state"></span></button></div>
   <footer class="foot">${LEGEND}
-  ${THEMES}</footer>
+  ${THEMES}
+  <p class="by">A specification read by <a href="https://github.com/enspirit/opspicy">opspicy</a></p></footer>
 </nav>`;
 
 /** The bar that stays on top of every page, and under it where the search shows what it finds, in place of the page. */
@@ -117,7 +121,7 @@ export function documentOf(wiki: Wiki, { css, script, form }: Dress, about: Abou
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="opspicy explorer">
-<title>Specification · opspicy explorer</title>
+<title>${esc(nameOf(wiki, about))} · specification</title>
 <style>
 ${css}
 </style>${form ? `\n<style id="elo-form-css">\n${form.css}\n</style>` : ''}
@@ -125,7 +129,7 @@ ${css}
 </head>
 <body>
 <div class="layout">
-${navOf(wiki)}
+${navOf(wiki, about)}
 <main id="main">
 ${TOOLS}
 ${sections}

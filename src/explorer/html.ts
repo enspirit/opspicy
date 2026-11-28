@@ -22,6 +22,44 @@ export const elo = (text: string, refs?: Refs, about?: About): string => `<pre c
 /** A description, as its file says it: what it sets between backticks is code. */
 export const said = (description: string): string => esc(description).replace(/`([^`]+)`/g, '<code>$1</code>');
 
+/** A link of a text in Markdown leads to a page of the explorer, `#op-AddExpense`, or to the web: nothing else is a link. */
+const LINKED = /^(#[\w-]+|https?:\/\/\S+)$/;
+
+/** A line of Markdown: code between backticks, then, outside code, **strong**, *emphasis* and [links](#an-anchor). */
+export function inline(text: string): string {
+  // Code is set aside first, so that nothing in it is read as Markdown, then put back where it was.
+  const code: string[] = [];
+  const aside = text.replace(/\u0000/g, '').replace(/`([^`]+)`/g, (_, held: string) => `\u0000${code.push(held) - 1}\u0000`);
+  return esc(aside)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label: string, href: string) => (LINKED.test(href) ? `<a href="${href}">${label}</a>` : whole))
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\u0000(\d+)\u0000/g, (_, at: string) => `<code>${esc(code[Number(at)])}</code>`);
+}
+
+/**
+ * A text of the suite in Markdown, as HTML: what a specification says of its system. Paragraphs,
+ * lists, headings (shown under the page's own), and what a line holds. Anything else is text:
+ * no HTML of the file reaches the page.
+ */
+export function markdown(text: string): string {
+  return text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((block) => {
+      const lines = block.split('\n').map((line) => line.trim());
+      if (/^[-*] /.test(lines[0] ?? '')) {
+        // An item goes on until the next one begins: a long one is wrapped over several lines.
+        const items = lines.reduce<string[]>((all, line) => (/^[-*] /.test(line) ? [...all, line.slice(2)] : [...all.slice(0, -1), `${all.at(-1)} ${line}`]), []);
+        return `<ul>${items.map((item) => `<li>${inline(item)}</li>`).join('')}</ul>`;
+      }
+      const heading = /^#{1,6} (.*)$/.exec(lines[0] ?? '');
+      if (heading && lines.length === 1) return `<h3>${inline(heading[1] ?? '')}</h3>`;
+      return `<p>${inline(lines.join(' '))}</p>`;
+    })
+    .join('');
+}
+
 export const RESULT: Record<Result, string> = {
   passed: '<span class="res ok">✓ passed</span>',
   failed: '<span class="res ko">✗ failed</span>',
