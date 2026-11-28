@@ -1,3 +1,6 @@
+description: |
+  What the Splitter keeps is its **expenses**: the balances follow from them, and from what was
+  paid back. A repayment is no expense, and is not listed: it is seen in the balances alone.
 state:
   - name: expenses
     description: What the group spent, each expense as it was given.

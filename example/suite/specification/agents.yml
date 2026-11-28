@@ -1,3 +1,7 @@
+description: |
+  The members of a group, who sign in with their name: they pay, share, pay back and read the
+  balances. The group is set when it is made. Somebody who is not signed in sees nothing, and
+  can do nothing.
 agents:
   - name: Visitor
     description: Anybody.

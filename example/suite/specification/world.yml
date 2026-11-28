@@ -1,3 +1,6 @@
+description: |
+  The group of the cases: Ann, Bob and Cy, each a member who signs in with their name and a
+  password; and a visitor, who does not sign in.
 actors:
   - name: ann
     description: Ann, of the group.

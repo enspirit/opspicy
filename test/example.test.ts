@@ -2,6 +2,9 @@
 // shared expenses, which runs in this process and is called over the wire. It reads, it is
 // complete, and a run of it finds the one fault the splitter has, and nothing else.
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { splitter } from '../example/splitter.ts';
@@ -39,4 +42,16 @@ test('the fast run finds it too: the fault is seen through the front door', asyn
   const { code, out } = await opspicy([SUITE, '--fast'], env);
   assert.equal(code, 1, out);
   assert.match(out, /16 cases: 15 pass, 1 fail/);
+});
+
+test('its explorer is named after the system, says what it is first, and every link of what it says leads to a page', async () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'opspicy-')), 'explorer.html');
+  const { code } = await opspicy(['explorer', SUITE, `--out=${out}`]);
+  const html = readFileSync(out, 'utf8');
+  assert.equal(code, 0);
+  assert.match(html, /<title>Splitter · specification<\/title>/);
+  assert.match(html, /<h1>Splitter<\/h1>\s*<p class="lead">A group&#39;s shared expenses, and who owes whom\.<\/p>/);
+  const linked = [...html.matchAll(/<div class="prose[^"]*">[\s\S]*?<\/div>/g)].flatMap((block) => [...block[0].matchAll(/href="#([^"]+)"/g)].map((link) => link[1]));
+  assert.deepEqual(linked, ['op-AddExpense', 'op-SettleUp', 'op-RemoveExpense', 'op-ListBalances']);
+  for (const id of linked) assert.match(html, new RegExp(`<section class="page" id="${id}"`), id);
 });
