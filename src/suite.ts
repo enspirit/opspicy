@@ -1,6 +1,7 @@
 // What a specification is made of, once read: its citizens. Each has a name and a description,
 // and some a formal definition, its formaldef: what the suite speaks of (areas, agents, Backgrounds,
 // actors, the state), its words (predicates, functions, conditions, types), its operations.
+import type { Reach } from './reach.ts';
 
 /**
  * What every citizen is. A sentence (a clause, a condition, a case) is its own description, and
@@ -126,6 +127,8 @@ export interface Operation extends Citizen {
   output?: string;
   clauses: Clause[];
   cases: Case[];
+  /** The states it must read to meet its clauses, and those it may change: said by its file, or derived (reach.ts). */
+  reach: Reach;
 }
 
 /** A sentence many operations say in the same words, and what decides it. */

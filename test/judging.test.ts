@@ -7,10 +7,10 @@ import type { Observed } from '../src/judging.ts';
 import { meaningOf } from '../src/meaning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { SAID } from './said.ts';
+import { SAID, state } from './said.ts';
 
 const meaning = meaningOf('Refusal = { error: String, code: String, params: . }\nBoard = { id: Int, name: String }\nBoardGiven = { name: String }');
-const { model } = modelOf(SAID);
+const { model } = modelOf({ ...SAID, state: { state: [state('me', 'GET /api/me'), state('boards', 'GET /api/boards')] } });
 const { operation } = operationOf('boards/CreateBoard.yml', {
   name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', input: 'BoardGiven', output: 'Board',
   DomPost: [{ 'the member has one more board': 'count(_.after.boards) == count(_.before.boards) + 1 && any(_.after.boards, b ~> b.id == _.output.id)' }],
@@ -82,8 +82,11 @@ test('an observation changes nothing, whatever the method it is entered by', () 
   const { operation: trying } = operationOf('boards/observations/TryFilter.yml', written, model, true);
   assert.match(judge(trying, trying.cases[0]!, { ...made, status: 200 }, meaning, refusal).join('\n'), /an observation changes nothing, yet this is not as it was: boards/);
   assert.deepEqual(judge(trying, trying.cases[0]!, { ...made, after: made.before, status: 200 }, meaning, refusal), []);
+  // An operation may change what it controls, and nothing else: saying nothing of the boards, it does not control them.
   const { operation: changing } = operationOf('boards/operations/TryFilter.yml', written, model);
-  assert.deepEqual(judge(changing, changing.cases[0]!, { ...made, status: 200 }, meaning, refusal), []);
+  assert.deepEqual(judge(changing, changing.cases[0]!, { ...made, status: 200 }, meaning, refusal), ['"boards" changed, which TryFilter does not control']);
+  const { operation: controlling } = operationOf('boards/operations/TryFilter.yml', { ...written, controls: ['boards'] }, model);
+  assert.deepEqual(judge(controlling, controlling.cases[0]!, { ...made, status: 200 }, meaning, refusal), []);
 });
 
 test('what changed is named: of the state, of the relations, of what others see', () => {

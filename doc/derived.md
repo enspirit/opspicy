@@ -6,9 +6,9 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
 | | Derived | Shown |
 | --- | --- | --- |
-| [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
+| [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what an operation monitors and controls](#what-an-operation-monitors-and-controls), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
 | [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [who looks on](#who-looks-on), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
-| [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input), [what changed](#what-changed) | the findings of a case |
+| [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input), [what changed](#what-changed), [what an operation may change](#what-an-operation-may-change) | the findings of a case |
 | [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
 
 ## Reading the suite
@@ -46,6 +46,19 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **Rule:** an agent performs the operations that name it, and those that name an agent it also is, following `is` as far as it goes: an Administrator that `is` a Member performs what a Member does. An example is called by an actor who is the agent of its operation, in that sense.
 - **Shown:** the page of each agent, its count of operations.
 - **Code:** `isA` in [`src/suite.ts`](../src/suite.ts).
+
+### What an operation monitors and controls
+
+- **From:** `monitors` and `controls` in the operation's file, when it says them; its formaldefs otherwise, and those of the predicates and the functions they name.
+- **Rule:** an operation **monitors** the states it must read to meet its clauses, and **controls** those it may change, as an agent does in KAOS. What its file says is its own, each list apart. What it does not say is derived from when each formaldef reads a state, as Elo's parser reads it:
+  - *before the call*: a precondition; after `old.` in a postcondition (`old.expenses`, `old.owed(me)`, `old.seenBy.cy.balances`), or `_.before.`; the input of a case, when it is an Elo expression;
+  - *after the call*: bare, in a postcondition or what an example alone also shows (`count(expenses)`), and after `_.after.`.
+
+  A predicate or a function reads what its formaldef reads, at the moment of what names it; what it is given is read where it is written (`old.owed(me)` reads the balances before the call, and `me` after it). A state seen through another actor, `seenBy.cy.balances`, is the same state. A member, a name a lambda or a `let` binds, a text and `db` are no state.
+
+  Derived, an operation **controls** every state a postcondition reads after the call: it *may* change them, since a postcondition that reads a state after the call may as well say it is unchanged (`expenses == old.expenses`); an observation controls nothing. It **monitors** what it reads before the call, and what it reads after it and does not control. Said, its lists must name states, an observation must control none, and when it says what it monitors, every state its formaldefs read must be one it monitors or controls.
+- **Shown:** on the page of the operation, *derived* where its file says nothing; on the State page, the operations that monitor and control each state; on the page of an agent, what the operations it performs monitor and control.
+- **Code:** `statesRead`, `readBy`, `reachOf` and `reachProblems` in [`src/reach.ts`](../src/reach.ts), and `statesSaid` in [`src/reading.ts`](../src/reading.ts).
 
 ### The name of the specification
 
@@ -103,6 +116,12 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **From:** the state observed before and after the call: the routes of `state.yml`, as the requester and whoever looks on see them, and the relations.
 - **Rule:** two values are the same when their JSON is. What differs is named by its state (`balances`), and inside `db` and `seenBy` by its relation or its actor's state (`db.users`, `seenBy.admin.boards`). A counterexample, an observation, and an operation entered by `GET` must change nothing.
 - **Code:** `changed` in [`src/judging.ts`](../src/judging.ts).
+
+### What an operation may change
+
+- **From:** [what changed](#what-changed) in an example, and [what the operation controls](#what-an-operation-monitors-and-controls).
+- **Rule:** after an example of an operation that is no observation and not entered by `GET`, every state that changed must be one it controls; one that did not is a finding, `"expenses" changed, which SettleUp does not control`. A state is named whoever saw it change (`seenBy.admin.boards` is `boards`); a relation is no state; a state that was refused before or after the call, read as nothing, did not change for who looks: what changed is whether they see it, as a sign-in does.
+- **Code:** `uncontrolled` in [`src/judging.ts`](../src/judging.ts).
 
 ## The explorer
 

@@ -115,7 +115,7 @@ bin/opspicy serve example/suite --report=last.json --api        # http://127.0.0
 | | The state is observed: `_.before`. |
 | **When** | The operation is called once, through the front door, with the input. What it started and did not wait for is waited for. |
 | **Then** | The state is observed again: `_.after`. |
-| an example | Every precondition held before the call · the answer has the status said, and is of the type said, when the operation names one: a text is not a number there, nor true or false · every postcondition holds · an observation, and any route entered by `GET`, changed nothing. |
+| an example | Every precondition held before the call · the answer has the status said, and is of the type said, when the operation names one: a text is not a number there, nor true or false · every postcondition holds · every state that changed is one the operation [controls](doc/derived.md#what-an-operation-may-change) · an observation, and any route entered by `GET`, changed nothing. |
 | a counterexample | Its input is of the operation's type, unless it is `for` that type, on purpose · the precondition it is `for` did not hold, and every other did (one that a condition gives is not asked the second: who violates a condition, somebody not signed in say, violates more) · it is refused with the status and the code said, as the type refusals have · **nothing changed**: every route of the state and every relation is as it was. |
 
 Nothing is instrumented: a precondition is never *made* to hold. A case chooses its Background, and what is checked is that the preconditions are what the case says they are.

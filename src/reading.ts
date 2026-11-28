@@ -5,6 +5,7 @@ import { a, listOf, record, sentenceOf, text } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
 import { readsDatabase } from './behind.ts';
+import { reachOf, reachProblems } from './reach.ts';
 import { NO_REFUSAL, entryOf, givenOf, marked, placeholders, refuses, thenOf } from './notation.ts';
 import { SAID, TRIGGER, isA, isForType, isPre, named, sameSentence } from './suite.ts';
 import type { Case, Clause, ClauseKind, Mark, Model, Operation } from './suite.ts';
@@ -12,7 +13,7 @@ import type { Case, Clause, ClauseKind, Mark, Model, Operation } from './suite.t
 type Raw = Record<string, unknown>;
 type Problems = string[];
 
-const OPERATION_KEYS = ['name', 'description', 'agent', 'entry', 'input', 'output', ...SAID, 'examples', 'counterexamples'];
+const OPERATION_KEYS = ['name', 'description', 'agent', 'entry', 'input', 'output', 'monitors', 'controls', ...SAID, 'examples', 'counterexamples'];
 const CASE_KEYS = ['name', 'when', 'for', 'given', 'input', 'then', 'and'];
 const MARKED: Record<Mark, string> = { checked: 'x', complete: '+', told: ' ' };
 
@@ -101,6 +102,17 @@ function headProblems(raw: Raw, { agents }: Model): Problems {
   return found;
 }
 
+/** A list of states an operation says it monitors, or controls: what it says, when it says one. */
+function statesSaid(raw: Raw, key: 'monitors' | 'controls', problems: Problems): { monitors?: string[]; controls?: string[] } {
+  if (raw[key] === undefined || raw[key] === null) return {};
+  const said = raw[key];
+  if (!Array.isArray(said) || said.some((one) => typeof one !== 'string' || !one.trim())) {
+    problems.push(`"${key}" says a list of states, by their names, got ${JSON.stringify(said)}`);
+    return {};
+  }
+  return { [key]: said.map((one: string) => one.trim()) };
+}
+
 /** An operation, from its file; an observation when it is filed as one. */
 export function operationOf(file: string, written: unknown, model: Model, observes = false, lines?: Lines): { operation: Operation; problems: Problems } {
   const raw = record(written);
@@ -114,6 +126,9 @@ export function operationOf(file: string, written: unknown, model: Model, observ
   const cases = (['example', 'counterexample'] as const).flatMap((kind) => listOf(`"${kind}s"`, raw[`${kind}s`], problems).map((item, at) => caseOf(kind, item, `${name}/${kind}s/${at + 1}`, model, problems, (...path) => place(`${kind}s`, at, ...path))));
   problems.push(...cases.flatMap((kase) => caseProblems(kase, { agent: text(raw.agent), clauses, input: text(raw.input) || undefined }, model)), ...twice(cases));
   if (placeholders(entry.path).length && !text(raw.input)) problems.push(`the entry takes ${placeholders(entry.path).join(', ')} from the input: the operation says its "input"`);
-  const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
+  const said = { ...statesSaid(raw, 'monitors', problems), ...statesSaid(raw, 'controls', problems) };
+  const reach = reachOf({ observes, clauses, cases }, model, said);
+  problems.push(...reachProblems({ observes, clauses, cases }, model, reach));
+  const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases, reach };
   return { operation, problems: problems.map((problem) => `${file}: ${problem}`) };
 }
