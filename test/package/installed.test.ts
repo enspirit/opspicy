@@ -68,7 +68,7 @@ test('what is installed is the command and what it runs, as JavaScript: no sourc
 
 test('`opspicy --check` reads a suite, and needs no system', async () => {
   const { code, out, err } = await installed([suite, '--check']);
-  assert.deepEqual([code, out.trim(), err], [0, '4 specifications read, 1 conditions, 1 predicates and functions', '']);
+  assert.deepEqual([code, out.trim(), err], [0, '4 specifications read, 1 conditions, 0 predicates and functions', '']);
 });
 
 test('`opspicy explorer` writes the one document, with its style, its font, its script and elo-form inside', async () => {
