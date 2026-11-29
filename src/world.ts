@@ -52,8 +52,10 @@ async function bodyOf(response: Response): Promise<unknown> {
 /** A browser nobody is signed in on, calling from an origin when the system is told one. */
 export function browser({ api, originHeader }: Configuration, origin: string, hears?: Hears): Browser {
   const jar = new Map<string, string>();
+  const held = new Map<string, string>();
   const call = async (method: string, path: string, body?: unknown): Promise<Answer> => {
-    const headers: Record<string, string> = { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join('; ') };
+    const headers: Record<string, string> = { ...Object.fromEntries(held) };
+    headers.cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
     if (originHeader) headers[originHeader] = origin;
     if (body !== undefined) headers['content-type'] = 'application/json';
     const started = Date.now();
@@ -63,7 +65,8 @@ export function browser({ api, originHeader }: Configuration, origin: string, he
     hears?.({ method, path, sent: body, ...answer, ms: Date.now() - started });
     return answer;
   };
-  return { call };
+  const header = (name: string, value: string): void => void held.set(name.toLowerCase(), value);
+  return { call, header };
 }
 
 /** The browser of an actor: signed in when they have something to sign in with, as a visitor's otherwise. */

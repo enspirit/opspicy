@@ -22,9 +22,18 @@ export interface Answer {
   body: unknown;
 }
 
-/** Somebody's browser: it keeps the cookies it is given, and comes from one origin. */
+/**
+ * Somebody's browser: it keeps the cookies it is given, and comes from one origin. Any other scheme
+ * of sign-in is a header it sends with every call.
+ */
 export interface Browser {
   call(method: string, path: string, body?: unknown): Promise<Answer>;
+  /**
+   * Sends a header with every call from now on, in place of one of the same name: `authorization`
+   * with `Bearer <token>`, say, for a system that signs its software in with a token. A header is
+   * never told of: a run says what was sent and what was answered, not what the call was signed with.
+   */
+  header(name: string, value: string): void;
 }
 
 /** Asks the database, to read: one statement, its rows. */

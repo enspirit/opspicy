@@ -279,7 +279,7 @@ export default configure;
 | `api` | The front door: an origin, with no path. |
 | `mayEmptyTheDatabase` | Setting a Background empties the database: nothing is run where this is not `true`, the value itself and nothing that passes for it (`'no'` is a text, and is not). |
 | `background` | Sets the Background of a case, by its name in `backgrounds.yml`. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install the seed of that name. |
-| `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. What it throws is told nowhere, since it may hold what they sign in with: the case says that they could not be signed in. |
+| `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. A scheme is either the cookies a `browser.call` gets (a session), or a header the browser holds (`browser.header('authorization', 'Bearer …')`, sent with every call it makes: a token of software, say). What it throws is told nowhere, since it may hold what they sign in with: the case says that they could not be signed in. |
 | `refusal` | The type every refusal has, and the code it carries. |
 | `database` | Optional: where the relations are read, and never written. |
 | `originHeader` | Optional: the header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. |
