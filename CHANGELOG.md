@@ -2,7 +2,7 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased: a browser signs in by any scheme
+## 0.3.2, 2026-11-29: a browser signs in by any scheme
 
 A browser holds headers as well as cookies: `browser.header(name, value)` sends one with every call it makes, replacing one of the same name. A system that signs some actors in by a token (its software, say, which no session serves) signs them in with `authorization: Bearer …` in `signIn`, and their cookies stay as they are. A header is never told of by a run: what a call was signed with is not in the report.
 

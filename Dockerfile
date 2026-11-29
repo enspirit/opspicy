@@ -1,7 +1,7 @@
 # opspicy, as a tool and as the base of a suite's image. Node runs the TypeScript files
 # directly: nothing is compiled.
 #
-#   docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.3.1 opspicy --check
+#   docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.3.2 opspicy --check
 #
 # or `FROM` it, copy the suite, and run `opspicy` where the system is reached.
 #
