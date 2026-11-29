@@ -3,7 +3,7 @@
 // It can do nothing else: Elo has no input or output of its own.
 import { compileToJavaScript, parse, typecheck, typecheckWithType } from '@enspirit/elo';
 import { DateTime, Duration, Interval } from 'luxon';
-import { NOTHING_NAMED, misnamed, relationsType, sourceOf, typedSourceOf } from './naming.ts';
+import { NOTHING_NAMED, explained, misnamed, relationsType, sourceOf, typedSourceOf } from './naming.ts';
 import type { Exchanged, Moment, Names } from './naming.ts';
 
 type Compiled = (context: unknown) => unknown;
@@ -53,7 +53,7 @@ export function meaningOf(types: string, names: Names = NOTHING_NAMED): Meaning 
   };
   const prelude = `${types}\n${relationsType(names)}`;
   const unreadable = (source: string, moment?: Moment, exchanged?: Exchanged): string | null =>
-    moment ? misnamed(source, names) ?? unread(() => at(source, moment)) ?? mistyped(`${prelude}\n${typedSourceOf(source, moment, names, exchanged)}`) : unread(() => expression(source));
+    moment ? misnamed(source, names) ?? explained(unread(() => at(source, moment)), names) ?? mistyped(`${prelude}\n${typedSourceOf(source, moment, names, exchanged)}`) : unread(() => expression(source));
   const decides = (name: string): boolean | null => truthOf(`${prelude}\n${typedSourceOf(name, 'post', names)}`);
   return { value, misfit: (type, given) => misfit(expression, types, type, given), unreadable, decides };
 }

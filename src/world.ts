@@ -1,20 +1,20 @@
-// What a suite does to the world and sees of it: it sets a Background, calls the front door as
-// somebody, and observes. Everything that specifies anything goes through the front door; the
-// Background is set as the configuration says; the relations are read from the database,
-// behind the front door, and never written.
+// What a suite does to the world: it sets a Background and calls the front door as somebody.
+// Everything that specifies anything goes through the front door; the Background is set as the
+// configuration says; the database is opened behind the front door, to read and never to write.
+// What is observed of the state, and how, is in observing.ts.
 import pg from 'pg';
 import type { Answer, Ask, Browser, Configuration } from './configuration.ts';
 import { Unrunnable } from './finding.ts';
-import type { State } from './judging.ts';
-import type { Credentials, Model, Relation, StateVariable } from './suite.ts';
+import type { Query } from './observing.ts';
+import type { Credentials } from './suite.ts';
 
 export type { Answer, Browser } from './configuration.ts';
 
 export interface Reach {
   config: Configuration;
-  /** The database, to read the relations of the state; none when the configuration names none. */
+  /** The database, to read what it shows of the state; none when the configuration names none. */
   database: pg.Client | null;
-  /** Whether the relations are read: the fast run sees nothing behind the front door. */
+  /** Whether the run is the complete one: it reads behind the front door, and observes every state, whole. The fast run sees nothing behind it, and what each case touches alone. */
   relations: boolean;
 }
 
@@ -119,36 +119,5 @@ export async function atRest({ config, database }: Reach, forMs = 15_000): Promi
   }
 }
 
-async function tuples(database: pg.Client, { table, key, attributes }: Relation): Promise<unknown[]> {
-  const { rows } = await database.query(`SELECT ${[...key, ...attributes].join(', ')} FROM ${table} ORDER BY ${key.join(', ')}`);
-  return JSON.parse(JSON.stringify(rows));
-}
-
-/**
- * What a route of the state tells somebody: what it answers, and nothing where it refuses them.
- * A route that fails (a 5xx) refused nobody and told nothing: read as nothing, "nothing changed"
- * would hold of a system that is broken, before and after. The state was not observed, and the
- * case cannot be judged.
- */
-export function toldBy({ name, path }: Pick<StateVariable, 'name' | 'path'>, answer: Answer): unknown {
-  if (answer.status >= 500) throw new Unrunnable(`the state "${name}" could not be observed: GET ${path} answered ${answer.status}`);
-  return answer.status === 200 ? answer.body : null;
-}
-
-/** What one browser is told by the routes of the state. */
-async function seenBy(model: Model, theirs: Browser): Promise<State> {
-  const seen: State = {};
-  for (const one of model.state) seen[one.name] = toldBy(one, await theirs.call('GET', one.path));
-  return seen;
-}
-
-/** The state, now: as the requester sees it, as the witnesses do, and the relations of the database; only the states named, when some are. */
-export async function observe(reach: Reach, model: Model, requester: Browser, witnesses: Record<string, Browser>, only?: string[]): Promise<State> {
-  const observed = only ? { ...model, state: model.state.filter((one) => only.includes(one.name)) } : model;
-  const state = await seenBy(observed, requester);
-  const others: State = {};
-  for (const [name, theirs] of Object.entries(witnesses)) others[name] = await seenBy(observed, theirs);
-  const db: State = {};
-  for (const relation of model.relations) db[relation.name] = reach.database && reach.relations ? await tuples(reach.database, relation) : null;
-  return { ...state, seenBy: others, db };
-}
+/** The database as what observes the state asks it: one statement, its rows. Nothing where the run reads nothing behind the front door. */
+export const asking = ({ database, relations }: Reach): Query | null => (database && relations ? async (sql, values) => (await database.query(sql, values)).rows : null);

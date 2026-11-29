@@ -7,7 +7,7 @@
 //   specification/
 //     system.yml                            what the specified system is called, and is (optional)
 //     areas.yml, agents.yml, backgrounds.yml  the areas, who performs operations, where a case starts
-//     state.yml                             what is observed: the routes that tell, the relations behind
+//     state.yml                             the state variables, and what observes each: a route, a table
 //     world.yml                             what the runner knows: who calls, and what they hold
 //     _shared/predicates.yml, functions.yml, conditions.yml, types.elo   what every area says
 //     <area>/predicates.yml, functions.yml, conditions.yml, types.elo    what one area says
@@ -27,7 +27,7 @@ import { misnamed } from './naming.ts';
 import { crowded } from './notation.ts';
 import type { Names } from './naming.ts';
 import { operationOf } from './reading.ts';
-import { NOTHING_SAID, isPre } from './suite.ts';
+import { NOTHING_SAID, isPre, observedBy } from './suite.ts';
 import type { Definition, Model, Operation, Suite } from './suite.ts';
 import type { AreaSaid } from './words.ts';
 
@@ -49,14 +49,20 @@ function written(path: string, problems: string[], as = path): { data: unknown; 
 const named = (directory: string, extension: string): string[] => (existsSync(directory) ? readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith(extension)).sort() : []);
 
 /** What a suite names, that its formaldefs may read. */
-export const namesOf = (model: Model): Names => ({
-  states: model.state.map((one) => one.name),
-  relations: model.relations.map((one) => one.name),
-  actors: model.actors.map((one) => one.name),
-  definitions: model.definitions,
-  types: Object.fromEntries(model.state.flatMap((one) => (one.type ? [[one.name, one.type]] : []))),
-  columns: Object.fromEntries(model.relations.map((relation) => [relation.name, [...relation.key, ...relation.attributes]])),
-});
+export function namesOf(model: Model): Names {
+  const told = observedBy(model, 'web');
+  const kept = observedBy(model, 'db');
+  return {
+    states: told.map((one) => one.name),
+    relations: kept.map((one) => one.name),
+    items: model.state.flatMap((one) => (one.item ? [{ name: one.item.name, of: one.name, key: one.item.key, web: Boolean(one.web), ...(one.db ? { db: one.db.key } : {}) }] : [])),
+    actors: model.actors.map((one) => one.name),
+    definitions: model.definitions,
+    types: Object.fromEntries(told.flatMap((one) => (one.web?.type ? [[one.name, one.web.type]] : []))),
+    members: Object.fromEntries(told.flatMap((one) => (one.web?.member ? [[one.name, one.web.member]] : []))),
+    columns: Object.fromEntries(kept.map((one) => [one.name, [...one.db!.key, ...one.db!.attributes]])),
+  };
+}
 
 /** Where a suite says what it specifies. */
 export const SPECIFICATION = 'specification';
@@ -157,11 +163,16 @@ function duplicates(operations: Operation[]): string[] {
   return [...new Set(names.filter((name, at) => names.indexOf(name) !== at))].map((name) => `two files specify the operation "${name}"`);
 }
 
-/** The states whose type no area declares: told, and read as states of no type. */
+/** The states whose type no area declares, of what tells them whole or of one item: told, and read as states of no type. */
 function untyped(model: Model, declared: string[]): string[] {
-  const unknown = model.state.filter((one) => one.type && !declared.includes(one.type));
-  const problems = unknown.map((one) => `${STATE}: state "${one.name}": "${one.type}" is not a type of the suite`);
-  for (const one of unknown) one.type = undefined;
+  const problems: string[] = [];
+  for (const one of model.state) {
+    for (const told of [one.web, one.web?.one]) {
+      if (!told?.type || declared.includes(told.type)) continue;
+      problems.push(`${STATE}: state "${one.name}": "${told.type}" is not a type of the suite`);
+      told.type = undefined;
+    }
+  }
   return problems;
 }
 

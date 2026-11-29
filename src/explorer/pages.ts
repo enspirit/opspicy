@@ -2,11 +2,12 @@
 // every citizen at home on one of them, under an anchor of its own. What the suite says, and
 // nothing of a run: that is in tests.ts. Pure: the wiki is given, markup is what comes out.
 import { isA } from '../suite.ts';
-import type { Agent, Condition, Definition, Home, Type } from '../suite.ts';
+import type { Agent, Condition, Definition, Home, StateVariable, Type } from '../suite.ts';
+import { narrowed } from '../variables.ts';
 import type { Refs } from './elo.ts';
 import { citizens, described, elo, esc, link, list, mono, plural, said } from './html.ts';
 import type { Shown } from './html.ts';
-import { areaTitle, crumbs, operationPage } from './operation.ts';
+import { areaTitle, crumbs, operationPage, variablesLinked } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
 import type { AreaView, OperationView, TypeKind, Wiki } from './wiki.ts';
@@ -103,14 +104,10 @@ function areaPage(area: AreaView, refs: Refs): Page {
   return { id, kind: 'Area', title: areaTitle(area.name), source: area.source, said: area.description, area: area.name, quote: area.description, body };
 }
 
-const statesLinked = (names: string[]): string => names.map((name) => link(`#${idOf('state', name)}`, name)).join(', ') || '<span class="m">none</span>';
 const operationsLinked = (all: OperationView[]): string => all.map((one) => link(`#${idOf('op', one.name)}`, one.name)).join(', ') || '<span class="m">none</span>';
 
-/** What an agent monitors, or controls: what the operations it performs do, in the order of the state. */
-const reachOfAgent = (agent: Agent, wiki: Wiki, of: 'monitors' | 'controls'): string[] => {
-  const all = new Set(performedBy(agent, wiki).flatMap((one) => one.reach[of]));
-  return wiki.state.map((one) => one.name).filter((name) => all.has(name));
-};
+/** What an agent monitors, or controls: what the operations it performs do, each variable once, by the widest that one of them names. */
+const reachOfAgent = (agent: Agent, wiki: Wiki, of: 'monitors' | 'controls'): string => variablesLinked(narrowed(performedBy(agent, wiki).flatMap((one) => one.reach[of]), wiki), wiki.state);
 
 /** What an agent performs: the operations that name it, and those that name an agent it also is. */
 const performedBy = (agent: Agent, { agents, operations }: Wiki): OperationView[] => operations.filter((one) => isA(agents, agent.name, one.agent));
@@ -123,7 +120,7 @@ function agentPage(agent: Agent, wiki: Wiki): Page {
   const performed = performedBy(agent, wiki).map((one) => operationListed(id, one, [link(`#${idOf('area', one.area)}`, areaTitle(one.area)), as(one)]));
   const body = `${crumbs(link('#home', 'Specification'), link('#agents', 'Agents'))}<h1>${esc(agent.name)}</h1>
     <p class="lead">${said(agent.description)}</p>
-    <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd><dt>Monitors</dt><dd>${statesLinked(reachOfAgent(agent, wiki, 'monitors'))}</dd><dt>Controls</dt><dd>${statesLinked(reachOfAgent(agent, wiki, 'controls'))}</dd></dl>
+    <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd><dt>Monitors</dt><dd>${reachOfAgent(agent, wiki, 'monitors')}</dd><dt>Controls</dt><dd>${reachOfAgent(agent, wiki, 'controls')}</dd></dl>
     ${citizens('Performs', performed, { columns: ['Operation', '', 'Area', 'As'], widths: ['22%', '52%', '13%', '13%'] })}`;
   return { id, kind: 'Agent', title: agent.name, nav: 'agents', source: agent.source, said: agent.description, quote: agent.description, body };
 }
@@ -163,12 +160,14 @@ function typesPage(wiki: Wiki): Page {
 }
 
 function statePage(wiki: Wiki): Page {
-  const by = (name: string, of: 'monitors' | 'controls'): string => operationsLinked(wiki.operations.filter((one) => one.reach[of].includes(name)));
-  const state = wiki.state.map((one): Shown => ({ id: idOf('state', one.name), source: one.source, name: mono(one.name), description: said(one.description), more: [mono(`GET ${one.path}`), one.type ? link(`#${idOf('type', one.type)}`, one.type) : '', by(one.name, 'monitors'), by(one.name, 'controls')] }));
-  const relations = wiki.relations.map((one): Shown => ({ id: idOf('relation', one.name), source: one.source, name: mono(`db.${one.name}`), description: said(one.description), more: [mono(one.table), esc(one.key.join(', ')), esc(one.attributes.join(', '))] }));
-  const how = 'What is observed: by the routes that tell it, and behind them, in the database. Each state says the operations that must read it to meet their clauses (monitored by) and those that may change it (controlled by).';
-  return homePage(wiki, 'state', 'state', 'State', how, `${citizens('State', state, { columns: ['State', '', 'Route', 'Type', 'Monitored by', 'Controlled by'], widths: ['11%', '27%', '18%', '10%', '17%', '17%'] })}
-    ${citizens('Relations', relations, { columns: ['Relation', '', 'Table', 'Key', 'Attributes'], widths: ['14%', '40%', '12%', '8%', '26%'] })}`);
+  const by = (name: string, of: 'monitors' | 'controls'): string => operationsLinked(wiki.operations.filter((one) => one.reach[of].some((ref) => ref.variable === name)));
+  const typed = (type?: string): string => (type ? ` → ${link(`#${idOf('type', type)}`, type)}` : '');
+  const told = ({ web }: StateVariable): string[] => (web ? [`${mono(`GET ${web.path}`)}${typed(web.type)}${web.member ? mono(`.${web.member.join('.')}`) : ''}`, ...(web.one ? [`${mono(`GET ${web.one.path}`)}${typed(web.one.type)}`] : [])] : []);
+  const kept = ({ db }: StateVariable): string[] => (db ? [`<span class="m">db</span> ${mono(db.table)} <span class="m">by</span> ${esc(db.key.join(', '))}${db.attributes.length ? `<span class="m">:</span> ${esc(db.attributes.join(', '))}` : ''}`] : []);
+  const named = (one: StateVariable): string => `${mono(one.name)}${one.item ? `<br>${mono(`${one.item.name}(${one.item.key.join(', ')})`)}` : ''}`;
+  const state = wiki.state.map((one): Shown => ({ id: idOf('state', one.name), source: one.source, name: named(one), description: said(one.description), more: [[...told(one), ...kept(one)].join('<br>'), by(one.name, 'monitors'), by(one.name, 'controls')] }));
+  const how = 'What the system keeps, as state variables: a collection is named whole, and one item at a time by its key. Each says what observes it, the route that tells it through the front door and the table that shows it behind (read as db.<state>), and the operations that must read it to meet their clauses (monitored by) and those that may change it (controlled by).';
+  return homePage(wiki, 'state', 'state', 'State', how, citizens('State', state, { columns: ['State', '', 'Observed by', 'Monitored by', 'Controlled by'], widths: ['12%', '26%', '28%', '17%', '17%'] }));
 }
 
 function worldPage(wiki: Wiki): Page {
@@ -185,6 +184,6 @@ function backgroundsPage(wiki: Wiki): Page {
 
 /** The pages of the specification, in the order the navigation shows them. */
 export function specPagesOf(wiki: Wiki): Page[] {
-  const around = { types: new Map(wiki.areas.flatMap((area) => area.types).map((one) => [one.name, one])), conditions: wiki.areas.flatMap((area) => area.conditions), refs: wiki.refs };
+  const around = { types: new Map(wiki.areas.flatMap((area) => area.types).map((one) => [one.name, one])), conditions: wiki.areas.flatMap((area) => area.conditions), state: wiki.state, refs: wiki.refs };
   return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki.refs)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
 }

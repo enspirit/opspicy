@@ -20,7 +20,7 @@ export const ACTORS = [actor('admin', 'Administrator'), actor('member'), actor('
 export const word = (name: string, formaldef: string) => ({ name, description: `What ${name} is.`, formaldef });
 
 /** A state, as its file says it. */
-export const state = (name: string, formaldef: string) => ({ name, description: `What ${name} is.`, formaldef });
+export const state = (name: string, web: string, more: Record<string, unknown> = {}) => ({ name, description: `What ${name} is.`, web, ...more });
 
 /** A predicate or a function, once read. */
 export const defined = (kind: DefinitionKind, name: string, formaldef: string): Definition => ({ kind, ...signatureOf(name), description: `What ${name} is.`, formaldef, area: 'boards' });

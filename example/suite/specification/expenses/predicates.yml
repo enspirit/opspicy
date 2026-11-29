@@ -1,6 +1,6 @@
 - name: inTheGroup(who)
   description: Somebody is of the group.
-  formaldef: any(balances, b ~> b.who == who)
+  formaldef: balance(who) != null
 - name: balanced
   description: "What is owed is owed to somebody: the balances sum to zero."
   formaldef: sum(map(balances, b ~> b.balance)) == 0

@@ -6,9 +6,9 @@ import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
 import type { Says, Written } from './citizens.ts';
 import { RESERVED } from './naming.ts';
-import { observedOf } from './notation.ts';
+import { itemObservedOf, observedOf, signatureOf } from './notation.ts';
 import { named } from './suite.ts';
-import type { Actor, Agent, Citizen, Home, Model, Relation, StateVariable, System } from './suite.ts';
+import type { Actor, Agent, Citizen, Home, Model, ShownByDatabase, StateVariable, System, ToldByWeb } from './suite.ts';
 import { conditionsOf, definitionsOf, typesOf } from './words.ts';
 import type { AreaSaid } from './words.ts';
 
@@ -58,35 +58,94 @@ function agentsOf(written: unknown, problems: Problems, place: Place): Agent[] {
   return agents;
 }
 
-function stateOf(item: Written, problems: Problems): StateVariable {
-  const { name, description, source, formaldef = '' } = item;
-  if (RESERVED.includes(name)) problems.push(`state "${name}": the name is taken by the suite`);
+const PLAIN = /^[a-z_][a-z0-9_]*$/;
+const EARLIER = 'the form of opspicy 0.3, which `opspicy upgrade` rewrites';
+
+/** What a state says of its item: `board(id)`, the name one is read by and what it is known by. */
+function itemOf(name: string, written: unknown, problems: Problems): StateVariable['item'] {
+  if (written === undefined || written === null) return undefined;
   try {
-    return { name, description, source, formaldef, ...observedOf(formaldef) };
+    const { name: item, parameters } = signatureOf(written);
+    if (!parameters.length) throw new Error(`an item is known by something, as in "board(id)", got ${JSON.stringify(written)}`);
+    if (RESERVED.includes(item)) throw new Error(`the name "${item}" is taken by the suite`);
+    return { name: item, key: parameters };
   } catch (error) {
-    if (formaldef) problems.push(`state "${name}": ${error instanceof Error ? error.message : error}`);
-    return { name, description, source, formaldef, path: '' };
+    problems.push(`state "${name}": "item": ${error instanceof Error ? error.message : error}`);
+    return undefined;
   }
 }
 
-function relationOf({ name, description, source, raw }: Written, problems: Problems): Relation {
-  const names = (given: unknown): string[] => list(given).map(text).filter(Boolean);
-  const relation = { name, description, source, table: text(raw.table), key: names(raw.key), attributes: names(raw.attributes) };
-  const identifiers = [relation.table, ...relation.key, ...relation.attributes].every((identifier) => /^[a-z_][a-z0-9_]*$/.test(identifier));
-  if (!relation.table || !relation.key.length || !identifiers) problems.push(`relation "${name}": a table, its key and its attributes, each by its plain name`);
-  return relation;
+/** How the front door tells a state: the route that tells it whole, or that route and the one that tells one item, each under the name of what it tells. */
+function webOf(name: string, item: StateVariable['item'], written: unknown, problems: Problems): { web?: ToldByWeb; formaldef?: string } {
+  if (written === undefined || written === null) return {};
+  const routes = typeof written === 'string' ? { [name]: written } : record(written);
+  const one = item ? `${item.name}(${item.key.join(', ')})` : '';
+  const mine: Problems = [];
+  for (const key of Object.keys(routes)) if (key !== name && (!item || signed(key) !== signed(one))) mine.push(`"${key}" is not what a route tells: "${name}"${item ? `, or one item, "${one}"` : ''}`);
+  const whole = routes[name];
+  const single = Object.entries(routes).find(([key]) => item && signed(key) === signed(one))?.[1];
+  if (typeof written !== 'string' && !Object.keys(routes).length) mine.push('it says the route that tells it, as in "GET /api/boards -> Boards"');
+  try {
+    if (whole === undefined) throw new Error(`it says the route that tells "${name}" whole${typeof written === 'string' ? '' : `, under "${name}"`}`);
+    const web: ToldByWeb = { ...observedOf(whole), ...(single !== undefined && item ? { one: itemObservedOf(single, item.key) } : {}) };
+    problems.push(...mine.map((problem) => `state "${name}": "web": ${problem}`));
+    return { web, formaldef: text(whole) };
+  } catch (error) {
+    problems.push(...[...mine, String(error instanceof Error ? error.message : error)].map((problem) => `state "${name}": "web": ${problem}`));
+    return {};
+  }
 }
 
-/** What is observed, from `state.yml`: the routes that tell the state, and the relations behind them. */
-function observedIn(written: unknown, problems: Problems, place: Place): Pick<Model, 'state' | 'relations'> & { description?: string } {
+/** A signature whatever its spacing: `board( id )` is `board(id)`. */
+const signed = (written: string): string => written.replace(/\s+/g, '');
+
+/** How the database shows a state: a table, the columns its rows are known by (the item's key, unless it says others), and those read of it. */
+function dbOf(name: string, item: StateVariable['item'], written: unknown, problems: Problems): ShownByDatabase | undefined {
+  if (written === undefined || written === null) return undefined;
   const raw = record(written);
-  for (const key of Object.keys(raw)) if (!['description', 'state', 'relations'].includes(key)) problems.push(`"${key}" is not something it says (description, state, relations)`);
+  const names = (given: unknown): string[] => list(given).map(text).filter(Boolean);
+  const mine: Problems = Object.keys(raw).filter((key) => !['table', 'key', 'attributes'].includes(key)).map((key) => `"${key}" is not something it says (table, key, attributes)`);
+  const shown = { table: text(raw.table), key: raw.key === undefined ? item?.key ?? [] : names(raw.key), attributes: names(raw.attributes) };
+  if (!item) mine.push('a table holds items: the state says its "item", as in "board(id)"');
+  else if (shown.key.length !== item.key.length) mine.push(`its key is that of the item, ${item.key.join(', ')}: as many columns, in that order`);
+  if (!shown.table || ![shown.table, ...shown.key, ...shown.attributes].every((identifier) => PLAIN.test(identifier))) mine.push('a table, its key and its attributes, each by its plain name');
+  problems.push(...mine.map((problem) => `state "${name}": "db": ${problem}`));
+  return mine.length ? undefined : shown;
+}
+
+function stateOf(item: Written, problems: Problems): StateVariable {
+  const { name, description, source, raw } = item;
+  if (RESERVED.includes(name)) problems.push(`state "${name}": the name is taken by the suite`);
+  if ('formaldef' in raw) problems.push(`state "${name}": its route is said as "web", no longer as "formaldef": ${EARLIER}`);
+  const its = itemOf(name, raw.item, problems);
+  const { web, formaldef } = webOf(name, its, raw.web, problems);
+  const db = dbOf(name, its, raw.db, problems);
+  if (raw.web === undefined && raw.db === undefined && !('formaldef' in raw)) problems.push(`state "${name}" says what observes it: "web", the route that tells it, or "db", the table that shows it`);
+  return { name, description, source, ...(formaldef ? { formaldef } : {}), ...(its ? { item: its } : {}), ...(web ? { web } : {}), ...(db ? { db } : {}) };
+}
+
+/** The names the state gives: each variable and each item, once. */
+function twiceNamed(state: StateVariable[]): Problems {
+  const names = state.map((one) => one.name);
+  return state.flatMap((one) => {
+    const item = one.item?.name;
+    if (!item) return [];
+    if (names.includes(item)) return [`state "${one.name}": its item is called "${item}", which is a state`];
+    return state.find((other) => other.item?.name === item) !== one ? [`state "${one.name}": its item is called "${item}", as the item of another state is`] : [];
+  });
+}
+
+/** What is observed, from `state.yml`: the state variables, each with what observes it. */
+function observedIn(written: unknown, problems: Problems, place: Place): Pick<Model, 'state'> & { description?: string } {
+  const raw = record(written);
+  for (const key of Object.keys(raw)) {
+    if (key === 'relations') problems.push(`"relations" is no longer a list of its own: what the database shows is a state, which says its table as "db": ${EARLIER}`);
+    else if (!['description', 'state'].includes(key)) problems.push(`"${key}" is not something it says (description, state)`);
+  }
   const description = describedBy(raw.description, problems);
-  return {
-    ...(description ? { description } : {}),
-    state: listed('state', raw.state, problems, (at) => place('state', at), { formaldef: true }).map((item) => stateOf(item, problems)),
-    relations: listed('relation', raw.relations, problems, (at) => place('relations', at), { also: ['table', 'key', 'attributes'] }).map((item) => relationOf(item, problems)),
-  };
+  const state = listed('state', raw.state, problems, (at) => place('state', at), { also: ['item', 'web', 'db', 'formaldef'] }).map((item) => stateOf(item, problems));
+  problems.push(...twiceNamed(state));
+  return { ...(description ? { description } : {}), state };
 }
 
 function actorOf({ name, description, source, raw }: Written, agents: Agent[], problems: Problems): Actor {
@@ -171,7 +230,7 @@ export function modelOf(said: Said): { model: Model; problems: Problems } {
   const { description: ofState, ...observed } = observedIn(said.state, inState, at('state'));
   const { description: ofWorld, ...known } = knownIn(said.world, agents, inWorld, at('world'));
   const conditions = conditionsOf(words, inWords);
-  const definitions = definitionsOf(words, observed.state.map((one) => one.name), inWords);
+  const definitions = definitionsOf(words, observed.state.flatMap((one) => [one.name, ...(one.item ? [one.item.name] : [])]), inWords);
   const types = words.flatMap((one) => typesOf(one.types ?? '', one.area, inWords));
   for (const condition of conditions) if (condition.violated && !named(known.actors, condition.violated.actor)) inWords.push(`condition "${condition.description}": nobody is called "${condition.violated.actor}" in the world`);
   const texts = { system: ofSystem, areas: areasFile.description, agents: agentsFile.description, backgrounds: backgroundsFile.description, state: ofState, world: ofWorld };

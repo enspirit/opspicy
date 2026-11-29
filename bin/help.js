@@ -18,7 +18,8 @@ the suite is the current directory: \`opspicy --check\` reads the one you are in
 
 Options:
   --check            read the suite and say what cannot be read; call nothing
-  --fast             the fast run: every clause but those marked (+), and no relation
+  --fast             the fast run: every clause but those marked (+), through the front
+                     door alone, of what each case reads and its operation controls
   --report=<file>    also write what the run decided, as JSON, for the explorer
   -h, --help         show this help
   -v, --version      show the version
@@ -100,6 +101,11 @@ current directory when none is named. Commit before, and read the difference aft
 
 From 0.1 and 0.2: areas.yml, agents.yml and backgrounds.yml, a list each, become a map of their
 description and their list.
+
+From 0.3: state.yml said the routes of the state and, apart, the relations of the database. It
+becomes one list of state variables, each with what observes it (web, db); a function that reads
+one item of a collection by its key becomes the item of that state; and an operation that said
+it monitors or controls a collection says the same of it, the collection and every item.
 
 Documentation: ${DOCUMENTATION}/blob/main/CHANGELOG.md`;
 

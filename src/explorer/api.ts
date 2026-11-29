@@ -14,6 +14,7 @@ import { namesOf } from '../files.ts';
 import { meaningOf } from '../meaning.ts';
 import { addressed, queryOf } from '../notation.ts';
 import { runCase } from '../running.ts';
+import { observedBy } from '../suite.ts';
 import type { Suite } from '../suite.ts';
 import { NotStarted, reachOf } from '../starting.ts';
 import { browserOf } from '../world.ts';
@@ -43,8 +44,8 @@ const PROTECTED = 'This stack does not say that its database may be emptied';
 /** Whether the database is somebody's: it is, unless the configuration says in so many words that it may be emptied. What only looks like yes (`'yes'`, `1`) is not. */
 export const isProtected = (config: Configuration): boolean => config.mayEmptyTheDatabase !== true;
 
-/** Whether the complete run can be made: it reads the relations, which takes a database. */
-const completes = (suite: Suite, config: Configuration): boolean => suite.model.relations.length === 0 || Boolean(config.database);
+/** Whether the complete run can be made: it reads what the database shows of the state, which takes a database. */
+const completes = (suite: Suite, config: Configuration): boolean => observedBy(suite.model, 'db').length === 0 || Boolean(config.database);
 
 /** What is served: the specification, the system it is run against, whether its database is somebody's, and the runs that can be made. */
 export function health(bench: Bench): Told {
@@ -62,7 +63,7 @@ export async function run(bench: Bench, asked: unknown): Promise<Told> {
   const found = runAsked(suite, asked, bench.lastMode());
   if (isTold(found)) return found;
   if (isProtected(bench.config)) return refused(403, `${PROTECTED}, and running a case sets its Background, which empties it.`);
-  if (found.mode === 'complete' && !completes(suite, bench.config)) return refused(400, 'The complete run reads the relations, and the configuration names no database to read them from.');
+  if (found.mode === 'complete' && !completes(suite, bench.config)) return refused(400, 'The complete run reads what the database shows of the state, and the configuration names no database to read it from.');
   // What a run reads is reached as the runner reaches it, and a database that is not there is its sentence, not a failure of this server.
   const reach = await reachOf(suite, bench.config, found.mode === 'fast').catch((error: unknown) => (error instanceof NotStarted ? refused(503, error.message) : Promise.reject(error)));
   if (isTold(reach)) return reach;

@@ -82,6 +82,7 @@ export async function splitter(port = 0): Promise<{ origin: string; seeded(): nu
       return [201, kept({ label: String(sent.label ?? ''), amount: sent.amount, paidBy: who, sharedBy })];
     }
     const id = Number(/^\/api\/expenses\/(\d+)$/.exec(pathname)?.[1]);
+    if (id && request.method === 'GET') return expenses.some((one) => one.id === id) ? [200, expenses.find((one) => one.id === id)] : [404, { code: 'expenses.unknown' }];
     if (id && request.method === 'DELETE') {
       const expense = expenses.find((one) => one.id === id);
       if (!expense) return [404, { code: 'expenses.unknown' }];

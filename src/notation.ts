@@ -68,11 +68,27 @@ export function signatureOf(text: unknown): { name: string; parameters: string[]
   return { name, parameters: (parameters ?? '').split(',').map((parameter) => parameter.trim()).filter(Boolean) };
 }
 
-/** `GET /api/boards -> Boards`: state is observed by reading, and by nothing else; the type of what is told may follow. */
-export function observedOf(text: unknown): { path: string; type?: string } {
-  const [, way, type] = String(text ?? '').match(/^\s*(GET\s+\/\S*?)(?:\s*->\s*([A-Z]\w*))?\s*$/) ?? [];
+const ROUTE = /^\s*(GET\s+\/\S*?)(?:\s*->\s*([A-Z]\w*)?((?:\.[A-Za-z_]\w*)*))?\s*$/;
+
+/**
+ * `GET /api/boards -> Boards`: how the front door tells a state whole. It is observed by reading,
+ * and by nothing else; the type of what is told may follow, and then the member of it that is the
+ * state, when the route tells more: `GET /api/emails -> EmailsOfBox.emails`.
+ */
+export function observedOf(text: unknown): { path: string; type?: string; member?: string[] } {
+  const [, way, type, members] = String(text ?? '').match(ROUTE) ?? [];
   const path = way ? entryOf(way).path : '';
-  if (!path || placeholders(path).length) throw new Error(`observed by a GET route with nothing to fill in, then "-> Type" for the type of what it tells if any, got ${told(text)}`);
+  if (!path || placeholders(path).length || (!type && members)) throw new Error(`observed by a GET route with nothing to fill in, then "-> Type" for the type of what it tells if any, got ${told(text)}`);
+  const member = (members ?? '').split('.').filter(Boolean);
+  return { path, ...(type ? { type } : {}), ...(member.length ? { member } : {}) };
+}
+
+/** `GET /api/boards/:id -> Board`: how the front door tells one item, which the route names by its key and by nothing else. */
+export function itemObservedOf(text: unknown, key: string[]): { path: string; type?: string } {
+  const [, way, type, members] = String(text ?? '').match(ROUTE) ?? [];
+  const path = way ? entryOf(way).path : '';
+  const named = placeholders(path);
+  if (!path || members || named.length !== key.length || key.some((one) => !named.includes(one))) throw new Error(`one item is observed by a GET route that names its key, ${key.map((one) => `:${one}`).join(' and ')}, then "-> Type" if any, got ${told(text)}`);
   return type ? { path, type } : { path };
 }
 

@@ -78,8 +78,7 @@ export function indexOf(wiki: Wiki, pages: Page[]): Entry[] {
     ...pages.map((page) => ({ h: page.id, k: page.kind, n: page.title, x: page.said ?? '', c: '', ctx: '', ...(page.area ? { a: page.area } : {}), ...(page.quote ? { q: page.quote } : {}) })),
     ...wiki.areas.flatMap(wordsOf),
     ...wiki.operations.flatMap((operation) => [...operation.clauses.map((one) => clause(operation, one)), ...operation.cases.flatMap((one) => [kase(operation, one), ...also(operation, one)])]),
-    ...wiki.state.map((one) => plain('state', 'State', STATE, one, `GET ${one.path}`)),
-    ...wiki.relations.map((one) => ({ h: idOf('relation', one.name), k: 'Relation', n: `db.${one.name}`, x: told(one.description, one.table, one.attributes.join(', ')), c: '', ctx: STATE, q: one.description })),
+    ...wiki.state.map((one) => plain('state', 'State', STATE, one, told(one.item ? `${one.item.name}(${one.item.key.join(', ')})` : '', one.web ? `GET ${one.web.path}` : '', one.web?.one ? `GET ${one.web.one.path}` : '', one.db ? told(one.db.table, one.db.attributes.join(', ')) : ''))),
     ...wiki.backgrounds.map((one) => plain('background', 'Background', BACKGROUNDS, one)),
     ...wiki.actors.map((one) => plain('actor', 'Actor', WORLD, one, one.is)),
   ];

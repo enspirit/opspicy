@@ -7,7 +7,7 @@ import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, Relation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
+import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
 import { refsOf } from './elo.ts';
 import type { Refs } from './elo.ts';
 
@@ -65,7 +65,6 @@ export interface Wiki {
   actors: ActorView[];
   backgrounds: Background[];
   state: StateVariable[];
-  relations: Relation[];
   /** The types of every area, in the order they are read: one is declared before it is used. */
   types: Type[];
   /** What the world holds, by name: never its values, which can be tokens. */
@@ -138,7 +137,7 @@ export type TypeKind = 'state' | 'message' | 'data';
  */
 function typeKindsOf(model: Model, operations: Operation[]): Map<string, TypeKind> {
   const itemOf = (name: string): string | undefined => /^\[\s*(\w+)\s*\]$/.exec(model.types.find((one) => one.name === name)?.formaldef.trim() ?? '')?.[1];
-  const told = new Set(model.state.flatMap((one) => (one.type ? [one.type, itemOf(one.type) ?? one.type] : [])));
+  const told = new Set(model.state.flatMap((one) => [one.web?.type, one.web?.one?.type]).flatMap((type) => (type ? [type, itemOf(type) ?? type] : [])));
   const exchanged = new Set(operations.flatMap((one) => [one.input, one.output]).filter((one): one is string => Boolean(one)));
   return new Map(model.types.map((one) => [one.name, told.has(one.name) ? 'state' : exchanged.has(one.name) ? 'message' : 'data']));
 }
@@ -157,7 +156,6 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
     actors: model.actors.map(({ name, description, source, is, with: held }) => ({ name, description, source, is, signsIn: held !== null })),
     backgrounds: model.backgrounds,
     state: model.state,
-    relations: model.relations,
     types: model.types,
     worldKeys: Object.keys(model.world),
     refs: refsOf(model),

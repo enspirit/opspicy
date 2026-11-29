@@ -36,7 +36,7 @@ const sentence = (err: string): boolean => err.trim().split('\n').length === 1 &
 test('a suite that reads is told so, and nothing is called: 0', async () => {
   const seeded = keeper.seeded();
   const { code, out } = await opspicy([root, '--check']);
-  assert.deepEqual([code, out.trim()], [0, '4 specifications read, 1 conditions, 1 predicates and functions']);
+  assert.deepEqual([code, out.trim()], [0, '4 specifications read, 1 conditions, 0 predicates and functions']);
   assert.equal(keeper.seeded(), seeded);
 });
 

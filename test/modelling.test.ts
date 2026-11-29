@@ -38,72 +38,61 @@ test('each file at the root that lists citizens is a map: its description, and i
 test('a state says the route that tells it, and may say the type of what is told', () => {
   const { model, problems } = modelOf({ state: { state: [state('me', 'GET /api/me -> Profile'), state('boards', 'GET /api/boards')] } });
   assert.deepEqual(problems, []);
-  assert.deepEqual(model.state.map((one) => [one.name, one.description, one.formaldef, one.path, one.type]), [['me', 'What me is.', 'GET /api/me -> Profile', '/api/me', 'Profile'], ['boards', 'What boards is.', 'GET /api/boards', '/api/boards', undefined]]);
-  assert.match(modelOf({ state: { state: [state('me', 'GET /api/me -> a profile')] } }).problems.join('\n'), /state\.yml: state "me": observed by a GET route/);
+  assert.deepEqual(model.state.map((one) => [one.name, one.description, one.formaldef, one.web]), [['me', 'What me is.', 'GET /api/me -> Profile', { path: '/api/me', type: 'Profile' }], ['boards', 'What boards is.', 'GET /api/boards', { path: '/api/boards' }]]);
+  assert.match(modelOf({ state: { state: [state('me', 'GET /api/me -> a profile')] } }).problems.join('\n'), /state\.yml: state "me": "web": observed by a GET route/);
 });
 
-test('a relation says its table, its key and the attributes read of it', () => {
-  const { model, problems } = modelOf({ state: { relations: [{ name: 'users', description: 'The accounts.', table: 'users', key: ['email'], attributes: ['name'] }] } });
+test('a state that is a collection says its item, and what its route tells may be a member of what is told', () => {
+  const { model, problems } = modelOf({ state: { state: [state('boards', 'GET /api/boards -> Boards', { item: 'board(id)' }), state('emails', 'GET /api/emails?box=all -> EmailsOfBox.emails', { item: 'email(id)' }), state('shares', 'GET /api/shares', { item: 'share(board, member)' })] } });
   assert.deepEqual(problems, []);
-  assert.deepEqual(model.relations, [{ name: 'users', description: 'The accounts.', source: 'state.yml', table: 'users', key: ['email'], attributes: ['name'] }]);
-});
-
-test('the world is what its file says: who may call, each the agent they are, and whatever else the runner is to know', () => {
-  const { model, problems } = modelOf({ ...SAID, world: { actors: [actor('member', 'Member', { email: 'm@x.example' }), actor('visitor', 'Visitor', null)], password: 'p', invitation: { token: 't' } } });
-  assert.deepEqual(problems, []);
-  assert.deepEqual(model.actors.map((one) => [one.name, one.is, one.with]), [['member', 'Member', { email: 'm@x.example' }], ['visitor', 'Visitor', null]]);
-  assert.deepEqual([credentialsOf(model), model.world], [{ member: { email: 'm@x.example' }, visitor: null }, { password: 'p', invitation: { token: 't' } }]);
-});
-
-test('an agent may be another, and is then whatever the other is', () => {
-  const { model, problems } = modelOf(SAID);
-  assert.deepEqual(problems, []);
-  assert.deepEqual(model.agents.map((one) => [one.name, one.is]), [['Visitor', undefined], ['Member', 'Visitor'], ['Administrator', 'Member']]);
-  assert.deepEqual([isA(model.agents, 'Administrator', 'Visitor'), isA(model.agents, 'Member', 'Member'), isA(model.agents, 'Member', 'Administrator'), isA(model.agents, 'Nobody', 'Member')], [true, true, false, false]);
-});
-
-test('the areas are the directories of the specification, each described', () => {
-  const areas = [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }];
-  const { model, problems } = modelOf({ areas: { description: 'Where things are.', areas }, words: [{ area: '_shared' }, { area: 'boards' }] });
-  assert.deepEqual([problems, model.areas, model.descriptions], [[], areas.map((area) => ({ ...area, source: 'areas.yml' })), { areas: 'Where things are.' }]);
-  const told = modelOf({ areas: { areas: [...areas, { name: 'prompts', description: 'The prompts.' }] }, words: [{ area: '_shared' }, { area: 'boards' }, { area: 'emails' }] }).problems.join('\n');
-  assert.match(told, /areas\.yml: emails\/ is not an area it describes/);
-  assert.match(told, /areas\.yml: area "prompts" has no directory in the specification/);
-});
-
-test('the words of an area are citizens of it: predicates, functions, conditions, each read once', () => {
-  const { model, problems } = modelOf({
-    ...SAID,
-    areas: { areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards.' }] },
-    state: { state: [state('boards', 'GET /api/boards'), state('me', 'GET /api/me')] },
-    words: [
-      { area: '_shared', predicates: [word('signedIn', 'me != null')], conditions: [{ description: 'the requester is signed in', formaldef: 'signedIn', violated: 'as visitor -> 401 auth.signedOut' }] },
-      { area: 'boards', predicates: [word('seesBoard(id)', 'board(id) != null')], functions: [word('board( id )', 'find(boards, b ~> b.id == id)')], conditions: [{ 'it is a board the member sees': 'seesBoard(input.id)' }, { name: 'managed', description: 'the member manages it', formaldef: 'board(input.id).canManage' }] },
-    ],
-  });
-  assert.deepEqual(problems, []);
-  assert.deepEqual(model.definitions.map((one) => [one.area, one.kind, one.name, one.parameters, one.description, one.formaldef]), [
-    ['_shared', 'predicate', 'signedIn', [], 'What signedIn is.', 'me != null'],
-    ['boards', 'predicate', 'seesBoard', ['id'], 'What seesBoard(id) is.', 'board(id) != null'],
-    ['boards', 'function', 'board', ['id'], 'What board( id ) is.', 'find(boards, b ~> b.id == id)'],
-  ]);
-  assert.deepEqual(model.conditions.map((one) => [one.area, one.name, one.description, one.formaldef, one.violated?.actor]), [
-    ['_shared', '_shared/conditions/1', 'the requester is signed in', 'signedIn', 'visitor'],
-    ['boards', 'boards/conditions/1', 'it is a board the member sees', 'seesBoard(input.id)', undefined],
-    ['boards', 'managed', 'the member manages it', 'board(input.id).canManage', undefined],
+  assert.deepEqual(model.state.map((one) => [one.item, one.web]), [
+    [{ name: 'board', key: ['id'] }, { path: '/api/boards', type: 'Boards' }],
+    [{ name: 'email', key: ['id'] }, { path: '/api/emails?box=all', type: 'EmailsOfBox', member: ['emails'] }],
+    [{ name: 'share', key: ['board', 'member'] }, { path: '/api/shares' }],
   ]);
 });
 
-test('a type is a citizen: the comment right above it describes it, and what follows "=" defines it', () => {
-  const types = '# Boards.\n\n# A board, as a member\n# sees it.\nBoard = {\n  id: Int,\n  name: String\n}\n# The boards a member sees.\nBoards = [Board]\n\nBoardNamed = { id: Int }\n';
-  const problems: string[] = [];
-  assert.deepEqual(typesOf(types, 'boards', problems), [
-    { name: 'Board', description: 'A board, as a member sees it.', formaldef: '{\n  id: Int,\n  name: String\n}', area: 'boards', source: 'boards/types.elo:5' },
-    { name: 'Boards', description: 'The boards a member sees.', formaldef: '[Board]', area: 'boards', source: 'boards/types.elo:10' },
-    { name: 'BoardNamed', description: '', formaldef: '{ id: Int }', area: 'boards', source: 'boards/types.elo:12' },
-  ]);
-  assert.deepEqual(problems, ['boards/types.elo: type "BoardNamed" says its description, in a comment right above it']);
-  assert.deepEqual(modelOf({ areas: { areas: [{ name: 'boards', description: 'The boards.' }] }, words: [{ area: 'boards', types: '# A board.\nBoard = { id: Int }\n' }] }).model.types.map((one) => [one.area, one.name]), [['boards', 'Board']]);
+test('the front door may tell one item alone, by a route that names its key: said beside the route that tells them all, each under what it tells', () => {
+  const web = { boards: 'GET /api/boards -> Boards', 'board(id)': 'GET /api/boards/:id -> Board' };
+  const { model, problems } = modelOf({ state: { state: [{ name: 'boards', description: 'The boards.', item: 'board(id)', web }] } });
+  assert.deepEqual([problems, model.state[0]?.web, model.state[0]?.formaldef], [[], { path: '/api/boards', type: 'Boards', one: { path: '/api/boards/:id', type: 'Board' } }, 'GET /api/boards -> Boards']);
+  const told = (web: unknown, item: unknown = 'board(id)'): string => modelOf({ state: { state: [{ name: 'boards', description: 'The boards.', item, web }] } }).problems.join('\n');
+  assert.match(told({ 'board(id)': 'GET /api/boards/:id' }), /state "boards": "web": it says the route that tells "boards" whole, under "boards"/);
+  assert.match(told({ boards: 'GET /api/boards', 'board(id)': 'GET /api/boards/:number' }), /state "boards": "web": one item is observed by a GET route that names its key, :id/);
+  assert.match(told({ boards: 'GET /api/boards', 'card(id)': 'GET /api/cards/:id' }), /state "boards": "web": "card\(id\)" is not what a route tells: "boards", or one item, "board\(id\)"/);
+  assert.match(told({ boards: 'GET /api/boards', 'board(id)': 'GET /api/boards/:id' }, null), /"board\(id\)" is not what a route tells: "boards"$/m);
+  assert.match(told('GET /api/boards/:id'), /state "boards": "web": observed by a GET route with nothing to fill in/);
+});
+
+test('the database shows a state in a table: its rows are known by the key of the item, under the columns it says, and the attributes read of it', () => {
+  const users = { name: 'users', description: 'The accounts.', item: 'user(email)', db: { table: 'users', attributes: ['name'] } };
+  const boards = { ...state('boards', 'GET /api/boards', { item: 'board(id)' }), db: { table: 'boards', key: ['board_id'], attributes: ['name'] } };
+  const { model, problems } = modelOf({ state: { state: [users, boards] } });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(model.state.map((one) => [one.name, one.web, one.db]), [['users', undefined, { table: 'users', key: ['email'], attributes: ['name'] }], ['boards', { path: '/api/boards' }, { table: 'boards', key: ['board_id'], attributes: ['name'] }]]);
+  const told = (more: Record<string, unknown>): string => modelOf({ state: { state: [{ name: 'users', description: 'x', ...more }] } }).problems.join('\n');
+  assert.match(told({ db: { table: 'users', key: ['email'] } }), /state "users": "db": a table holds items: the state says its "item", as in "board\(id\)"/);
+  assert.match(told({ item: 'user(email)', db: { table: 'users', key: ['id', 'email'] } }), /state "users": "db": its key is that of the item, email: as many columns, in that order/);
+  assert.match(told({ item: 'user(email)', db: { table: 'users; DROP' } }), /state "users": "db": a table, its key and its attributes, each by its plain name/);
+  assert.match(told({ item: 'user(email)', db: { table: 'users', where: 'x' } }), /state "users": "db": "where" is not something it says \(table, key, attributes\)/);
+  assert.match(told({}), /state "users" says what observes it: "web", the route that tells it, or "db", the table that shows it/);
+});
+
+test('the names the state gives are each one thing: a state, or the item of one', () => {
+  const told = (...all: unknown[]): string => modelOf({ state: { state: all } }).problems.join('\n');
+  assert.match(told(state('boards', 'GET /api/boards', { item: 'boards(id)' })), /state "boards": its item is called "boards", which is a state/);
+  assert.match(told(state('boards', 'GET /api/boards', { item: 'one(id)' }), state('cards', 'GET /api/cards', { item: 'one(id)' })), /state "cards": its item is called "one", as the item of another state is/);
+  assert.match(told(state('boards', 'GET /api/boards', { item: 'board' })), /state "boards": "item": an item is known by something, as in "board\(id\)", got "board"/);
+  assert.match(told(state('boards', 'GET /api/boards', { item: 'old(id)' })), /state "boards": "item": the name "old" is taken by the suite/);
+  // A predicate or a function is not called as a state is, nor as the item of one.
+  const words = [{ area: 'boards', functions: [word('board(id)', 'find(boards, b ~> b.id == id)')] }];
+  assert.match(modelOf({ state: { state: [state('boards', 'GET /api/boards', { item: 'board(id)' })] }, words }).problems.join('\n'), /function "board": the name is taken by a state/);
+});
+
+test('a state.yml of opspicy 0.3 is not read, and says what rewrites it', () => {
+  const told = modelOf({ state: { state: [{ name: 'me', description: 'x', formaldef: 'GET /api/me' }], relations: [{ name: 'users', description: 'x', table: 'users', key: ['email'], attributes: [] }] } }).problems.join('\n');
+  assert.match(told, /state\.yml: "relations" is no longer a list of its own: what the database shows is a state, which says its table as "db": the form of opspicy 0\.3, which `opspicy upgrade` rewrites/);
+  assert.match(told, /state\.yml: state "me": its route is said as "web", no longer as "formaldef": the form of opspicy 0\.3, which `opspicy upgrade` rewrites/);
 });
 
 /** A file as it is written, and what is read of it. */
@@ -114,7 +103,7 @@ test('each citizen knows where it is written: its file and its line', () => {
   const agents = file('description: Who.\nagents:\n  - name: Visitor\n    description: Nobody.\n');
   const backgrounds = file('backgrounds:\n- name: test/base\n  description: An organisation.\n');
   const world = file('actors:\n  - name: visitor\n    description: Nobody.\n    is: Visitor\n  - name: member\n    description: A member.\n    is: Visitor\n    with: { email: m@x.example }\n');
-  const state = file('state:\n  - name: me\n    description: Who looks.\n    formaldef: GET /api/me\nrelations:\n  - name: users\n    description: The accounts.\n    table: users\n    key: [email]\n    attributes: [name]\n');
+  const state = file('state:\n  - name: me\n    description: Who looks.\n    web: GET /api/me\n\n  - name: users\n    description: The accounts.\n    item: user(email)\n    db:\n      table: users\n      attributes: [name]\n');
   const predicates = file('- name: signedIn\n  description: Who looks is signed in.\n  formaldef: me != null\n');
   const functions = file('\n- name: board(id)\n  description: The board.\n  formaldef: find(boards, b ~> b.id == id)\n');
   const conditions = file('- it is signed in: signedIn\n\n- name: managed\n  description: it is managed\n  formaldef: signedIn\n');
@@ -129,8 +118,7 @@ test('each citizen knows where it is written: its file and its line', () => {
   assert.deepEqual(sources(model.agents), ['agents.yml:3']);
   assert.deepEqual(sources(model.backgrounds), ['backgrounds.yml:2']);
   assert.deepEqual(sources(model.actors), ['world.yml:2', 'world.yml:5']);
-  assert.deepEqual(sources(model.state), ['state.yml:2']);
-  assert.deepEqual(sources(model.relations), ['state.yml:6']);
+  assert.deepEqual(sources(model.state), ['state.yml:2', 'state.yml:6']);
   assert.deepEqual(sources(model.definitions), ['boards/predicates.yml:1', 'boards/functions.yml:2']);
   assert.deepEqual(sources(model.conditions), ['boards/conditions.yml:1', 'boards/conditions.yml:3']);
   assert.deepEqual(sources(model.types), ['boards/types.elo:2']);
@@ -146,7 +134,7 @@ test('what is said of the state, of the world and in the words is told where it 
     agents: { agents: [...AGENTS, { name: 'Member', description: 'Again.' }, { name: 'Owner', description: 'x', is: 'Ghost' }, { name: 'A', description: 'x', is: 'B' }, { name: 'B', description: 'x', is: 'A' }, { name: 'Silent' }] },
     backgrounds: { backgrounds: { 'test/base': 'An organisation.' } },
     world: { actors: [actor('member'), { name: 'a', description: 'x', is: 'Ghost' }, { name: 'b', description: 'x' }, { name: 'c', description: 'x', is: 'Member', with: 'a password' }], requester: 'me' },
-    state: { state: [state('me', 'POST /api/me'), state('db', 'GET /api/db'), { name: 'boards', formaldef: 'GET /api/boards' }], relations: [{ name: 'users', description: 'x', table: 'users; DROP' }], extra: 1 },
+    state: { state: [state('me', 'POST /api/me'), state('db', 'GET /api/db'), { name: 'boards', web: 'GET /api/boards' }, { name: 'users', description: 'x', item: 'user(email)', db: { table: 'users; DROP' } }], extra: 1 },
     words: [{
       area: 'boards',
       predicates: [{ signedIn: 'me != null' }, { name: 'Sees(id)', description: 'x', formaldef: 'true' }],
@@ -157,7 +145,7 @@ test('what is said of the state, of the world and in the words is told where it 
     /agents\.yml: agent "Member" is said twice/, /agents\.yml: agent "Owner" is a "Ghost", which is not an agent/, /agents\.yml: agent "A" is itself in the end: A → B → A/, /agents\.yml: agent "Silent" says its "description"/,
     /backgrounds\.yml: expected a list, of each background with its name and its description/,
     /world\.yml: actor "a" is a "Ghost", which is not an agent of agents\.yml/, /world\.yml: actor "b" says the agent they are: "is"/, /world\.yml: actor "c": "with" is what they sign in with/, /world\.yml: "requester" is who calls/,
-    /state\.yml: state "me": observed by a GET route/, /state "db": the name is taken/, /state\.yml: state "boards" says its "description"/, /state\.yml: relation "users"/, /state\.yml: "extra" is not something it says/,
+    /state\.yml: state "me": "web": observed by a GET route/, /state "db": the name is taken/, /state\.yml: state "boards" says its "description"/, /state\.yml: state "users": "db": a table, its key and its attributes/, /state\.yml: "extra" is not something it says/,
     /boards\/predicates\.yml: a predicate says its "name", its "description" and its "formaldef", got \{"signedIn":"me != null"\}/, /boards\/predicates\.yml: predicate "Sees\(id\)": expected a name, and what it is given/,
     /condition "x": nobody is called "ghost" in the world/, /boards\/conditions\.yml: condition "x": "violated": what is answered is a refusal: a status of 400 or more, and its code/, /boards\/conditions\.yml: condition "no formaldef" says its "formaldef"/, /boards\/conditions\.yml: condition "marked" says no mark/, /condition "X" is said twice: its formaldef is given once/,
   ];

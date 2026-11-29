@@ -7,12 +7,16 @@
 // under its key, as it was. What it cannot decide, it finds and says: a counterexample whose input
 // is not of its operation's type, a description that was a value of the world. What no file shows
 // (a script that runs `opspicy` alone, a state an operation changes and does not control) it says too.
+//
+// From 0.3: state.yml said the routes of the state and, apart, the relations of the database.
+// It is one state, which mechanisms observe (upgrading-state.ts).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { YAMLMap, isSeq, parseDocument } from 'yaml';
 import { readSuite } from './files.ts';
 import { meaningOf } from './meaning.ts';
 import { isForType } from './suite.ts';
+import { stateUpgraded } from './upgrading-state.ts';
 
 /** The files that were a list, and the key their list is now under. */
 const LISTS: Record<string, string> = { 'areas.yml': 'areas', 'agents.yml': 'agents', 'backgrounds.yml': 'backgrounds' };
@@ -34,11 +38,19 @@ export function upgraded(text: string, key: string): string | null {
   return document.toString();
 }
 
-/** What an upgrade did, and what it found and cannot decide: the suite's to look at. */
+/** What an upgrade did, what it found and cannot decide, which is the suite's to look at, and what changed that no file shows. */
 export interface Upgraded {
   rewritten: string[];
   found: string[];
+  unseen: string[];
 }
+
+/** What changed from 0.2 and that no file of a suite shows: told once, when the suite is rewritten from that form. */
+const UNSEEN = [
+  '`opspicy` alone now says how it is used: a script that ran it with no argument, for the suite of its directory, runs `opspicy .`.',
+  'After an example, every state that changed must be one the operation controls: a run tells `"<state>" changed, which <Operation> does not control`. The operation then says what it controls (`controls: [...]`), or a postcondition speaks of that state.',
+  'The explorer goes by the name `system.yml` gives the system, when it gives one: the notes of a reader are kept under the name of the specification, which `--name=` still sets.',
+];
 
 /** What `world.yml` says as its `description`, when it says one: in 0.2, a value of the world; now, the text of its page. */
 function worldDescribed(root: string): string[] {
@@ -77,6 +89,7 @@ export function upgrade(suite: string): Upgraded {
     writeFileSync(path, text);
     return [`specification/${file}: its list is now under "${key}", beside the description it may say`];
   });
-  // What a suite of 0.2 said its own way is told when it is rewritten from that form, and once.
-  return { rewritten, found: [...(rewritten.length ? worldDescribed(root) : []), ...inputsOutOfType(suite)] };
+  const state = stateUpgraded(root);
+  // What a suite of an earlier form said its own way is told when it is rewritten from that form, and once.
+  return { rewritten: [...rewritten, ...state.rewritten], found: [...(rewritten.length ? worldDescribed(root) : []), ...state.found, ...inputsOutOfType(suite)], unseen: [...(rewritten.length ? UNSEEN : []), ...state.unseen] };
 }

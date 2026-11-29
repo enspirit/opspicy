@@ -26,7 +26,7 @@ after(() => running.close());
 test('the suite of the example reads, and nothing is called', async () => {
   const seeded = running.seeded();
   const { code, out } = await opspicy([SUITE, '--check']);
-  assert.deepEqual([code, out.trim()], [0, '4 specifications read, 1 conditions, 5 predicates and functions']);
+  assert.deepEqual([code, out.trim()], [0, '4 specifications read, 1 conditions, 4 predicates and functions']);
   assert.equal(running.seeded(), seeded);
 });
 
@@ -37,7 +37,7 @@ test('a run finds the cent an uneven split loses, and only there: every clause i
   assert.match(out, /✗ example: Ann pays a dinner .*\n +ReqPost "the balances still sum to zero" does not hold after the call\n/);
   assert.match(out, /✓ counterexample: the amount is nothing {2}— for its type, ExpenseGiven\n/);
   assert.match(out, /3 operations, 1 observations, 16 cases: 15 pass, 1 fail/);
-  assert.match(out, /27 clauses: 26 checked, 1 told and not checked/);
+  assert.match(out, /25 clauses: 24 checked, 1 told and not checked/);
   assert.match(out, /\n0 gaps: /);
 });
 
@@ -59,17 +59,31 @@ test('its explorer is named after the system, says what it is first, and every l
   for (const id of linked) assert.match(html, new RegExp(`<section class="page" id="${id}"`), id);
 });
 
-test('its operations say what they monitor and control, or it is derived: SettleUp changes the balances alone', () => {
+/** A state variable, as a page names it and leads to it. */
+const linked = (state: string, said: string): string => `<a class="mono" href="#state-${state}">${said.replace(/[()*.]/g, '\\$&')}</a>`;
+
+test('its operations say what they control, as narrowly as they do: SettleUp moves two balances, and what each monitors is derived from its clauses', () => {
   const page = (id: string): string => readSuiteHtml().split(`<section class="page" id="${id}"`)[1]?.split('</section>')[0] ?? '';
-  assert.match(page('op-SettleUp'), /<dt>Monitors<\/dt><dd><a href="#state-balances">balances<\/a>, <a href="#state-expenses">expenses<\/a><\/dd><dt>Controls<\/dt><dd><a href="#state-balances">balances<\/a><\/dd>/);
-  assert.match(page('op-AddExpense'), /<dt>Controls<\/dt><dd><a href="#state-expenses">expenses<\/a>, <a href="#state-balances">balances<\/a> <span class="m s"[^>]*>· derived<\/span><\/dd>/);
+  const derived = ' <span class="m s"[^>]*>· derived</span>';
+  assert.match(page('op-SettleUp'), new RegExp(`<dt>Monitors</dt><dd>${linked('balances', 'balances')}, ${linked('balances', 'balances(*).balance')}${derived}</dd><dt>Controls</dt><dd>${linked('balances', 'balance(me).balance')}, ${linked('balances', 'balance(input.to).balance')}</dd>`));
+  assert.match(page('op-RemoveExpense'), new RegExp(`<dt>Controls</dt><dd>${linked('expenses', 'expense(input.id)')}, ${linked('balances', 'balances(*).balance')}</dd>`));
+  // An observation controls nothing, and says so derived.
+  assert.match(page('op-ListBalances'), new RegExp(`<dt>Controls</dt><dd><span class="m">none</span>${derived}</dd>`));
 });
 
-test('the fast run observes, for each case, the states its operation monitors and controls; the complete run, every state', async () => {
-  const asked = { ...env, O: 'ListBalances', CASE: 'Cy reads', LOG_LEVEL: 'TRACE' };
-  const observed = (out: string): string[] => [...new Set([...out.matchAll(/ observes, (?:before|after): GET (\S+)/g)].map((match) => match[1] ?? ''))];
-  const fast = await opspicy([SUITE, '--fast'], asked);
-  const complete = await opspicy([SUITE], asked);
-  assert.deepEqual([fast.code, complete.code], [0, 0], fast.out + complete.out);
-  assert.deepEqual([observed(fast.out), observed(complete.out)], [['/api/balances'], ['/api/expenses', '/api/balances']]);
+test('the fast run observes, for each case, what it reads and what its operation controls, an item by the route that tells it alone; the complete run, every state', async () => {
+  const observed = (out: string, when: string): string[] => [...new Set([...out.matchAll(new RegExp(` observes, ${when}: GET (\\S+) ← (\\d+)`, 'g'))].map((match) => `${match[1]} ${match[2]}`))];
+  const run = async (flags: string[], narrowed: Record<string, string>) => {
+    const { code, out } = await opspicy([SUITE, ...flags], { ...env, ...narrowed, LOG_LEVEL: 'TRACE' });
+    assert.equal(code, 0, out);
+    return [observed(out, 'before'), observed(out, 'after')];
+  };
+  const listing = { O: 'ListBalances', CASE: 'Cy reads' };
+  assert.deepEqual([await run(['--fast'], listing), await run([], listing)], [[['/api/balances 200'], ['/api/balances 200']], [['/api/expenses 200', '/api/balances 200'], ['/api/expenses 200', '/api/balances 200']]]);
+  // Taking an expense back reads that expense and the balances: the one is asked alone, and is no more.
+  const removing = { O: 'RemoveExpense', CASE: 'groceries' };
+  assert.deepEqual(await run(['--fast'], removing), [['/api/expenses/1 200', '/api/balances 200'], ['/api/expenses/1 404', '/api/balances 200']]);
+  // What is made is known by what the answer names: it is looked at once it is answered.
+  const adding = { O: 'AddExpense', CASE: 'lunch' };
+  assert.deepEqual(await run(['--fast'], adding), [['/api/balances 200'], ['/api/expenses/3 200', '/api/balances 200']]);
 });

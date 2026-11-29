@@ -4,6 +4,8 @@ agent: Member
 entry: POST /api/expenses
 input: ExpenseGiven
 output: Expense
+# It makes one expense, and moves balances: no other expense is touched, which no clause has to say.
+controls: [expense(output.id), balances(*).balance]
 DomPre:
   - ( ) the expense is not kept yet
 DomPost:
@@ -12,9 +14,7 @@ ReqPre:
   - (x) the requester is signed in
   - (x) it is shared among the group: count(input.sharedBy) > 0 && all(input.sharedBy, w ~> inTheGroup(w))
 ReqPost:
-  - (x) it is one expense more, as given, paid by the requester: >-
-      count(expenses) == count(old.expenses) + 1
-      && expense(output.id).amount == input.amount && expense(output.id).paidBy == me
+  - (x) it is as given, paid by the requester: expense(output.id).amount == input.amount && expense(output.id).paidBy == me
   - (x) the balances still sum to zero: balanced
   - (x) each who shares it, the payer aside, owes their share more, to the cent: >-
       let n = count(input.sharedBy) in

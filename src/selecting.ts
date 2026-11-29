@@ -6,7 +6,8 @@
 //   CASE=blank          the cases whose "when" holds that text
 //   ROBUST=no           the examples only · only: the counterexamples · generated: those the conditions give
 //   FAILFAST=yes        stops at the first case that fails
-//   FAST=yes            the fast run: (+) clauses are told, nothing is read behind the front door
+//   FAST=yes            the fast run: (+) clauses are told, nothing is read behind the front door,
+//                       and each case observes what it reads and what its operation controls
 //   LOG_LEVEL=DEBUG     also tells what each case sent and was answered · TRACE: every call, the
 //                       sign-ins and the observations too · WARN: only what fails
 //

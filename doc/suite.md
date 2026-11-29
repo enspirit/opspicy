@@ -11,7 +11,7 @@ specification/
   areas.yml                     the areas: a directory each
   agents.yml                    who performs the operations
   backgrounds.yml               where a case starts
-  state.yml                     what is observed: the routes that tell, the relations behind them
+  state.yml                     what the system keeps: its state variables, and what observes each
   world.yml                     what the runner knows: who calls, and what they hold
   _shared/                      what every area says
     predicates.yml  functions.yml  conditions.yml  types.elo
@@ -43,8 +43,7 @@ A citizen also knows where it is written: its file, from the specification, and 
 | **agent** | `agents.yml` | | `is`: another agent it also is |
 | **Background** | `backgrounds.yml` | | |
 | **actor** | `world.yml`, under `actors` | | `is`: the agent they are · `with`: what they sign in with |
-| **state** | `state.yml`, under `state` | `GET /route -> Type` | |
-| **relation** | `state.yml`, under `relations` | | `table`, `key`, `attributes` |
+| **state** | `state.yml`, under `state` | | `item`: what one of a collection is read by · `web`, `db`: what observes it |
 | **predicate**, **function** | `<area>/predicates.yml`, `functions.yml` | an expression in Elo | what it is given, in its name: `board(id)` |
 | **condition** | `<area>/conditions.yml` | an expression in Elo | `violated` |
 | **type** | `<area>/types.elo` | what follows `=` | |
@@ -115,7 +114,7 @@ counterexamples:
 | --- | --- |
 | `name`, `description`, `agent` | Its name; what it is for; who performs it, an agent of `agents.yml`. |
 | `entry` | The method and the route. A `:name` in the route is taken from the input, and left out of what is sent. What is left is the body, as JSON, or the query of a `GET`. An input that is not a record (a list, a text, a number) gives the route nothing and is sent whole, as the body. A part of the route given as `.` or `..` would lead to another route: nothing is called. `GET`, `POST`, `PUT` and `DELETE` are the methods read. |
-| `monitors`, `controls` | Optional: the states it must read to meet its clauses, and those it may change, by their names in `state.yml`, as an agent monitors and controls variables in KAOS. What its file does not say is derived from its formaldefs, as [What opspicy derives](derived.md#what-an-operation-monitors-and-controls) says; said, a list is its own. After each example, a state that changed and that it does not control is a finding. An observation controls nothing. |
+| `monitors`, `controls` | Optional: the [state variables](#state-variables) it must read to meet its clauses, and those it may change, as an agent monitors and controls variables in KAOS, each as narrowly as it is: `controls: [board(input.id).name]`. What its file does not say is derived from the formaldefs of its clauses, as [What opspicy derives](derived.md#what-an-operation-monitors-and-controls) says; said, a list is its own. After each example, what changed and that it does not control is a finding. An observation controls nothing. |
 | `input`, `output` | The names of their types. An operation cannot choose who calls it, so it may be sent anything, and refuses what is not of its input's type, with a refusal a human or a program understands: a precondition every operation has, and none says, since the type says it whole. The input of every example and of every counterexample for a precondition, and the answer to an example, are checked against them; an operation that names no `output` has its answer checked for its status alone. A type is not dressed into: where it says a number or true or false, a text that reads as one (`"12"`) is not one. A text is a date, a moment or a duration where the type says so, since JSON has no other way to say them. |
 | `DomPre`, `DomPost` | The transition the operation makes, every rule aside: what was not there is, or what was there is no more. One of each, nearly always. An operation that says none is told as a gap; an observation makes none. [Dom and Req](#dom-and-req-the-transition-and-the-rules) says what goes where. |
 | `ReqPre`, `ReqPost` | What the rules demand of it: every constraint on what it is given and the state it starts from, every constraint on what it answers and the state it makes. |
@@ -153,13 +152,14 @@ Of a clause, a condition, a predicate or a function: an expression in [Elo](http
 | | |
 | --- | --- |
 | `input`, `output` | What the operation is given, and what it answers. |
-| `<state>` | The state at the moment of the clause, as the requester is told it by a route of `state.yml`; `null` where the route refuses them. A route that fails (500 and above) tells no state: the case could not be run. |
+| `<state>` | A state variable at the moment of the clause, as the requester is told it by its route; `null` where the route refuses them. A route that fails (500 and above) tells no state: the case could not be run. |
+| `<item>(key)` | One item of a collection, by what `state.yml` says it is known by: `board(input.id)`, `board(output.id).name`; `null` when it is not there, for who looks. |
 | `<predicate>`, `<function>(…)` | A predicate or a function of the suite, said of the state at that moment: `signedIn`, `seesBoard(input.id)`, `board(output.id).name`. |
-| `old.<state>`, `old.<function>(…)` | In a postcondition: the same, before the call. |
-| `seenBy.<actor>.<state>`, `seenBy.<actor>.<function>(…)` | The same through somebody else's eyes; `old.seenBy.…` before the call. Naming an actor so signs them in for the case. |
-| `db.<relation>` | A table of the database, as a list of rows: its key and the attributes `state.yml` names. Behind the front door, so it moves when the schema does: the clause that reads it is marked `(+)`, and the fast run does not check it. Elo's parser says whether an expression names `db`, not a pattern; what is handed `_` whole (`fetch(_, 'after')`) is not followed. |
+| `old.<state>`, `old.<item>(key)`, `old.<function>(…)` | In a postcondition: the same, before the call. |
+| `seenBy.<actor>.<state>`, `seenBy.<actor>.<item>(key)`, `seenBy.<actor>.<function>(…)` | The same through somebody else's eyes; `old.seenBy.…` before the call. Naming an actor so signs them in for the case. |
+| `db.<state>`, `db.<item>(key)` | The same state variable as the database shows it: its table as a list of rows, each its key and the attributes `state.yml` names, and one row by its key. Behind the front door, so it moves when the schema does: the clause that reads it is marked `(+)`, and the fast run does not check it. Elo's parser says whether an expression names `db`, not a pattern; what is handed `_` whole (`fetch(_, 'after')`) is not followed. |
 | `world` | What the runner knows: what `world.yml` says, `actors` among it (what each signs in with, by name), and `requester`: the name the world gives who calls in the case, and what they sign in with (its `name` is that name, even of somebody who signs in with a `name`). |
-| `nothingChanged` | In a postcondition: everything observed is as it was before the call, for the requester and for whoever looks on. In the complete run, the relations too. |
+| `nothingChanged` | In a postcondition: everything observed is as it was before the call, for the requester and for whoever looks on. In the complete run, in the database too. A case that says it looks at every state, whole. |
 | `_` | What was observed, whole: `_.input`, `_.output`, `_.before.<state>`, `_.after.<state>`, `_.world`. |
 
 | Said | Reads |
@@ -168,9 +168,9 @@ Of a clause, a condition, a predicate or a function: an expression in [Elo](http
 | as a postcondition, or the `and` of an example | Everything. |
 | as the `input` of a case | `world`, and the state before. |
 
-A name that names nothing at its moment keeps the file from being read: a state misspelt, `output` in a precondition, a predicate or a function nobody said, a member of `old` or of `db` the suite does not have.
+A name that names nothing at its moment keeps the file from being read: a state misspelt, `output` in a precondition, a predicate or a function nobody said, a member of `old` or of `db` the suite does not have, a state the database alone shows read without `db.`.
 
-So does a member that no type has, where the suite says the type: of `input` and `output`, which are of the types the operation names; of a state that says its type; of a row of `db`, which has the columns `state.yml` reads. `board(output.id).nam`, `old.me.rol` and `any(seenBy.admin.members, m ~> m.emial == …)` are not read. What has no type is not checked: a state without one, `world`, what a function is given (`withId(boards, 1).nam` is read).
+So does a member that no type has, where the suite says the type: of `input` and `output`, which are of the types the operation names; of a state that says its type, and of an item of it; of a row of `db`, which has the columns `state.yml` reads. `board(output.id).nam`, `old.me.rol` and `any(seenBy.admin.members, m ~> m.emial == …)` are not read. What has no type is not checked: a state without one, `world`, what a function is given (`withId(boards, 1).nam` is read).
 
 A member of something absent is `null`, not an error. `fetch(record, 'key')` reads a key that is not a name, and `fetch(record, [key])` one that is only known when the expression is applied.
 
@@ -183,7 +183,7 @@ Each file at the root of `specification/` is the home of one section of [the exp
 | `system.yml` | the `name` of the system, and its `description`: what it is, what it is for, how it goes | | **The system**: Overview, named after it |
 | `areas.yml` | `description` | `areas` | **The specification**: its areas, listed on the Overview |
 | `agents.yml` | `description` | `agents` | The system: Agents |
-| `state.yml` | `description` | `state`, `relations` | The system: State |
+| `state.yml` | `description` | `state` | The system: State |
 | `world.yml` | `description` | `actors`, and what else the runner knows | **Testing**: World |
 | `backgrounds.yml` | `description` | `backgrounds` | Testing: Backgrounds |
 
@@ -224,12 +224,7 @@ A file that is a list alone is not read: that was the form of opspicy 0.2, which
 | `agents` | The **agents**: who performs the operations. One may say it `is` another, and then performs whatever the other does: `is: Member` of an Administrator. |
 | `backgrounds` | The **Backgrounds**: the states a case starts from, each by the name the configuration sets it by. |
 
-`state.yml` says what is observed:
-
-| | |
-| --- | --- |
-| `state` | The **state**: each a name, a description, and as its formaldef the `GET` route that tells it: `GET /api/boards`. `-> Boards` after the route says the type of what it tells, one of a `types.elo`, and a formaldef that misspells a member of it is then not read. |
-| `relations` | The **relations**: each a name, a description, and the `table`, its `key` and the `attributes` read of it. |
+`state.yml` says what the system keeps, as [state variables](#state-variables): its `state`, each a name, a description, and what observes it.
 
 `world.yml` says what the runner knows, and is what a formaldef reads as `world`, its description aside:
 
@@ -237,6 +232,61 @@ A file that is a list alone is not read: that was the form of opspicy 0.2, which
 | --- | --- |
 | `actors` | The **actors**: who may call. Each a name, a description, the agent they are (`is`), and what they sign in with (`with`): whatever the configuration's `signIn` uses. One with nothing is not signed in. |
 | anything else | What the system told once and the runner is to know: a token a seed planted. `requester` is not for the file to say: it is who calls, in each case; nor `description`, which is the file's. |
+
+## State variables
+
+The state of a system is made of **variables**: what it keeps, and what an agent can observe of it. `state.yml` names them once, whatever shows them. A variable that holds many things of a kind is a **collection**, and says what one of them is read by, its `item`, and known by, its key: an expression then reads all of them, `boards`, or one, `board(input.id)`.
+
+```yaml
+state:
+  - name: boards
+    description: The boards who looks sees.
+    item: board(id)                               # a collection: each board is known by its id
+    web:                                          # the front door tells it
+      boards: GET /api/boards -> Boards           #   all of them
+      board(id): GET /api/boards/:id -> Board     #   and one alone, by its key
+    db:                                           # the database shows it
+      table: boards
+      attributes: [name, shared]
+
+  - name: me
+    description: What who looks is told about themselves.
+    web: GET /api/me -> Profile                   # no collection: read whole, or one attribute of it
+
+  - name: sessions
+    description: The sessions open, by whose they are.
+    item: session(id)
+    db: { table: sessions, attributes: [user_id] }   # what the database alone shows: db.sessions
+```
+
+A state variable is named in six ways, by a formaldef, by what an operation `monitors` and `controls`, and by a run that tells what changed:
+
+| | Names | Is read by |
+| --- | --- | --- |
+| `boards` | The collection: which boards there are, and in what order. | `count(boards)`, `boards != null` |
+| `board(input.id)` | One item, by its key: whether it is there, and everything of it. | `board(input.id) != null`, `board(input.id) == output` |
+| `board(input.id).name` | One attribute of one item. | `board(input.id).name == input.name` |
+| `boards(*)` | Every item: each as `board(id)` is. With the collection, all of it. | `boards == old.boards`, which reads `boards` and `boards(*)` |
+| `boards(*).count` | One attribute, of every item. | `all(boards, b ~> b.count >= 0)` |
+| `me`, `me.language` | A variable that is no collection, whole; one attribute of it. | `me != null`, `me.language == 'fr'` |
+
+`boards(*)` is not written in a formaldef, which is Elo: an expression reads every item by what it does with the collection. It is written in a link, and by a run.
+
+**A key is said of what the operation is given**, in Elo: of `input`, of `output`, of `world`, and of a predicate or a function that reads no state, `balance(me)`. It is decided when a case runs, never from the state: an item a formaldef reads by a key the state gives (`board(first(boards).id)`) is any of them, `boards(*)`. A key that names the answer is not known before the call: `old.board(output.id)` reads every board there was.
+
+**One covers another**: `boards(*)` covers every `board(…)`, an item covers its attributes, `boards(*).name` the `name` of each. The collection itself, `boards`, covers that an item comes or goes and the order of those that stay, and nothing of what an item is. So an operation that makes a board controls `board(output.id)`, one that renames it `board(input.id).name`, one that arranges them `boards`, and one that may do anything to them `boards` and `boards(*)`. Two items are the same when their keys are said in the same words: `board(input.id)` covers `board(input.id).name`, not `board(output.id).name`.
+
+### What observes a state: `web`, `db`
+
+A **mechanism** observes the state: the front door tells it to somebody, the database shows it to nobody in particular. It is the same state, so a variable says each mechanism that shows it, and an operation monitors and controls the variable, whatever shows it.
+
+| | |
+| --- | --- |
+| `item` | Of a collection: `board(id)`, the name one item is read by and the attribute it is known by; several, `share(board, member)`, when it takes several to know one. No predicate, function or state has that name. |
+| `web` | The route that tells it whole: `GET /api/boards`, a `GET` with nothing to fill in. `-> Boards` after it says the type of what is told, one of a `types.elo`, and a formaldef that misspells a member of it is then not read. `-> EmailsOfBox.emails` says that the state is that member of what the route tells: two states of one route are asked of it once. Or a map, of that route under the name of the state and, under its item, of the route that tells **one item alone**, by its key: `board(id): GET /api/boards/:id -> Board`. A case that reads only items is then told only those. One the route does not tell (a `404`, a refusal) is not there, for who looks. |
+| `db` | The `table` that shows it, and the `attributes` read of it. Its rows are known by the key of the item: `key` says the columns that hold it, in its order, when they are called otherwise (`key: [board_id]`). A formaldef reads it as `db.boards`, and one row as `db.board(1)`: what a row has is the columns of the table, not what the front door tells. A state with a `db` says its `item`. |
+
+A state says one of the two at least. One the database alone shows is read as `db.sessions`, never as `sessions`. Whoever looks on (`seenBy.<actor>.`) is told through the front door, as who calls is.
 
 ## What an area says: `predicates.yml`, `functions.yml`, `conditions.yml`, `types.elo`
 
@@ -281,6 +331,6 @@ export default configure;
 | `background` | Sets the Background of a case, by its name in `backgrounds.yml`. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install the seed of that name. |
 | `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. A scheme is either the cookies a `browser.call` gets (a session), or a header the browser holds (`browser.header('authorization', 'Bearer …')`, sent with every call it makes: a token of software, say). What it throws is told nowhere, since it may hold what they sign in with: the case says that they could not be signed in. |
 | `refusal` | The type every refusal has, and the code it carries. |
-| `database` | Optional: where the relations are read, and never written. |
+| `database` | Optional: where what the database shows of the state is read, and never written. |
 | `originHeader` | Optional: the header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. |
 | `atRest` | Optional: whether the system has nothing under way, asked of the database. `noKeyHeld` is true when no advisory lock is held. Waited for before a Background is set, and after a call that changed something. |

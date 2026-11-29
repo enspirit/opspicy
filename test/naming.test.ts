@@ -74,7 +74,8 @@ test('a name that names nothing at its moment is told when the expression is rea
     ['old.bords == boards', 'post', /"old.bords" is neither a state, a predicate nor a function/],
     ['seenBy.admin.bords', 'post', /"seenBy.admin.bords" is neither a state, a predicate nor a function/],
     ['old.seenBy.nobody.boards', 'post', /nobody is called "nobody"/],
-    ['count(old.db.cards)', 'post', /"db.cards" is not a relation of the state/],
+    ['count(old.db.cards)', 'post', /"db.cards" is not a state the database shows/],
+    ['count(db.me)', 'post', /"db.me": the database does not show "me": state.yml says no "db" of it/],
     ["board(2).name == 'old.bords and db.cards'", 'post', null],
     ['_.before.db.cards', 'post', null],
   ];
@@ -83,6 +84,79 @@ test('a name that names nothing at its moment is told when the expression is rea
     if (told) assert.match(problem ?? 'read', told, said);
     else assert.equal(problem, null, said);
   }
+});
+
+/** A suite whose boards are a collection, which the database shows under a column of its own, and whose accounts the database alone shows. */
+const collected: Names = {
+  states: ['me', 'boards', 'shares'],
+  relations: ['boards', 'users'],
+  items: [{ name: 'board', of: 'boards', key: ['id'], web: true, db: ['board_id'] }, { name: 'user', of: 'users', key: ['email'], web: false, db: ['email'] }, { name: 'share', of: 'shares', key: ['board', 'member'], web: true }],
+  actors: ['admin'],
+  definitions: [defined('predicate', 'seesBoard(id)', 'board(id) != null'), defined('function', 'named(id)', 'board(id).name')],
+};
+const kept = {
+  input: { id: 2 },
+  output: { id: 2 },
+  world: {},
+  before: { boards: [A], shares: [{ board: 1, member: 'ann', since: 1 }], db: { boards: [{ board_id: 1, name: 'A' }], users: [{ email: 'a@x.example', name: 'Ann' }] }, seenBy: { admin: { boards: [A, { id: 2, name: 'B' }] } } },
+  after: { boards: [A, { id: 2, name: 'B' }], shares: [], db: { boards: [{ board_id: 1, name: 'A' }, { board_id: 2, name: 'B' }], users: [] }, seenBy: { admin: { boards: null } } },
+};
+
+test('the item of a collection is read by its key, at any moment, through anybody\'s eyes and in the database: nothing where it is not there', () => {
+  const read = meaningOf('', collected);
+  const cases: [string, unknown][] = [
+    ['board(1)', A],
+    ['[board(input.id).name, old.board(input.id)]', ['B', null]],
+    ['[seesBoard(2), old.seesBoard(2), named(1)]', [true, false, 'A']],
+    ['[seenBy.admin.board(2), old.seenBy.admin.board(2).name]', [null, 'B']],
+    // The database knows it by a column of its own, and shows what the front door does not tell.
+    ['[db.board(2).name, old.db.board(2)]', ['B', null]],
+    ["[old.db.user('a@x.example').name, db.user('a@x.example')]", ['Ann', null]],
+    // A key of several: each in its order.
+    ["[old.share(1, 'ann').since, old.share(1, 'bob'), share(1, 'ann')]", [1, null, null]],
+  ];
+  for (const [said, gives] of cases) assert.deepEqual(read.value(said, kept, 'post'), gives, said);
+  assert.deepEqual(read.value('board(1).name', kept, 'pre'), 'A');
+});
+
+test('a state the database alone shows is read as db.<state>, and an item of the database is one it shows', () => {
+  const read = meaningOf('', collected);
+  const cases: [string, RegExp | null][] = [
+    ['count(db.users) == 1', null],
+    ["db.user('a@x.example') != null", null],
+    ['count(users) == 1', /"users" is shown by the database alone, and is read as "db\.users"/],
+    ["user('a@x.example') != null", /"user" is shown by the database alone, and is read as "db\.user"/],
+    ['db.share(1, 2) != null', /"db\.share": the database does not show "share": state\.yml says no "db" of it/],
+    ['db.bord(1) != null', /"db\.bord" is not a state the database shows/],
+    ['old.seenBy.admin.bord(1) != null', /"seenBy\.admin\.bord" is neither a state, a predicate nor a function/],
+  ];
+  for (const [said, told] of cases) {
+    const problem = read.unreadable(said, 'post');
+    if (told) assert.match(problem ?? 'read', told, said);
+    else assert.equal(problem, null, said);
+  }
+});
+
+test('a member that no type has is told of an item too, and of a row of the database, which has the columns the suite reads', () => {
+  const types = 'Board = { id: Int, name: String }\nBoards = [Board]\nBox = { boards: Boards, count: Int }';
+  const typed = meaningOf(types, { ...collected, types: { boards: 'Boards' }, columns: { boards: ['board_id', 'name'], users: ['email', 'name'] } });
+  const cases: [string, RegExp | null][] = [
+    ['board(output.id).name == old.board(1).name', null],
+    ['board(output.id).nam == null', /"nam" is not a member of what it is read of, which has: id, name/],
+    ['seenBy.admin.board(1).nam == null', /"nam" is not a member/],
+    ['named(1) == db.board(1).name', null],
+    ['old.db.board(1).nam == null', /"nam" is not a member of what it is read of, which has: board_id, name/],
+    ["db.user('a').nam == null", /"nam" is not a member of what it is read of, which has: email, name/],
+  ];
+  for (const [said, told] of cases) {
+    const problem = typed.unreadable(said, 'post');
+    if (told) assert.match(problem ?? 'read', told, said);
+    else assert.equal(problem, null, said);
+  }
+  // A state that is a member of what its route tells has the type of that member.
+  const within = meaningOf(types, { ...collected, types: { boards: 'Box' }, members: { boards: ['boards'] } });
+  assert.equal(within.unreadable('board(1).name == first(boards).name', 'post'), null);
+  assert.match(within.unreadable('board(1).nam == null', 'post') ?? 'read', /"nam" is not a member of what it is read of, which has: id, name/);
 });
 
 test('an expression is given the predicates and the functions it names, and those these name, and no other', () => {

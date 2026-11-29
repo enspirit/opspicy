@@ -12,12 +12,12 @@ const SCOPES = {
   Definitions: ['Predicate', 'Function', 'Condition'],
   Clauses: ['Clause'],
   Cases: ['Case'],
-  State: ['State', 'Relation'],
+  State: ['State'],
   Tests: ['Tests'],
 };
 
 /** The order the kinds are shown in; one that is not named here comes last. */
-const ORDER = ['Operation', 'Observation', 'Area', 'Type', 'Predicate', 'Function', 'Condition', 'Clause', 'Case', 'State', 'Relation', 'Agent', 'Actor', 'Background', 'Tests'];
+const ORDER = ['Operation', 'Observation', 'Area', 'Type', 'Predicate', 'Function', 'Condition', 'Clause', 'Case', 'State', 'Agent', 'Actor', 'Background', 'Tests'];
 
 /** The words of what was typed: all of them must be found. */
 const wordsOf = (text) => text.trim().toLowerCase().split(/\s+/).filter(Boolean);

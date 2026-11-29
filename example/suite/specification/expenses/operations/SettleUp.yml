@@ -4,9 +4,8 @@ agent: Member
 entry: POST /api/settlements
 input: Repayment
 output: Repaid
-# It reads the expenses to say it makes none, and changes the balances alone.
-monitors: [balances, expenses]
-controls: [balances]
+# It moves two balances, and nothing else: no expense is made, which no clause has to say.
+controls: [balance(me).balance, balance(input.to).balance]
 DomPre:
   - (x) the requester has a debt: owed(me) < 0
 DomPost:
@@ -19,7 +18,6 @@ ReqPost:
   - (x) the requester owes that much less: owed(me) == old.owed(me) + input.amount
   - (x) whom it is paid to is owed that much less: owed(input.to) == old.owed(input.to) - input.amount
   - (x) the balances still sum to zero: balanced
-  - (x) it is no expense: expenses == old.expenses
 examples:
   - when: Bob pays Ann back all that Bob owes
     given: test/base, as bob

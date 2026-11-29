@@ -3,6 +3,7 @@
 // nothing is run: a run that dies on one of them after its cases has told nothing.
 import { closeSync, openSync } from 'node:fs';
 import type { Configuration } from './configuration.ts';
+import { observedBy } from './suite.ts';
 import type { Suite } from './suite.ts';
 import { reader } from './world.ts';
 import type { Reach } from './world.ts';
@@ -28,7 +29,7 @@ export function writable(file: string): void {
 
 /** How the run reaches what it reads: the database, when the configuration names one. Its address is not told: it holds a password. */
 export async function reachOf(suite: Suite, config: Configuration, fast: boolean): Promise<Reach> {
-  if (suite.model.relations.length > 0 && !fast && !config.database) throw new NotStarted('The state names relations, and the configuration no database to read them from.');
+  if (observedBy(suite.model, 'db').length > 0 && !fast && !config.database) throw new NotStarted('The state says what the database shows of it, and the configuration no database to read it from.');
   const unreached = (error: unknown): never => {
     throw new NotStarted(`The database cannot be reached: ${why(error)}`);
   };

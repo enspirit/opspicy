@@ -3,6 +3,8 @@
 // Pure: the wiki is given, markup is what comes out.
 import { PRE, SAID, isForType, sameSentence } from '../suite.ts';
 import type { Clause, ClauseKind, Condition, Type } from '../suite.ts';
+import { shown } from '../variables.ts';
+import type { Ref, Variables } from '../variables.ts';
 import { requestOf } from './calls.ts';
 import { eloHtml } from './elo.ts';
 import type { Refs } from './elo.ts';
@@ -42,9 +44,11 @@ const GROUP: Record<ClauseKind, string> = {
 export const crumbs = (...parts: string[]): string => `<p class="crumb">${parts.join('<span aria-hidden="true">›</span>')}</p>`;
 export const areaTitle = (name: string): string => (name === '_shared' ? 'Shared' : name.charAt(0).toUpperCase() + name.slice(1));
 const row = (label: string, value: string): string => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
-/** States, each leading to its row of the State page; a list its file does not say is derived, and says so. */
-const statesOf = (names: string[], said: boolean): string =>
-  `${names.map((name) => link(`#${idOf('state', name)}`, name)).join(', ') || '<span class="m">none</span>'}${said ? '' : ' <span class="m s" title="Not said by its file: derived from its formaldefs">· derived</span>'}`;
+/** State variables, each as it is named and leading to its row of the State page: `boards`, `board(input.id).name`. */
+export const variablesLinked = (refs: Ref[], state: Variables['state']): string => refs.map((ref) => `<a class="mono" href="#${esc(idOf('state', ref.variable))}">${esc(shown(ref, { state }))}</a>`).join(', ') || '<span class="m">none</span>';
+/** The same, of an operation: a list its file does not say is derived, and says so. */
+const statesOf = (refs: Ref[], said: boolean, state: Variables['state']): string =>
+  `${variablesLinked(refs, state)}${said ? '' : ' <span class="m s" title="Not said by its file: derived from the formaldefs of its clauses">· derived</span>'}`;
 const typeLink = (name: string | undefined): string => (name ? link(`#${idOf('type', name)}`, name) : '<span class="m">nothing</span>');
 
 /** Who calls, and from which Background: a name for a table cell, each leading to who and what it is. */
@@ -116,6 +120,8 @@ function typeSide(label: string, name: string | undefined, { types, refs }: Arou
 export interface Around {
   types: Map<string, Type>;
   conditions: Condition[];
+  /** The state variables, as a reference names them. */
+  state: Variables['state'];
   /** What a name in a formaldef leads to. */
   refs: Refs;
 }
@@ -124,7 +130,7 @@ export function operationPage(operation: OperationView, around: Around): Page {
   const gaps = operation.gaps.length ? fold('Gaps', `<p class="sub">The transition the operation does not say, what no case shows, or no counterexample violates.</p>${list(operation.gaps.map((gap) => `<span class="m">· ${esc(gap)}</span>`))}`) : '';
   const kind = operation.observes ? 'Observation: it only reads, so it is checked to change nothing' : 'Operation';
   const { reach } = operation;
-  const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Monitors', statesOf(reach.monitors, reach.said.monitors)), row('Controls', statesOf(reach.controls, reach.said.controls)), row('Specification', mono(operation.file)), row('Tests', link(`#${idOf('test', operation.name)}`, 'Results of the last run'))];
+  const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Monitors', statesOf(reach.monitors, reach.said.monitors, around.state)), row('Controls', statesOf(reach.controls, reach.said.controls, around.state)), row('Specification', mono(operation.file)), row('Tests', link(`#${idOf('test', operation.name)}`, 'Results of the last run'))];
   const io = `<div class="io">${typeSide('Input', operation.input, around)}<span class="arrow" aria-hidden="true">→</span>${typeSide('Output', operation.output, around)}</div>`;
   const body = `<div class="page-top">${crumbs(link('#home', 'Specification'), link(`#${idOf('area', operation.area)}`, areaTitle(operation.area)))}<button type="button" class="fold-all" aria-expanded="true">Collapse all</button></div>
     <h1 class="code">${esc(operation.name)}</h1>

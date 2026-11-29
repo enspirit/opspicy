@@ -1,7 +1,8 @@
 // The names of a formaldef that lead to a citizen of the suite, as Elo's parser reads them. Pure.
 //
 // Elo's parser says where each expression stands (`parse(source, { locations: true })`), so a
-// name is resolved from the tree: a free name, a member of `old`, of `seenBy.<actor>` or of `db`,
+// name is resolved from the tree: a free name, a member of `old`, of `seenBy.<actor>` or of `db`
+// (a state or the item of one, as that mechanism shows it),
 // a type a value is given to. What the expression binds (a lambda's parameters, a `let`'s names)
 // is not the citizen of the same name, inside that scope only. A member and a record key are never
 // a citizen. A type of a declaration has no position in the tree: it is found among the words of
@@ -14,9 +15,10 @@ import { idOf } from './wiki.ts';
 
 /** What a name in Elo may lead to: the anchors of the citizens of the suite, by name, without `#`. */
 export interface Refs {
-  /** Predicates, functions and states: what a formaldef names bare, and after `old.` or `seenBy.<actor>.`. */
+  /** Predicates, functions, states and their items: what a formaldef names bare, and after `old.` or `seenBy.<actor>.`. */
   names: Map<string, string>;
   types: Map<string, string>;
+  /** The states the database shows, and their items: what a formaldef names after `db.`. */
   relations: Map<string, string>;
   actors: Map<string, string>;
 }
@@ -42,13 +44,16 @@ export interface Word {
 }
 
 /** The anchors of the citizens a formaldef may name, from what a suite says. */
+/** An item leads to the state it is one of. */
+const items = (state: Model['state']): [string, string][] => state.flatMap((one): [string, string][] => (one.item ? [[one.item.name, idOf('state', one.name)]] : []));
+
 export function refsOf(model: Model): Refs {
   const by = (kind: string, names: string[]): [string, string][] => names.map((name) => [name, idOf(kind, name)]);
   const definitions: [string, string][] = model.definitions.map((one) => [one.name, idOf(one.kind, one.name)]);
   return {
-    names: new Map([...by('state', model.state.map((one) => one.name)), ...definitions]),
+    names: new Map([...by('state', model.state.map((one) => one.name)), ...items(model.state.filter((one) => one.web)), ...definitions]),
     types: new Map(by('type', model.types.map((one) => one.name))),
-    relations: new Map(by('relation', model.relations.map((one) => one.name))),
+    relations: new Map([...by('state', model.state.filter((one) => one.db).map((one) => one.name)), ...items(model.state.filter((one) => one.db))]),
     actors: new Map(by('actor', model.actors.map((one) => one.name))),
   };
 }

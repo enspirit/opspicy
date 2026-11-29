@@ -15,7 +15,7 @@ const SUITE = suiteOf({
   'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.'),
   'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
   'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example, password: a-password }\n',
-  'state.yml': `state:\n  - name: boards\n    description: The boards who looks sees.\n    formaldef: GET /api/boards -> Boards\nrelations:\n  - name: boards\n    description: The boards as they are kept.\n    table: boards\n    key: [id]\n    attributes: [name]\n`,
+  'state.yml': `state:\n  - name: boards\n    description: The boards who looks sees.\n    web: GET /api/boards -> Boards\n  - name: rows\n    description: The boards as they are kept.\n    item: row(id)\n    db:\n      table: boards\n      attributes: [name]\n`,
   '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n',
   'boards/functions.yml': said('board(id)', 'The board of this number.', '  formaldef: find(boards, b ~> b.id == id)\n'),
   'boards/types.elo': '# A board.\nBoard = { id: Int, name: String }\n# The boards.\nBoards = [Board]\n',
@@ -70,7 +70,7 @@ test('every row of a citizen says where the citizen is written: its file and its
     ['id="home-area-boards"', 'areas.yml:4'],
     ['id="actor-member"', 'world.yml:2'],
     ['id="state-boards"', 'state.yml:2'],
-    ['id="relation-boards"', 'state.yml:6'],
+    ['id="state-rows"', 'state.yml:5'],
     ['id="background-test-base"', 'backgrounds.yml:2'],
     ['id="agents-agent-Member"', 'agents.yml:2'],
   ];

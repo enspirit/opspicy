@@ -11,10 +11,9 @@ const area = '_shared';
 const definition = (kind: 'predicate' | 'function', name: string, parameters: string[] = []) => ({ kind, name, parameters, description: name, formaldef: 'true', area });
 const model: Model = {
   ...NOTHING_SAID,
-  state: ['boards', 'me', 'name'].map((name) => ({ name, description: name, formaldef: `GET /${name}`, path: `/${name}` })),
+  state: [...['boards', 'me', 'name'].map((name) => ({ name, description: name, formaldef: `GET /${name}`, web: { path: `/${name}` }, ...(name === 'boards' ? { db: { table: 'boards', key: ['id'], attributes: ['name'] } } : {}) })), { name: 'cards', description: 'cards', item: { name: 'card', key: ['id'] }, web: { path: '/cards' }, db: { table: 'cards', key: ['id'], attributes: [] } }, { name: 'users', description: 'users', item: { name: 'user', key: ['email'] }, db: { table: 'users', key: ['email'], attributes: [] } }],
   definitions: [definition('predicate', 'seesBoard', ['id']), definition('predicate', 'administrator'), definition('function', 'board', ['id']), definition('function', 'b')],
   types: ['Board', 'BoardFilter', 'Tree'].map((name) => ({ name, description: name, formaldef: '{}', area })),
-  relations: [{ name: 'boards', description: 'boards', table: 'boards', key: ['id'], attributes: ['name'] }],
   actors: [{ name: 'admin', description: 'admin', is: 'Administrator', with: null }],
 };
 const refs = refsOf(model);
@@ -27,13 +26,14 @@ const shown = (text: string, about?: About): string =>
   unescape(eloHtml(text, refs, about).replace(/<a class="ref" href="#([^"]*)">([^<]*)<\/a>/g, '[$2]($1)').replace(/<[^>]*>/g, ''));
 
 test('the anchors of the suite are those of the explorer, by name', () => {
-  assert.deepEqual([...refs.names], [['boards', 'state-boards'], ['me', 'state-me'], ['name', 'state-name'], ['seesBoard', 'predicate-seesBoard'], ['administrator', 'predicate-administrator'], ['board', 'function-board'], ['b', 'function-b']]);
+  assert.deepEqual([...refs.names], [['boards', 'state-boards'], ['me', 'state-me'], ['name', 'state-name'], ['cards', 'state-cards'], ['users', 'state-users'], ['card', 'state-cards'], ['seesBoard', 'predicate-seesBoard'], ['administrator', 'predicate-administrator'], ['board', 'function-board'], ['b', 'function-b']]);
   assert.deepEqual([...refs.types.values()], ['type-Board', 'type-BoardFilter', 'type-Tree']);
-  assert.deepEqual([...refs.relations], [['boards', 'relation-boards']]);
+  // What the database shows is a state, and leads to it after `db.`: a state the database alone shows has no item to read without it.
+  assert.deepEqual([...refs.relations], [['boards', 'state-boards'], ['cards', 'state-cards'], ['users', 'state-users'], ['card', 'state-cards'], ['user', 'state-users']]);
   assert.deepEqual([...refs.actors], [['admin', 'actor-admin']]);
 });
 
-test('a predicate, a function or a state named free, after old. or seenBy.<actor>., and a relation after db., lead to it', () => {
+test('a predicate, a function, a state or the item of one named free, after old. or seenBy.<actor>., and what the database shows after db., lead to it', () => {
   const cases: [string, string][] = [
     ['seesBoard(input.id)', '[seesBoard](predicate-seesBoard)(input.id)'],
     ['administrator', '[administrator](predicate-administrator)'],
@@ -44,7 +44,10 @@ test('a predicate, a function or a state named free, after old. or seenBy.<actor
     ['seenBy.admin.boards', 'seenBy.[admin](actor-admin).[boards](state-boards)'],
     ['!seenBy.admin.seesBoard(output.id)', '!seenBy.[admin](actor-admin).[seesBoard](predicate-seesBoard)(output.id)'],
     ['old.seenBy.admin.me', 'old.seenBy.[admin](actor-admin).[me](state-me)'],
-    ['count(db.boards) == count(old.db.boards) + 1', 'count(db.[boards](relation-boards)) == count(old.db.[boards](relation-boards)) + 1'],
+    ['count(db.boards) == count(old.db.boards) + 1', 'count(db.[boards](state-boards)) == count(old.db.[boards](state-boards)) + 1'],
+    // The item of a collection leads to its state, through whatever shows it.
+    ['card(input.id).name == old.card(input.id).name', '[card](state-cards)(input.id).name == old.[card](state-cards)(input.id).name'],
+    ["seenBy.admin.card(1) == null && db.card(1) != null && old.db.user('a') == null", "seenBy.[admin](actor-admin).[card](state-cards)(1) == null && db.[card](state-cards)(1) != null && old.db.[user](state-users)('a') == null"],
   ];
   for (const [text, expected] of cases) assert.equal(shown(text), expected, text);
 });

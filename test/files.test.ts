@@ -7,7 +7,7 @@ import { suiteOf } from './disk.ts';
 
 /** A citizen in its long form, as a file lists it. */
 const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;
-const STATE = `state:\n${said('me', 'Who looks.', '  formaldef: GET /api/me\n')}${said('boards', 'The boards who looks sees.', '  formaldef: GET /api/boards\n')}`.replace(/^(-| ) /gm, '  $1 ');
+const STATE = `state:\n${said('me', 'Who looks.', '  web: GET /api/me\n')}${said('boards', 'The boards who looks sees.', '  web: GET /api/boards\n')}`.replace(/^(-| ) /gm, '  $1 ');
 
 const SUITE = {
   'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards.') + said('emails', 'The emails.'),
@@ -49,7 +49,7 @@ test('every citizen of a suite knows its file, from the specification, and its l
   const suite = readSuite(suiteOf({
     ...SUITE,
     'world.yml': `${SUITE['world.yml']}  - name: visitor\n    description: Nobody.\n    is: Member\n    with: null\n`,
-    'state.yml': `${SUITE['state.yml']}relations:\n${said('users', 'The accounts.', '  table: users\n  key: [email]\n  attributes: [name]\n')}`,
+    'state.yml': `${SUITE['state.yml']}${said('users', 'The accounts.', '  item: user(email)\n  db:\n    table: users\n    attributes: [name]\n').replace(/^(-| ) /gm, '  $1 ')}`,
     '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: signedIn\n  violated: as visitor -> 401 auth.signedOut\n',
     'boards/operations/ReadBoard.yml': `${read}examples:\n  - when: one\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n    and:\n      - it is answered\ncounterexamples:\n  - when: unknown\n    for: it is a board the member sees\n    given: test/base, as member\n    input: { id: 99 }\n    then: 404 boards.notFound\n`,
   }));
@@ -59,7 +59,7 @@ test('every citizen of a suite knows its file, from the specification, and its l
   assert.deepEqual(sources(model.areas), ['areas.yml:2', 'areas.yml:4', 'areas.yml:6']);
   assert.deepEqual([sources(model.agents), sources(model.backgrounds)], [['agents.yml:2'], ['backgrounds.yml:2']]);
   assert.deepEqual(sources(model.actors), ['world.yml:2', 'world.yml:6']);
-  assert.deepEqual([sources(model.state), sources(model.relations)], [['state.yml:2', 'state.yml:5'], ['state.yml:9']]);
+  assert.deepEqual(sources(model.state), ['state.yml:2', 'state.yml:5', 'state.yml:8']);
   assert.deepEqual(sources(model.definitions), ['_shared/predicates.yml:1', 'boards/predicates.yml:1', 'boards/functions.yml:1']);
   assert.deepEqual(sources(model.conditions), ['_shared/conditions.yml:1', 'boards/conditions.yml:1']);
   assert.deepEqual(sources(model.types), ['_shared/types.elo:2', 'boards/types.elo:2', 'boards/types.elo:4', 'boards/types.elo:6']);
@@ -72,7 +72,7 @@ test('every citizen of a suite knows its file, from the specification, and its l
 
 test('what cannot be read is told with where it is', () => {
   const cases: [Record<string, string>, RegExp][] = [
-    [{ 'state.yml': `${SUITE['state.yml']}predicates: []\n` }, /state\.yml: "predicates" is not something it says \(description, state, relations\)/],
+    [{ 'state.yml': `${SUITE['state.yml']}predicates: []\n` }, /state\.yml: "predicates" is not something it says \(description, state\)/],
     [{ 'vocabulary.yml': 'actors: {}\n' }, /vocabulary\.yml is not read: a specification holds system\.yml, areas\.yml, agents\.yml, backgrounds\.yml, state\.yml, world\.yml and its areas/],
     [{ 'boards/notions.yml': said('mine', 'Mine.') }, /boards\/notions\.yml is not read: an area holds predicates\.yml, functions\.yml, conditions\.yml/],
     [{ 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(bords, b ~> b.id == id)\n') }, /function "board": Undefined variable: 'bords'/],

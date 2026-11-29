@@ -3,8 +3,8 @@ description: A member takes back an expense they paid, as if it had never been.
 agent: Member
 entry: DELETE /api/expenses/:id
 input: ExpenseId
-monitors: [expenses, balances]
-controls: [expenses, balances]
+# It takes one expense back, and moves balances: no other expense is touched, which no clause has to say.
+controls: [expense(input.id), balances(*).balance]
 DomPre:
   - (x) the expense is kept: expense(input.id) != null
 DomPost:
@@ -14,7 +14,6 @@ ReqPre:
   # Of an expense that is kept: of one that is not, the DomPre says it.
   - (x) the requester paid it: expense(input.id) == null || expense(input.id).paidBy == me
 ReqPost:
-  - (x) it is one expense fewer: count(expenses) == count(old.expenses) - 1
   - (x) the balances still sum to zero: balanced
   - (x) each who shared it, the payer aside, owes their share less, to the cent: >-
       let e = old.expense(input.id), n = count(e.sharedBy) in

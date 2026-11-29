@@ -4,7 +4,12 @@ description: |
 state:
   - name: expenses
     description: What the group spent, each expense as it was given.
-    formaldef: GET /api/expenses -> Expenses
+    # Each is known by its number, and the Splitter tells one alone as well as all of them.
+    item: expense(id)
+    web:
+      expenses: GET /api/expenses -> Expenses
+      expense(id): GET /api/expenses/:id -> Expense
   - name: balances
     description: What each of the group is owed, or owes when it is below zero.
-    formaldef: GET /api/balances -> Balances
+    item: balance(who)
+    web: GET /api/balances -> Balances

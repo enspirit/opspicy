@@ -41,7 +41,7 @@ test('every word must be found: more words, fewer results, and a word nothing ha
 test('the results are grouped by kind, the kinds in their order', async () => {
   await typeIn('board');
   const kinds = await groups();
-  const order = ['Operations', 'Areas', 'Types', 'Predicates', 'Functions', 'Conditions', 'Clauses', 'Cases', 'States', 'Relations', 'Agents', 'Actors', 'Backgrounds', 'Tests'];
+  const order = ['Operations', 'Areas', 'Types', 'Predicates', 'Functions', 'Conditions', 'Clauses', 'Cases', 'States', 'Agents', 'Actors', 'Backgrounds', 'Tests'];
   assert.ok(kinds.length >= 4 && kinds.includes('Types') && kinds.includes('Clauses'), kinds.join());
   assert.deepEqual(kinds, [...kinds].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
 });

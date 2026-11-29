@@ -25,7 +25,7 @@ const { model, problems: inModel } = modelOf({
   backgrounds: { backgrounds: BACKGROUNDS },
   areas: { areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards: named `views` of emails.' }, { name: 'members', description: 'Words, and nothing else.' }] },
   world: { actors: [actor('member', 'Member', { email: 'm@x.example', password: 'a-password' }), actor('visitor', 'Visitor', null)], token: 'planted-token' },
-  state: { state: [state('boards', 'GET /api/boards')], relations: [{ name: 'boards', description: 'The boards as they are kept.', table: 'boards', key: ['id'], attributes: ['name'] }] },
+  state: { state: [{ ...state('boards', 'GET /api/boards', { item: 'board(id)' }), db: { table: 'boards', attributes: ['name'] } }] },
   words: [
     { area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'boards != null', violated: 'as visitor -> 401 auth.signedOut' }] },
     { area: 'boards', predicates: [word('seesBoard(id)', 'any(boards, b ~> b.id == id)')], types: TYPES },
@@ -114,7 +114,7 @@ test('each file at the root is the home of one section, which its description le
   assert.match(at('home').body, /<h2 class="group"><span>Areas<\/span>[\s\S]*?<\/h2><div class="prose intro"><p class="lead">Two of them\.<\/p><\/div>/);
   const homes: [string, string, RegExp][] = [
     ['agents', 'agents.yml', /<h1>Agents<\/h1>\s*<p class="lead">Members of a group\.<\/p><p class="sub how">Who performs the operations/],
-    ['state', 'state.yml', /<h1>State<\/h1>\s*<p class="lead">The expenses\.<\/p><p class="sub how">What is observed/],
+    ['state', 'state.yml', /<h1>State<\/h1>\s*<p class="lead">The expenses\.<\/p><p class="sub how">What the system keeps, as state variables/],
     ['world', 'world.yml', /<h1>World<\/h1>\s*<p class="lead">Ann and Bob\.<\/p><p class="sub how">What the runner knows/],
     ['backgrounds', 'backgrounds.yml', /<h1>Backgrounds<\/h1>\s*<p class="lead">A seed\.<\/p><p class="sub how">Where a case starts/],
   ];
@@ -151,7 +151,8 @@ test('each citizen is at home on one page, under an address of its own', () => {
   assert.match(area, /<tr id="predicate-seesBoard" class="citizen"[^>]*><td><span class="mono">seesBoard\(id\)<\/span><\/td><td>What seesBoard\(id\) is\.<\/td><\/tr><tr class="formal-row">/);
   assert.match(area, /<tr id="type-Board" class="citizen"[^>]*><td><span class="mono">Board<\/span><\/td><td>A board, as a &lt;member&gt; sees it\.<\/td><\/tr><tr class="formal-row"><td colspan="2"><div class="formaldef"><pre class="elo">Board <span class="e-op">=<\/span> \{/);
   assert.match(page('area-_shared'), /<tr id="condition-_shared-conditions-1" class="citizen"[^>]*><td><span class="mono">_shared\/conditions\/1<\/span><\/td><td><span class="sentence">the requester is signed in<\/span><br><span class="m s">Violated as <a href="#actor-visitor">visitor<\/a>: <span class="mono">401 auth\.signedOut<\/span>/);
-  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*>[\s\S]*<tr id="relation-boards" class="citizen"[^>]*><td><span class="mono">db\.boards<\/span>/);
+  // A state is at home on the State page, with its item and what observes it: its route, and its table.
+  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*><td><span class="mono">boards<\/span><br><span class="mono">board\(id\)<\/span><\/td><td>What boards is\.<\/td><td><span class="mono">GET \/api\/boards<\/span><br><span class="m">db<\/span> <span class="mono">boards<\/span> <span class="m">by<\/span> id<span class="m">:<\/span> name<\/td>/);
   assert.match(page('backgrounds'), /<tr id="background-test-base" class="citizen"[^>]*>/);
   assert.match(page('definitions'), /<a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#area-boards">Boards<\/a>/);
   assert.match(page('types'), /<a class="mono" href="#type-Board">Board<\/a>/);
@@ -160,13 +161,14 @@ test('each citizen is at home on one page, under an address of its own', () => {
 test('an agent has a page: what it is, who of the Backgrounds is one, and what it performs', () => {
   const member = page('agent-Member');
   assert.match(member, /<h1>Member<\/h1>\s*<p class="lead">Somebody who signed in\.<\/p>/);
-  assert.match(member, /<dt>Is also<\/dt><dd><a href="#agent-Visitor">Visitor<\/a><\/dd><dt>Actors<\/dt><dd><a href="#actor-member">member<\/a><\/dd><dt>Monitors<\/dt><dd><a href="#state-boards">boards<\/a><\/dd><dt>Controls<\/dt><dd><span class="m">none<\/span><\/dd>/);
+  assert.match(member, /<dt>Is also<\/dt><dd><a href="#agent-Visitor">Visitor<\/a><\/dd><dt>Actors<\/dt><dd><a href="#actor-member">member<\/a><\/dd><dt>Monitors<\/dt><dd><a class="mono" href="#state-boards">boards<\/a><\/dd><dt>Controls<\/dt><dd><a class="mono" href="#state-boards">boards<\/a><\/dd>/);
   assert.match(member, /<a href="#op-CreateBoard">CreateBoard<\/a>/);
   assert.match(page('world'), /<tr id="actor-visitor" class="citizen"[^>]*><td><span class="mono">visitor<\/span><\/td><td>Somebody called visitor\.<\/td><td><a href="#agent-Visitor">Visitor<\/a><\/td><td><span class="m">not signed in<\/span>/);
   assert.match(page('op-CreateBoard'), /<dt>Performed by<\/dt><dd><a href="#agent-Member">Member<\/a><\/dd>/);
-  // What it reads and may change: the condition it says reads the boards before the call; nothing it says reads them after it.
-  assert.match(page('op-CreateBoard'), /<dt>Monitors<\/dt><dd><a href="#state-boards">boards<\/a> <span class="m s" title="Not said by its file: derived from its formaldefs">· derived<\/span><\/dd><dt>Controls<\/dt><dd><span class="m">none<\/span> <span class="m s"[^>]*>· derived<\/span><\/dd>/);
-  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*><td><span class="mono">boards<\/span><\/td><td>What boards is\.<\/td><td><span class="mono">GET \/api\/boards<\/span><\/td><td><\/td><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td><span class="m">none<\/span><\/td>/);
+  // What it reads and may change: the condition it says reads the boards before the call; a postcondition reads them after it, in the
+  // database, and it is one state whatever shows it.
+  assert.match(page('op-CreateBoard'), /<dt>Monitors<\/dt><dd><a class="mono" href="#state-boards">boards<\/a> <span class="m s" title="Not said by its file: derived from the formaldefs of its clauses">· derived<\/span><\/dd><dt>Controls<\/dt><dd><a class="mono" href="#state-boards">boards<\/a> <span class="m s"[^>]*>· derived<\/span><\/dd>/);
+  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*>(?:<td>.*?<\/td>){3}<td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td>/);
 });
 
 test('an agent is another through what it is: who is one, and what it performs, follow that as the actors of a call do', () => {
@@ -237,8 +239,7 @@ test('the search finds every page and every citizen at its address, clauses and 
     { h: 'case-CreateBoard-examples-1', k: 'Case', n: 'a member makes one', x: 'example · member · test/base · 201 · it is theirs · {"name":"x"}', c: 'output.id > 0', ctx: 'CreateBoard', a: 'boards', w: 'example 1' },
     { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 boards.nameRequired · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample 1' },
     { h: 'agent-Member', k: 'Agent', n: 'Member', x: 'Somebody who signed in.', c: '', ctx: '', q: 'Somebody who signed in.' },
-    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · GET /api/boards', c: '', ctx: 'State', q: 'What boards is.' },
-    { h: 'relation-boards', k: 'Relation', n: 'db.boards', x: 'The boards as they are kept. · boards · name', c: '', ctx: 'State', q: 'The boards as they are kept.' },
+    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · board(id) · GET /api/boards · boards · name', c: '', ctx: 'State', q: 'What boards is.' },
     { h: 'actor-visitor', k: 'Actor', n: 'visitor', x: 'Somebody called visitor. · Visitor', c: '', ctx: 'World', q: 'Somebody called visitor.' },
     { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.', c: '', ctx: 'Backgrounds', q: 'An organisation, and its members.' },
   ];

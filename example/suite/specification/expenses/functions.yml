@@ -1,9 +1,6 @@
-- name: expense(id)
-  description: The expense of this number.
-  formaldef: find(expenses, e ~> e.id == id)
 - name: owed(who)
   description: What somebody is owed; below zero, what they owe.
-  formaldef: find(balances, b ~> b.who == who).balance
+  formaldef: balance(who).balance
 - name: me
   description: Who calls.
   formaldef: world.requester.name

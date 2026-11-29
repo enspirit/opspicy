@@ -6,8 +6,8 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
 | | Derived | Shown |
 | --- | --- | --- |
-| [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what an operation monitors and controls](#what-an-operation-monitors-and-controls), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
-| [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [who looks on](#who-looks-on), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
+| [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what a formaldef reads](#what-a-formaldef-reads), [what an operation monitors and controls](#what-an-operation-monitors-and-controls), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
+| [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [who looks on](#who-looks-on), [what a case observes](#what-a-case-observes), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
 | [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input), [what changed](#what-changed), [what an operation may change](#what-an-operation-may-change) | the findings of a case |
 | [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
 
@@ -36,7 +36,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 ### What reads the database
 
 - **From:** the formaldef of a clause, and of the predicates and functions it names.
-- **Rule:** an expression reads the database when Elo's parser finds the name `db` where the expression does not bind it itself, or `old.db`, `_.before.db`, `_.after.db`, or `fetch(old, 'db')`: never a member `.db` of something else, a text or a comment. A clause that reads it, itself or through a word, must be marked `(+)`.
+- **Rule:** an expression reads the database when Elo's parser finds the name `db` where the expression does not bind it itself, or `old.db`, `_.before.db`, `_.after.db`, or `fetch(old, 'db')`: never a member `.db` of something else, a text or a comment. A clause that reads it, itself or through a word, must be marked `(+)`: what it reads is a state variable all the same, which its operation monitors and controls.
 - **Shown:** the mark of a clause; which clauses the fast run leaves out.
 - **Code:** [`src/behind.ts`](../src/behind.ts).
 
@@ -47,18 +47,42 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **Shown:** the page of each agent, its count of operations.
 - **Code:** `isA` in [`src/suite.ts`](../src/suite.ts).
 
+### What a formaldef reads
+
+- **From:** the formaldef, as Elo's parser reads it, the [state variables](suite.md#state-variables) of `state.yml`, and the formaldefs of the predicates and the functions it names.
+- **Rule:** the expression is followed as Elo would apply it, with what each name stands for in place of a value: a collection, one item of it, a variable that is no collection, or something of what the operation is given. A variable is read **as narrowly as the expression says**, the first that applies:
+
+  | The expression | Reads |
+  | --- | --- |
+  | `count(boards)`, `boards == null`, `boards != null` | the collection: `boards` |
+  | `board(input.id).name`, or the same of an item a `let` names | one attribute of one item: `board(input.id).name` |
+  | `board(input.id)`, used any other way: compared, handed on | the item: `board(input.id)` |
+  | `map`, `all`, `any`, `filter` or `find` over the collection: what the lambda reads of each item, `b ~> b.count`, and of what `find` gives | one attribute of every item: `boards(*).count`; the item used whole, every item: `boards(*)` |
+  | `find(boards, b ~> b.id == input.id)`: a lambda that says the key of the item, and nothing else | that item, as `board(input.id)` is read |
+  | `count(filter(boards, …))` | what the lambda reads, and the collection |
+  | `boards`, used any other way: compared, handed to another function of Elo | all of it: `boards` and `boards(*)` |
+  | `me.language`; `me`, used any other way | one attribute of a variable that is no collection; the variable |
+
+  **A key** is what an item is given, when it reads no state: something of `input`, `output` or `world`, a plain value, a function of Elo of those, or a predicate or a function of the suite that reads no state, said by its name (`balance(me)`). A key that the state gives (`board(first(boards).id)`), that a lambda binds (`all(input.ids, id ~> board(id) != null)`), or that names the answer where the item is read before the call (`old.board(output.id)`), is no key: the item is any of them, `boards(*)`.
+
+  **A predicate or a function** reads what its formaldef reads, of what it is given: `owed(input.to)`, said as `balance(who).balance`, reads `balance(input.to).balance`; `ids(boards)`, said as `map(things, thing ~> thing.id)`, reads `boards(*).id`.
+
+  **When**: before the call, in a precondition, after `old.` in a postcondition, after `_.before.`, and in the input of a case that is an Elo expression; after the call, bare in a postcondition or in what an example alone also shows, and after `_.after.`. What a predicate or a function reads, it reads at the moment of what names it; what it is given is read where it is written (`old.owed(me)`).
+
+  **Through what**: the front door, as who calls; as somebody else after `seenBy.<actor>.`; the database after `db.`. A member, a name a lambda or a `let` binds, and a text are no state. `nothingChanged`, and `_`, `old` or `db` handed whole to something, read what was observed whole, which no variable says.
+- **Shown:** what an operation monitors and controls; what a case observes.
+- **Code:** `readsOf` in [`src/reach.ts`](../src/reach.ts), and `unparsed` in [`src/variables.ts`](../src/variables.ts), which writes a key.
+
 ### What an operation monitors and controls
 
-- **From:** `monitors` and `controls` in the operation's file, when it says them; its formaldefs otherwise, and those of the predicates and the functions they name.
-- **Rule:** an operation **monitors** the states it must read to meet its clauses, and **controls** those it may change, as an agent does in KAOS. What its file says is its own, each list apart. What it does not say is derived from when each formaldef reads a state, as Elo's parser reads it:
-  - *before the call*: a precondition; after `old.` in a postcondition (`old.expenses`, `old.owed(me)`, `old.seenBy.cy.balances`), or `_.before.`; the input of a case, when it is an Elo expression;
-  - *after the call*: bare, in a postcondition or what an example alone also shows (`count(expenses)`), and after `_.after.`.
+- **From:** `monitors` and `controls` in the operation's file, when it says them; otherwise [what the formaldefs of its clauses read](#what-a-formaldef-reads): its `DomPre`, `DomPost`, `ReqPre` and `ReqPost`, the conditions among them. Nothing a case says: neither what an example alone also shows, nor an input the state gives.
+- **Rule:** an operation **monitors** the state variables it must read to meet its clauses, and **controls** those it may change, as an agent does in KAOS, whatever mechanism shows them: a variable read through somebody else's eyes, or in the database, is the same variable. What its file says is its own, each list apart. What it does not say is derived:
 
-  A predicate or a function reads what its formaldef reads, at the moment of what names it; what it is given is read where it is written (`old.owed(me)` reads the balances before the call, and `me` after it). A state seen through another actor, `seenBy.cy.balances`, is the same state. A member, a name a lambda or a `let` binds, a text and `db` are no state.
+  Derived, an operation **controls** what a postcondition reads after the call: it *may* change it, since a postcondition that reads a variable after the call may as well say it is unchanged (`boards == old.boards`); an observation controls nothing. It **monitors** what it reads before the call, and what it reads after it and does not control. Each list names a variable once, by the widest that is read: `board(input.id)` and not also `board(input.id).name`.
 
-  Derived, an operation **controls** every state a postcondition reads after the call: it *may* change them, since a postcondition that reads a state after the call may as well say it is unchanged (`expenses == old.expenses`); an observation controls nothing. It **monitors** what it reads before the call, and what it reads after it and does not control. Said, its lists must name states, an observation must control none, and when it says what it monitors, every state its formaldefs read must be one it monitors or controls.
-- **Shown:** on the page of the operation, *derived* where its file says nothing; on the State page, the operations that monitor and control each state; on the page of an agent, what the operations it performs monitor and control.
-- **Code:** `statesRead`, `readBy`, `reachOf` and `reachProblems` in [`src/reach.ts`](../src/reach.ts), and `statesSaid` in [`src/reading.ts`](../src/reading.ts).
+  One reference [covers another](suite.md#state-variables): every item covers each, an item its attributes, and the collection nothing of what an item is. Said, its lists must name state variables as a link does, an observation must control none, and when it says what it monitors, everything its clauses read must be covered by what it monitors or controls.
+- **Shown:** on the page of the operation, *derived* where its file says nothing; on the State page, the operations that monitor and control each state; on the page of an agent, what the operations it performs monitor and control, each variable by the widest that one of them names.
+- **Code:** `readByClauses`, `reachOf`, `refsSaid` and `reachProblems` in [`src/reach.ts`](../src/reach.ts), `refOf`, `covers` and `narrowed` in [`src/variables.ts`](../src/variables.ts).
 
 ### The name of the specification
 
@@ -81,11 +105,28 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **Rule:** every actor named as `seenBy.<actor>` is signed in for the case, and the state is observed through their eyes too, before and after.
 - **Code:** `witnessesOf` in [`src/planning.ts`](../src/planning.ts).
 
+### What a case observes
+
+- **From:** [what the case reads](#what-a-formaldef-reads): the clauses of its operation that the run checks, what the case alone also shows, and its input when the state gives it; what its operation [controls](#what-an-operation-monitors-and-controls); and the mechanisms of the run.
+- **Rule:** the complete run observes every state variable, whole, by every mechanism that shows it: through the front door as who calls and as each who looks on, and in the database. So does any case that reads what was observed whole (`nothingChanged`), through the mechanisms of its run.
+
+  Any other case observes, before the call and after it:
+  - each variable it reads, through the eyes it reads it with: who calls, somebody who looks on, the database where the run reads it;
+  - each variable its operation controls, as who calls is told it, so that a call that is refused is seen to have left it as it was.
+
+  A variable is looked at **whole**, unless every reference to it names an item, by a key: then **those items alone**. A key is decided for the case, from what the operation is given, answers and knows of the world. One that gives nothing at that moment (before the call, the answer; after a refusal, what the answer would have named) names no item to look at; one that cannot be decided has its variable looked at whole.
+
+  Each mechanism shows an item its own way. The front door tells one by the route `state.yml` says for it, `GET /api/boards/:id`, asked once per item, and the variable whole where no such route is said; a route is asked once however many variables it tells. The database selects the rows of those keys.
+
+  An input the state gives is known once the state is: what it reads is looked at first, then what the case reads of what it is given.
+- **Shown:** what a run asks of the system, at `LOG_LEVEL=TRACE`; how long it is.
+- **Code:** `readByCase` in [`src/reach.ts`](../src/reach.ts), `planOf`, `throughTheFrontDoor`, `selecting` and `inTheDatabase` in [`src/observing.ts`](../src/observing.ts), their use in [`src/running.ts`](../src/running.ts).
+
 ### The fast run
 
 - **From:** the marks of the clauses.
-- **Rule:** in the fast run, a clause marked `(+)` is told and not checked, as if it had no formaldef; every other clause is checked as in the complete run. No relation is read, so "nothing changed" is said of the routes of the state alone. And each case observes, before and after the call, only the states [its operation monitors and controls](#what-an-operation-monitors-and-controls), which hold every state its formaldefs read: every state, when one of them reads what was observed whole (`nothingChanged`, or `_` handed on to something). So "nothing changed" and [what it may change](#what-an-operation-may-change) are said, in the fast run, of those states alone: a run is as long as what each operation touches, and not as the whole system. The complete run observes every state, for every case.
-- **Code:** `mustOnly` in [`src/planning.ts`](../src/planning.ts), `observedIn` in [`src/reach.ts`](../src/reach.ts), its use in [`src/running.ts`](../src/running.ts).
+- **Rule:** in the fast run, a clause marked `(+)` is told and not checked, as if it had no formaldef; every other clause is checked as in the complete run. Nothing is read behind the front door, and each case observes [what it reads and what its operation controls](#what-a-case-observes), as narrowly as they are named, rather than every state. So "nothing changed" and [what it may change](#what-an-operation-may-change) are said, in the fast run, of what was looked at both before and after the call: a run is as long as what each case touches, and not as the whole system.
+- **Code:** `mustOnly` in [`src/planning.ts`](../src/planning.ts), `asking` in [`src/world.ts`](../src/world.ts), `seenTwice` in [`src/observing.ts`](../src/observing.ts).
 
 ### Gaps
 
@@ -113,15 +154,20 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
 ### What changed
 
-- **From:** the state observed before and after the call: the routes of `state.yml`, as the requester and whoever looks on see them, and the relations.
-- **Rule:** two values are the same when their JSON is. What differs is named by its state (`balances`), and inside `db` and `seenBy` by its relation or its actor's state (`db.users`, `seenBy.admin.boards`). A counterexample, an observation, and an operation entered by `GET` must change nothing.
-- **Code:** `changed` in [`src/judging.ts`](../src/judging.ts).
+- **From:** the state observed before and after the call: each state variable as who calls is told it, as whoever looks on is, and as the database shows it; and, where the case did not look at everything, what it saw both times.
+- **Rule:** two values are the same when their JSON is. What differs is named as a [state variable](suite.md#state-variables) is, as narrowly as it is seen:
+  - of a collection, whose items are known by their key (in the database, by the columns that hold it): an item that is there and was not, or was and is no more, `board(7)`; an attribute of an item that stayed, `board(1).name`; and the order of those that stayed, `boards`, which an item that comes or goes does not change;
+  - of a variable that is no collection: an attribute of it when it is a record, `me.language`; the variable otherwise;
+  - of what has no parts to be named by (a collection told to nobody, items with no key or two of one key): the variable, whole.
+
+  Where a case looked at some items of a collection, what changed is said of those. It is one state, so what changed is named the same whoever saw it; "nothing changed" also says who did: `seenBy.admin.board(7)`, `db.board(7)`. A counterexample, an observation, and an operation entered by `GET` must change nothing.
+- **Code:** `changed` in [`src/judging.ts`](../src/judging.ts), `changeText` in [`src/variables.ts`](../src/variables.ts).
 
 ### What an operation may change
 
-- **From:** [what changed](#what-changed) in an example, and [what the operation controls](#what-an-operation-monitors-and-controls).
-- **Rule:** after an example of an operation that is no observation and not entered by `GET`, every state that changed must be one it controls; one that did not is a finding, `"expenses" changed, which SettleUp does not control`. A state is named whoever saw it change (`seenBy.admin.boards` is `boards`); a relation is no state; a state that was refused before or after the call, read as nothing, did not change for who looks: what changed is whether they see it, as a sign-in does.
-- **Code:** `uncontrolled` in [`src/judging.ts`](../src/judging.ts).
+- **From:** [what changed](#what-changed) in an example, and [what the operation controls](#what-an-operation-monitors-and-controls), each key decided from what the operation was given and answered.
+- **Rule:** after an example of an operation that is no observation and not entered by `GET`, everything that changed must be covered by what it controls; what is not is a finding, `"board(7).name" changed, which RenameBoard does not control`. Whoever saw it change: who calls, somebody who looks on, the database. The collection covers an item that came or went, and the order; an item covers itself, coming and going included, and its attributes; every item covers each. An attribute is named as what shows it names it: a column of the database is covered by the item, or by an attribute of that name. A key that gives nothing names no item. A variable that was told to nobody before or after the call, read as nothing, did not change for who looks: what changed is whether they see it, as a sign-in does. More than eight are told as eight, and how many more.
+- **Code:** `uncontrolled` and `controlled` in [`src/judging.ts`](../src/judging.ts), `allows` in [`src/variables.ts`](../src/variables.ts).
 
 ## The explorer
 
@@ -129,7 +175,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
 - **From:** `state.yml` (the type each state says it tells) and the operations (their `input` and `output`).
 - **Rule:** each type of a `types.elo` is, the first that applies:
-  1. a **state type**: a state says it tells it, or tells a list of it (`Expense`, when a state tells `Expenses = [Expense]`);
+  1. a **state type**: a state says its route tells it, whole or one item alone, or tells a list of it (`Expense`, when a state tells `Expenses = [Expense]`);
   2. a **message type**: an operation is given it or answers it;
   3. **other data**.
 

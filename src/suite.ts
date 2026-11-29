@@ -35,20 +35,40 @@ export interface Actor extends Citizen {
   with: Credentials | null;
 }
 
-/** What a requester can observe, and the route that tells it: `GET /api/boards -> Boards`, its formaldef. `_.before.<name>`, `_.after.<name>`. */
-export interface StateVariable extends Citizen {
-  formaldef: string;
+/** How the front door tells a state: the route that tells it whole, and the one that tells one of its items, when there is one. */
+export interface ToldByWeb {
+  /** The `GET` route that tells it whole, with nothing to fill in. */
   path: string;
   /** The type of what the route tells, when the suite says one. */
   type?: string;
+  /** The member of what the route tells that is the state, when it is not the whole of it: `emails` of `-> EmailsOfBox.emails`. */
+  member?: string[];
+  /** The route that tells one item, by its key: `GET /api/boards/:id`, and the type of what it tells. */
+  one?: { path: string; type?: string };
 }
 
-/** A table read from the outside: behind the API, so what it shows may move when the schema does. `_.before.db.<name>`. */
-export interface Relation extends Citizen {
+/** How the database shows a state: a table, the columns its rows are known by, in the order of the item's key, and those read of it. */
+export interface ShownByDatabase {
   table: string;
   key: string[];
   attributes: string[];
 }
+
+/**
+ * A state variable: something the system keeps, whatever shows it. A collection says its item,
+ * `board(id)`, and is then read whole (`boards`), an item at a time (`board(1)`), or an attribute
+ * of one (`board(1).name`). It is observed by mechanisms: through the front door (`web`), and
+ * behind it (`db`), which read the same state.
+ */
+export interface StateVariable extends Citizen {
+  /** Its items, of a collection: the name one is read by, and what it is known by. */
+  item?: { name: string; key: string[] };
+  web?: ToldByWeb;
+  db?: ShownByDatabase;
+}
+
+/** The mechanisms a state is observed by: the front door, and the database behind it. */
+export type Mechanism = 'web' | 'db';
 
 /** A type of what is exchanged, as an area declares it in Elo: the comment above it describes it, and what follows `=` defines it. */
 export interface Type extends Citizen {
@@ -176,9 +196,8 @@ export interface Model {
   actors: Actor[];
   /** What else the runner itself knows of the world: tokens told once, addresses. `world` in a formaldef. */
   world: Record<string, unknown>;
+  /** The state variables: what the system keeps, each with the mechanisms that observe it. */
   state: StateVariable[];
-  /** What only the database shows. */
-  relations: Relation[];
   /** The predicates and the functions, of every area. */
   definitions: Definition[];
   conditions: Condition[];
@@ -195,7 +214,7 @@ export interface Suite {
 }
 
 /** A suite that says nothing. */
-export const NOTHING_SAID: Model = { system: {}, descriptions: {}, areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], relations: [], definitions: [], conditions: [], types: [] };
+export const NOTHING_SAID: Model = { system: {}, descriptions: {}, areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], definitions: [], conditions: [], types: [] };
 
 /** Two sentences are the same whatever their case and spacing. */
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);
@@ -211,6 +230,9 @@ export const isForType = (operation: Pick<Operation, 'input'>, kase: Pick<Case, 
 
 /** The citizen of that name, among those of one kind. */
 export const named = <T extends Citizen>(all: T[], name: string): T | undefined => all.find((one) => one.name === name);
+
+/** The states a mechanism observes. */
+export const observedBy = (model: Pick<Model, 'state'>, mechanism: Mechanism): StateVariable[] => model.state.filter((one) => one[mechanism]);
 
 /** What each actor signs in with, by name: `world.actors`. */
 export const credentialsOf = (model: Model): Record<string, Credentials | null> => Object.fromEntries(model.actors.map((actor) => [actor.name, actor.with]));

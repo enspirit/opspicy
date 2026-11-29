@@ -113,7 +113,7 @@ function written(file: string, report: Report): void {
 /** The run in its last lines, its report when one was asked, and its answer: 0 when every case passes, 1 when one does not. */
 function tell(ran: Ran[], stopped: boolean): never {
   for (const line of summaryLines(ran)) console.log(line);
-  if (asked.fast) console.log('The fast run: nothing was read behind the front door, and each case observed the states its operation monitors and controls.');
+  if (asked.fast) console.log('The fast run: nothing was read behind the front door, and each case observed what it reads and what its operation controls.');
   if (narrowed(asked).length) console.log(`Asked: ${narrowed(asked).join(' ')}. The rest of the suite was not run.`);
   if (stopped) console.log('Stopped at the first case that fails.');
   if (command.report) written(command.report, reportOf(ran, { when: new Date().toISOString(), narrowed: narrowed(asked), fast: asked.fast, stopped }));
