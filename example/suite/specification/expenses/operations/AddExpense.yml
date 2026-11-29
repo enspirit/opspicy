@@ -4,9 +4,6 @@ agent: Member
 entry: POST /api/expenses
 input: ExpenseGiven
 output: Expense
-# It makes one expense, and moves the balance of who pays and of each who shares it: no other
-# expense is touched, and nobody else's balance moves, which no clause has to say.
-controls: [expense(output.id), balance(me).balance, balance(input.sharedBy).balance]
 DomPre:
   - ( ) the expense is not kept yet
 DomPost:

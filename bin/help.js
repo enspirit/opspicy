@@ -19,7 +19,7 @@ the suite is the current directory: \`opspicy --check\` reads the one you are in
 Options:
   --check            read the suite and say what cannot be read; call nothing
   --fast             the fast run: every clause but those marked (+), through the front
-                     door alone, of what each case reads and its operation controls
+                     door alone, of what each case reads
   --report=<file>    also write what the run decided, as JSON, for the explorer
   -h, --help         show this help
   -v, --version      show the version
@@ -104,8 +104,7 @@ description and their list.
 
 From 0.3: state.yml said the routes of the state and, apart, the relations of the database. It
 becomes one list of state variables, each with what observes it (web, db); a function that reads
-one item of a collection by its key becomes the item of that state; and an operation that said
-it monitors or controls a collection says the same of it, the collection and every item.
+one item of a collection by its key becomes the item of that state.
 
 Documentation: ${DOCUMENTATION}/blob/main/CHANGELOG.md`;
 

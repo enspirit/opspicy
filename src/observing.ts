@@ -4,8 +4,10 @@
 // (a route that names it, a row that is selected), rather than the collection it is in.
 //
 // What a case observes is a plan: for whoever looks, the variables to look at, each whole or by
-// the keys of some items. The complete run looks at everything, whole. Any other looks at what
-// the case reads and at what its operation controls (reach.ts), by the narrowest that says it.
+// the keys of some items. It is derived from what the clauses of the case read (reach.ts), and
+// nothing else: no annotation says what is observed. The fast run reads what the clauses that are
+// not marked (+) read, and nothing behind the front door. The complete run reads what all of them
+// read, the database included.
 import type { Answer, Browser } from './configuration.ts';
 import { Unrunnable } from './finding.ts';
 import type { Reads } from './reach.ts';
@@ -28,33 +30,28 @@ export interface Plan {
   db: Looks;
 }
 
-/** How each variable was seen, by who looked: `''` for who calls, `seenBy.<actor>`, `db`. Whole, or the items of these keys, each as a text. */
-export type Sight = Record<string, Record<string, 'whole' | string[]>>;
-
-/** What was observed at one moment: the state as a formaldef reads it, and how each variable was seen. */
-export interface Observation {
-  state: State;
-  sight: Sight;
-}
-
 /** Asks the database, to read: one statement and its values, its rows. */
 export type Query = (sql: string, values?: unknown[]) => Promise<Record<string, unknown>[]>;
 
 /** What a key gives when a case runs: its values, or nothing while it cannot be decided (before the call, of what the answer names). */
 export type Decides = (source: string) => unknown;
 
+/** Whether a run is the complete one: the clauses it checks, and the database, which a fast run does not read. */
+export interface Mode {
+  complete: boolean;
+}
+
 const everything = (state: StateVariable[], mechanism: Mechanism): Looks => Object.fromEntries(state.filter((one) => one[mechanism]).map((one) => [one.name, 'whole']));
 
 /**
- * What a case observes at one moment. Everything, whole, when it is asked to or when a formaldef
- * reads what was observed whole. Otherwise each variable the case reads, through the eyes it reads
- * it with, and each one its operation controls, as who calls is told it: whole, unless only items
- * of it are named, by keys that can be decided now. An item whose key cannot (the answer names it,
- * and there is none yet) is not looked at.
+ * What a case observes at one moment: each variable its clauses read, through the eyes they read it
+ * with, as who calls is told it: whole, unless only items of it are named, by keys that can be
+ * decided now. An item whose key cannot (the answer names it, and there is none yet) is not looked
+ * at. Everything, whole, when a formaldef reads what was observed whole, which says no variable.
  */
-export function planOf(read: Reads, controls: Ref[], model: Pick<Model, 'state'>, witnesses: string[], decide: Decides, all: { everything: boolean; behind: boolean }): Plan {
-  const web = (): Looks => (all.everything || read.whole ? everything(model.state, 'web') : {});
-  const plan: Plan = { requester: web(), witnesses: Object.fromEntries(witnesses.map((name) => [name, web()])), db: all.behind && (all.everything || read.whole) ? everything(model.state, 'db') : {} };
+export function planOf(read: Reads, model: Pick<Model, 'state'>, witnesses: string[], decide: Decides, mode: Mode): Plan {
+  const web = (): Looks => (read.whole ? everything(model.state, 'web') : {});
+  const plan: Plan = { requester: web(), witnesses: Object.fromEntries(witnesses.map((name) => [name, web()])), db: mode.complete && read.whole ? everything(model.state, 'db') : {} };
   const ask = (looks: Looks, mechanism: Mechanism, ref: Ref): void => {
     const variable = model.state.find((one) => one.name === ref.variable);
     if (!variable?.[mechanism] || looks[ref.variable] === 'whole') return;
@@ -63,13 +60,9 @@ export function planOf(read: Reads, controls: Ref[], model: Pick<Model, 'state'>
     else if (keys) looks[ref.variable] = [...((looks[ref.variable] as unknown[][] | undefined) ?? []), ...keys].filter((one, at, all) => all.findIndex((other) => keyText(other) === keyText(one)) === at);
   };
   for (const one of read.reads) {
-    if (one.via === 'db') (all.behind ? ask(plan.db, 'db', one.ref) : undefined);
+    if (one.via === 'db') (mode.complete ? ask(plan.db, 'db', one.ref) : undefined);
     else if (!one.by) ask(plan.requester, 'web', one.ref);
     else if (plan.witnesses[one.by]) ask(plan.witnesses[one.by]!, 'web', one.ref);
-  }
-  for (const ref of controls) {
-    ask(plan.requester, 'web', ref);
-    if (all.behind) ask(plan.db, 'db', ref);
   }
   return plan;
 }
@@ -85,9 +78,8 @@ function keyOf(ref: Ref, decide: Decides): unknown[][] | null | 'whole' {
 
 /**
  * What a route of the state tells somebody: what it answers, and nothing where it refuses them.
- * A route that fails (a 5xx) refused nobody and told nothing: read as nothing, "nothing changed"
- * would hold of a system that is broken, before and after. The state was not observed, and the
- * case cannot be judged.
+ * A route that fails (a 5xx) refused nobody and told nothing: read as nothing, a system that is
+ * broken would look like one that is empty. The state was not observed, and the case cannot be judged.
  */
 export function toldBy({ name }: Pick<StateVariable, 'name'>, path: string, answer: Answer): unknown {
   if (answer.status >= 500) throw new Unrunnable(`the state "${name}" could not be observed: GET ${path} answered ${answer.status}`);
@@ -105,16 +97,15 @@ const routeOf = (path: string, names: string[], key: unknown[]): string => path.
  * route, asked once however many variables it tells; its items alone by the route that tells one,
  * where state.yml says such a route, each asked once. An item nobody is told is not there for them.
  */
-export async function throughTheFrontDoor(theirs: Browser, state: StateVariable[], looks: Looks): Promise<{ seen: State; how: Sight[string] }> {
+export async function throughTheFrontDoor(theirs: Browser, state: StateVariable[], looks: Looks): Promise<State> {
   const asked = new Map<string, Promise<Answer>>();
   const get = (path: string): Promise<Answer> => asked.get(path) ?? asked.set(path, theirs.call('GET', path)).get(path)!;
-  const [seen, how]: [State, Sight[string]] = [{}, {}];
+  const seen: State = {};
   for (const one of state) {
     const ask = looks[one.name];
     if (!one.web || !ask) continue;
     if (ask === 'whole' || !one.web.one || !one.item) {
       seen[one.name] = memberOf(toldBy(one, one.web.path, await get(one.web.path)), one.web.member);
-      how[one.name] = 'whole';
       continue;
     }
     const items: unknown[] = [];
@@ -124,9 +115,8 @@ export async function throughTheFrontDoor(theirs: Browser, state: StateVariable[
       if (told !== null) items.push(told);
     }
     seen[one.name] = items;
-    how[one.name] = ask.map(keyText);
   }
-  return { seen, how };
+  return seen;
 }
 
 /** The statement that reads a table: its key and the attributes read of it, in the order of its key; of the rows of these keys alone, when some are given. */
@@ -138,16 +128,15 @@ export function selecting({ table, key, attributes }: ShownByDatabase, keys?: un
 }
 
 /** What the database shows, of what it is asked: a table whole, or its rows of the keys asked, selected by them. Read, and never written. */
-export async function inTheDatabase(query: Query, state: StateVariable[], looks: Looks): Promise<{ seen: State; how: Sight[string] }> {
-  const [seen, how]: [State, Sight[string]] = [{}, {}];
+export async function inTheDatabase(query: Query, state: StateVariable[], looks: Looks): Promise<State> {
+  const seen: State = {};
   for (const one of state) {
     const ask = looks[one.name];
     if (!one.db || !ask) continue;
     const { sql, values } = selecting(one.db, ask === 'whole' ? undefined : ask);
     seen[one.name] = JSON.parse(JSON.stringify(await query(sql, values)));
-    how[one.name] = ask === 'whole' ? 'whole' : ask.map(keyText);
   }
-  return { seen, how };
+  return seen;
 }
 
 /** Who looks, for an observation: the browser of who calls, those of whoever looks on, and the database when it is read. */
@@ -158,20 +147,10 @@ export interface Lookers {
 }
 
 /** The state, now: as the requester is told it, as the witnesses are, and as the database shows it; of what the plan asks. */
-export async function observe(lookers: Lookers, model: Pick<Model, 'state'>, plan: Plan): Promise<Observation> {
+export async function observe(lookers: Lookers, model: Pick<Model, 'state'>, plan: Plan): Promise<State> {
   const mine = await throughTheFrontDoor(lookers.requester, model.state, plan.requester);
-  const [others, sight]: [State, Sight] = [{}, { '': mine.how }];
-  for (const [name, theirs] of Object.entries(lookers.witnesses)) {
-    const told = await throughTheFrontDoor(theirs, model.state, plan.witnesses[name] ?? {});
-    others[name] = told.seen;
-    sight[`seenBy.${name}`] = told.how;
-  }
-  const kept = lookers.query ? await inTheDatabase(lookers.query, model.state, plan.db) : { seen: {}, how: {} };
-  return { state: { ...mine.seen, seenBy: others, db: kept.seen }, sight: { ...sight, db: kept.how } };
-}
-
-/** How each variable was seen both before and after the call: whole when it was both times, or the items seen both times. */
-export function seenTwice(before: Sight, after: Sight): Sight {
-  const both = (a: 'whole' | string[], b: 'whole' | string[]): 'whole' | string[] => (a === 'whole' ? b : b === 'whole' ? a : a.filter((key) => b.includes(key)));
-  return Object.fromEntries(Object.entries(before).map(([who, how]) => [who, Object.fromEntries(Object.entries(how).flatMap(([name, seen]) => (after[who]?.[name] ? [[name, both(seen, after[who]![name]!)]] : [])))]));
+  const others: State = {};
+  for (const [name, theirs] of Object.entries(lookers.witnesses)) others[name] = await throughTheFrontDoor(theirs, model.state, plan.witnesses[name] ?? {});
+  const kept = lookers.query ? await inTheDatabase(lookers.query, model.state, plan.db) : {};
+  return { ...mine, seenBy: others, db: kept };
 }

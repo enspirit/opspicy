@@ -21,7 +21,7 @@ function counting(mayEmptyTheDatabase: unknown): { config: Configuration; asked:
 test('no Background is set where the configuration does not say, as true, that the database may be emptied: whoever runs the case', async () => {
   for (const said of [false, undefined, 'no', 'yes', 1]) {
     const { config, asked } = counting(said);
-    const outcome = await runCase({ config, database: null, relations: false }, model, meaningOf(''), operation, operation.cases[0]!, { run: 1, n: 1 });
+    const outcome = await runCase({ config, database: null, complete: false }, model, meaningOf(''), operation, operation.cases[0]!, { run: 1, n: 1 });
     assert.match(outcome.findings.join('\n'), /^the case could not be run: the configuration does not say that the database may be emptied/, String(said));
     assert.deepEqual(asked, [], String(said));
   }
@@ -42,7 +42,7 @@ test('who calls and whoever looks on are somebody of the world: a name it does n
   const eyes = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'others see it': 'seenBy.constructor.boards != null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
   assert.throws(() => callersOf(model, eyes, as('member', eyes)), /nobody is called "constructor" in the world/);
   const { config, asked } = counting(true);
-  const outcome = await runCase({ config, database: null, relations: false }, model, meaningOf(''), operation, as('constructor', operation), { run: 1, n: 1 });
+  const outcome = await runCase({ config, database: null, complete: false }, model, meaningOf(''), operation, as('constructor', operation), { run: 1, n: 1 });
   assert.deepEqual([outcome.findings, asked], [['the case could not be run: nobody is called "constructor" in the world'], []]);
 });
 
@@ -51,7 +51,7 @@ test('a sign-in that fails is told by who could not be signed in, and by nothing
   const thrown = new Error('member@x.example cannot sign in with p4ssword: 401 {"token":"t0ken"}');
   const failing: Configuration[] = [{ ...config, signIn: async () => Promise.reject(thrown) }, { ...config, signIn: () => { throw thrown; } }];
   for (const one of failing) {
-    const outcome = await runCase({ config: one, database: null, relations: false }, model, meaningOf(''), operation, operation.cases[0]!, { run: 1, n: 1, listening: true });
+    const outcome = await runCase({ config: one, database: null, complete: false }, model, meaningOf(''), operation, operation.cases[0]!, { run: 1, n: 1, listening: true });
     assert.deepEqual(outcome.findings, ['the case could not be run: "member" could not be signed in']);
     assert.doesNotMatch(JSON.stringify(outcome), /p4ssword|t0ken|cannot sign in/);
   }

@@ -1,7 +1,7 @@
-// What an operation monitors and controls, in the terms of KAOS: the state variables it must read
-// to meet its clauses, and those it may change. An operation says them, `monitors` and `controls`,
-// or they are derived from the formaldefs of its clauses (doc/derived.md). Pure: Elo's parser
-// reads each expression, and nothing is run.
+// What a case reads of the state, to judge it: the state variables that the formaldefs of its
+// clauses read, before the call and after it, derived from the formaldefs alone (doc/derived.md).
+// Nothing is said by the specification of what is read. Pure: Elo's parser reads each expression,
+// and nothing is run.
 //
 // A formaldef is followed as Elo would apply it, with what each name stands for in place of a
 // value: a collection, one item of it by a key that is said, a variable that is no collection, or
@@ -16,7 +16,7 @@ import { parse } from '@enspirit/elo';
 import type { Expr } from '@enspirit/elo';
 import { TRIGGER, isBefore } from './suite.ts';
 import type { Case, Clause, Definition, Mechanism, StateVariable } from './suite.ts';
-import { covers, narrowed, refOf, shown, unparsed } from './variables.ts';
+import { unparsed } from './variables.ts';
 import type { Ref } from './variables.ts';
 
 export type When = 'before' | 'after';
@@ -295,70 +295,16 @@ function childrenOf(node: Expr): Expr[] {
   }
 }
 
-/** What an operation monitors and controls: each a list of state variables, said by its file or derived. */
-export interface Reach {
-  monitors: Ref[];
-  controls: Ref[];
-  /** Which of the two its file says; the other is derived. */
-  said: { monitors: boolean; controls: boolean };
-  /** Whether a formaldef of it reads what was observed whole: a case of it then observes every state. */
-  whole?: boolean;
-}
-
 const together = (all: Reads[]): Reads => ({ reads: all.flatMap((one) => one.reads), whole: all.some((one) => one.whole) });
 
 /** What clauses read: a precondition, and what triggers the operation, before the call; a postcondition, and what an example alone also shows, before and after it. */
 export const readByClauses = (clauses: Clause[], readable: Readable): Reads => together(clauses.filter((clause) => clause.formaldef).map((clause) => readsOf(clause.formaldef ?? '', isBefore(clause) ? 'before' : 'after', readable)));
 
 /**
- * What a case of an operation reads, to be judged: what the clauses of the operation read, but
- * what triggers it, which no case checks; what the case alone also shows; and its input, when the
- * state gives it. What is checked nowhere but in
- * a case is the case's own: it is observed for that case, and says nothing of what the operation
- * monitors and controls.
+ * What a case reads, to be judged: what the clauses of the operation read, but what triggers it,
+ * which no case checks; what the case alone also shows; and its input, when the state gives it.
+ * Which clauses are read is the run's choice: a fast run is given the operation without its (+)
+ * clauses (`mustOnly`), so what they read is not observed.
  */
 export const readByCase = (operation: { clauses: Clause[] }, kase: Pick<Case, 'and' | 'input'>, readable: Readable): Reads =>
   together([readByClauses(operation.clauses.filter((clause) => clause.kind !== TRIGGER), readable), readByClauses(kase.and, readable), ...(typeof kase.input === 'string' ? [readsOf(kase.input, 'before', readable)] : [])]);
-
-/**
- * Its reach, said or derived from its clauses: its DomPre, DomPost, ReqPre, ReqPost and what
- * triggers it, ReqTrig, which it must read to know that it is to be performed; and nothing a case
- * says. Derived, it controls what a postcondition reads after the call (an
- * observation, nothing): what it may change, since a postcondition that reads a variable after the
- * call may as well say it is unchanged. It monitors what it reads before the call, and what it
- * reads after it and does not control. Each list names a variable once, by the widest that is read.
- */
-export function reachOf(operation: { observes: boolean; clauses: Clause[] }, readable: Readable, said: { monitors?: Ref[]; controls?: Ref[] } = {}): Reach {
-  const { reads, whole } = readByClauses(operation.clauses, readable);
-  const after = reads.filter((one) => one.when === 'after').map((one) => one.ref);
-  const controls = said.controls ?? (operation.observes ? [] : narrowed(after, readable));
-  const uncontrolled = after.filter((ref) => !controls.some((control) => covers(control, ref)));
-  const monitors = said.monitors ?? narrowed([...reads.filter((one) => one.when === 'before').map((one) => one.ref), ...uncontrolled], readable);
-  return { monitors, controls, said: { monitors: said.monitors !== undefined, controls: said.controls !== undefined }, ...(whole ? { whole: true } : {}) };
-}
-
-/** The variables an operation says it monitors, or controls, each as its file names it. What cannot be read is told. */
-export function refsSaid(written: unknown, key: 'monitors' | 'controls', readable: Readable, problems: string[]): Ref[] | undefined {
-  if (written === undefined || written === null) return undefined;
-  if (!Array.isArray(written) || written.some((one) => typeof one !== 'string' || !one.trim())) {
-    problems.push(`"${key}" says a list of state variables, as in [boards, board(input.id).name], got ${JSON.stringify(written)}`);
-    return undefined;
-  }
-  return written.flatMap((one: string) => {
-    try {
-      return [refOf(one, readable)];
-    } catch (error) {
-      problems.push(`"${key}": ${error instanceof Error ? error.message : error}`);
-      return [];
-    }
-  });
-}
-
-/** What an operation says of its reach that cannot be: an observation that controls, a variable its clauses read and that it says it neither monitors nor controls. */
-export function reachProblems(operation: { observes: boolean; clauses: Clause[] }, readable: Readable, reach: Reach): string[] {
-  const problems = operation.observes && reach.controls.length ? ['an observation changes nothing: it controls no state'] : [];
-  if (!reach.said.monitors) return problems;
-  const said = [...reach.monitors, ...reach.controls];
-  const unreached = narrowed(readByClauses(operation.clauses, readable).reads.map((one) => one.ref), readable).filter((ref) => !said.some((one) => covers(one, ref)));
-  return [...problems, ...unreached.map((ref) => `it reads "${shown(ref, readable)}", which it says it neither monitors nor controls`)];
-}

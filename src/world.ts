@@ -14,8 +14,8 @@ export interface Reach {
   config: Configuration;
   /** The database, to read what it shows of the state; none when the configuration names none. */
   database: pg.Client | null;
-  /** Whether the run is the complete one: it reads behind the front door, and observes every state, whole. The fast run sees nothing behind it, and what each case touches alone. */
-  relations: boolean;
+  /** Whether the run is the complete one: it checks the (+) clauses too, and reads behind the front door. The fast run does neither. */
+  complete: boolean;
 }
 
 /** One call as it went over the wire: what was sent, and what was answered. */
@@ -121,4 +121,4 @@ export async function atRest({ config, database }: Reach, forMs = 15_000): Promi
 }
 
 /** The database as what observes the state asks it: one statement, its rows. Nothing where the run reads nothing behind the front door. */
-export const asking = ({ database, relations }: Reach): Query | null => (database && relations ? async (sql, values) => (await database.query(sql, values)).rows : null);
+export const asking = ({ database, complete }: Reach): Query | null => (database && complete ?async (sql, values) => (await database.query(sql, values)).rows : null);

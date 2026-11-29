@@ -7,8 +7,8 @@
 //   an item      a function that finds one item of a state by its key, `board(id)`, is said by
 //                the state, as its `item`, and no longer by a functions.yml; a state the database
 //                shows, and that no function reads so, is given one after its name
-//   a link       an operation that said it monitors or controls a state that is now a collection
-//                says the same: the collection and every item of it, `boards, boards(*)`
+//   monitors,    the keys that said what an operation reads and changes are removed: what its
+//   controls     clauses read is derived from them, and nothing says what it changes
 //
 // Each file is kept as it was written otherwise: its comments, its order, its quotes.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -27,9 +27,9 @@ interface Done {
 
 /** What changed from 0.3 and that no file of a suite shows. */
 const UNSEEN = [
-  'What an example alone also shows, and an input the state gives, no longer say what their operation monitors and controls: only its DomPre, DomPost, ReqPre and ReqPost do. An operation that controlled a state for what a case says of it now says so: `controls: [...]`.',
-  'What the database shows is the state: after an example, a row that changed is held against what the operation controls, as what a route tells always was. A run tells `"session(7)" changed, which SignIn does not control`.',
-  'What changed is named as narrowly as it is seen, `board(7)`, `board(1).name`: an operation says what it controls as narrowly, `controls: [board(input.id).name]`, and a clause that only said that nothing else moved may go.',
+  'What an example alone also shows, and an input the state gives, are read by the clauses that say them only: a case reads what its clauses read, and nothing more.',
+  'What the database shows is read by the (+) clauses of a complete run, and by no fast run: a row is read where a clause reads it.',
+  'What an operation changed is not checked: a clause that said nothing else moved, or that a state was controlled, may go with the keys that said so.',
 ];
 
 /**
@@ -137,20 +137,18 @@ function without(file: string, gone: string[]): string | null {
   return starts.length > gone.length ? kept : null;
 }
 
-/** What a link names, with every item of each collection it names: `boards` is `boards, boards(*)`. */
-const widened = (named: string[], collections: string[]): string[] => named.flatMap((name) => (collections.includes(name) && !named.includes(`${name}(*)`) ? [name, `${name}(*)`] : [name]));
-
 /**
- * The links of the operations: one that names a state that is now a collection named everything
- * of it, and says so still, `boards, boards(*)`. Its line is rewritten, and nothing else of its file.
+ * The keys that said what an operation monitors and controls are removed, in a list or in a block:
+ * what its clauses read is derived from them, and nothing says what it changes. Each file keeps the
+ * rest of its text, its comments included.
  */
-function linksUpgraded(root: string, collections: string[]): string[] {
+function keysRemoved(root: string): string[] {
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((file) => /[\\/](operations|observations)[\\/][^\\/]+\.yml$/.test(file)).sort();
   return files.flatMap((file) => {
     const before = readFileSync(join(root, file), 'utf8');
-    const after = before.replace(/^(monitors|controls):([ \t]*)\[([^\]\n]*)\]/gm, (_all, key: string, space: string, said: string) => `${key}:${space}[${widened(said.split(',').map((one) => one.trim()).filter(Boolean), collections).join(', ')}]`);
+    const after = before.replace(/^(monitors|controls):.*(?:\n[ \t]+[^\n]*)*\n?/gm, '');
     if (after !== before) writeFileSync(join(root, file), after);
-    return after !== before ? [`specification/${file}: what it monitors and controls of a collection is said as it was meant, the collection and every item of it`] : [];
+    return after !== before ? [`specification/${file}: "monitors" and "controls" are removed: what its clauses read is derived from them, and nothing says what it changes`] : [];
   });
 }
 
@@ -159,7 +157,7 @@ export function stateUpgraded(root: string): Done {
   const document = documentAt(join(root, 'state.yml'));
   const states = items(document?.get('state', true));
   const relations = items(document?.get('relations', true));
-  if (!document || !isMap(document.contents) || (!relations.length && !states.some((state) => state.has('formaldef')) && !document.has('relations'))) return { rewritten: [], found: [], unseen: [] };
+  if (!document || !isMap(document.contents) || (!relations.length && !states.some((state) => state.has('formaldef')) && !document.has('relations'))) return { rewritten: keysRemoved(root), found: [], unseen: [] };
   const words = wordsOf(root);
   const taken = new Set([...states.map((state) => text(state, 'name')), ...relations.map((relation) => text(relation, 'name')), ...words.map((word) => word.name)]);
   const [found, rewritten, touched]: [string[], string[], Set<Written>] = [[], ['specification/state.yml: each state says what observes it, its route as "web" and its table as "db", and a collection its item'], new Set()];
@@ -205,8 +203,7 @@ export function stateUpgraded(root: string): Done {
     writeFileSync(join(root, file), without(readFileSync(join(root, file), 'utf8'), gone.map((word) => text(word.at, 'name'))) ?? (gone[0]!.list.items.length ? written(gone[0]!.document) : '[]\n'));
     rewritten.push(`specification/${file}: ${gone.map((word) => `"${word.name}"`).join(', ')} ${gone.length === 1 ? 'is' : 'are'} said by the state, as the item of a collection`);
   }
-  const collections = items(document.get('state', true)).filter((state) => state.has('item')).map((state) => text(state, 'name'));
   const whole = items(document.get('state', true)).filter((state) => !state.has('item')).map((state) => text(state, 'name'));
   if (whole.length) found.push(`specification/state.yml: ${whole.map((name) => `"${name}"`).join(', ')} say${whole.length === 1 ? 's' : ''} no item, and ${whole.length === 1 ? 'is' : 'are'} read whole: one that is a collection says what an item of it is known by, as in \`item: board(id)\``);
-  return { rewritten: [...rewritten, ...linksUpgraded(root, collections)], found, unseen: UNSEEN };
+  return { rewritten: [...rewritten, ...keysRemoved(root)], found, unseen: UNSEEN };
 }

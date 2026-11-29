@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { modelOf } from '../src/modelling.ts';
-import { inTheDatabase, observe, planOf, seenTwice, selecting, throughTheFrontDoor, toldBy } from '../src/observing.ts';
+import { inTheDatabase, observe, planOf, selecting, throughTheFrontDoor, toldBy } from '../src/observing.ts';
 import type { Decides, Query } from '../src/observing.ts';
+import { mustOnly } from '../src/planning.ts';
 import { readByCase } from '../src/reach.ts';
 import { operationOf } from '../src/reading.ts';
 import { browser } from '../src/world.ts';
@@ -36,56 +37,54 @@ const { model, problems } = modelOf({
   },
 });
 
-/** A case of an operation that says these clauses, and what it controls. */
+/** An operation that says these clauses; what its cases read, and what a fast run is given of it. */
 const kase = (more: Record<string, unknown>) => {
   const { operation } = operationOf('boards/operations/X.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', examples: [{ when: 'x', given: 'test/base, as member', then: 200 }], ...more }, model);
-  return { operation, read: readByCase(operation, operation.cases[0]!, model) };
+  return { operation, read: readByCase(operation, operation.cases[0]!, model), fast: readByCase(mustOnly(operation), operation.cases[0]!, model) };
 };
 const given = (said: Record<string, unknown>): Decides => (source) => source.split('.').reduce<unknown>((value, name) => (value as Record<string, unknown> | undefined)?.[name], said);
-const narrow = { everything: false, behind: true };
+const complete = { complete: true };
+const fast = { complete: false };
 
 test('the state of the test reads', () => assert.deepEqual(problems, []));
 
 test('a case looks at what it reads, through the eyes it reads it with, by the narrowest that says it: an item by its key, a variable whole', () => {
-  const { operation, read } = kase({
+  const { read } = kase({
     ReqPre: [{ 'it is theirs': 'board(input.id).owner == me.name' }],
     ReqPost: [{ 'it is renamed': 'board(input.id).name == input.name && seenBy.admin.board(input.id).name == input.name' }, { 'no card is touched': 'cards == old.cards' }, { 'the row says so': 'db.board(input.id).name == input.name' }],
   });
-  const plan = planOf(read, operation.reach.controls, model, ['admin'], given({ input: { id: 7 } }), narrow);
+  const plan = planOf(read, model, ['admin'], given({ input: { id: 7 } }), complete);
   assert.deepEqual(plan, { requester: { me: 'whole', boards: [[7]], cards: 'whole' }, witnesses: { admin: { boards: [[7]] } }, db: { boards: [[7]] } });
-  // Where nothing is read behind the front door, nothing is asked of the database.
-  assert.deepEqual(planOf(read, operation.reach.controls, model, ['admin'], given({ input: { id: 7 } }), { everything: false, behind: false }).db, {});
 });
 
-test('what its operation controls is looked at as who calls is told it, whether a clause reads it or not; a variable is asked once, by every key that names an item of it', () => {
-  const { operation, read } = kase({ controls: ['board(input.id)', 'board(output.id).name', 'board(input.id).name', 'cards(*).title'], ReqPost: [{ 'the other is as it was': 'board(input.other) == old.board(input.other)' }] });
-  const plan = planOf(read, operation.reach.controls, model, ['admin'], given({ input: { id: 7, other: 8 }, output: { id: 9 } }), narrow);
-  assert.deepEqual(plan, { requester: { boards: [[8], [7], [9]], cards: 'whole' }, witnesses: { admin: {} }, db: { boards: [[7], [9]] } });
-});
-
-test('a key that gives a list has each of them looked at', () => {
-  const { operation, read } = kase({ controls: ['board(input.ids)'], ReqPost: [{ 'each is shared': "all(input.ids, id ~> db.share(id, input.member) != null)" }] });
-  const plan = planOf(read, operation.reach.controls, model, [], given({ input: { ids: [7, 8, 7], member: 'ann' } }), narrow);
-  assert.deepEqual(plan, { requester: { boards: [[7], [8]] }, witnesses: {}, db: { shares: [[7, 'ann'], [8, 'ann']], boards: [[7], [8]] } });
+test('a key that gives a list has each of them looked at; a variable is asked once, by every key that names an item of it', () => {
+  const { read } = kase({ ReqPost: [{ 'each is shared': 'all(input.ids, id ~> db.share(id, input.member) != null)' }, { 'the other is as it was': 'board(input.other) == old.board(input.other)' }] });
+  const plan = planOf(read, model, [], given({ input: { ids: [7, 8, 7], member: 'ann', other: 8 } }), complete);
+  assert.deepEqual(plan.requester, { boards: [[8]] });
+  assert.deepEqual(plan.db, { shares: [[7, 'ann'], [8, 'ann']] });
 });
 
 test('an item whose key gives nothing now is not looked at; one that cannot be decided has its variable looked at whole', () => {
-  const { operation, read } = kase({ DomPost: [{ 'it is made': 'board(output.id) != null' }, { 'it is shared': "db.share(output.id, 'ann') != null" }] });
-  const before = planOf(read, operation.reach.controls, model, [], given({ input: {} }), narrow);
+  const { read } = kase({ DomPost: [{ 'it is made': 'board(output.id) != null' }, { 'it is shared': "db.share(output.id, 'ann') != null" }] });
+  const before = planOf(read, model, [], given({ input: {} }), complete);
   assert.deepEqual(before, { requester: {}, witnesses: {}, db: {} });
-  const after = planOf(read, operation.reach.controls, model, [], (source) => (source === 'output.id' ? 9 : 'ann'), narrow);
-  assert.deepEqual(after, { requester: { boards: [[9]] }, witnesses: {}, db: { shares: [[9, 'ann']], boards: [[9]] } });
-  const undecided = planOf(read, operation.reach.controls, model, [], () => { throw new Error('no'); }, narrow);
+  const after = planOf(read, model, [], (source) => (source === 'output.id' ? 9 : 'ann'), complete);
+  assert.deepEqual(after, { requester: { boards: [[9]] }, witnesses: {}, db: { shares: [[9, 'ann']] } });
+  const undecided = planOf(read, model, [], () => { throw new Error('no'); }, complete);
   assert.deepEqual(undecided.requester, { boards: 'whole' });
 });
 
-test('the complete run looks at every state, whole, through every mechanism that shows it; and so does a case that reads what was observed whole', () => {
+test('a (+) clause is read by the complete run only: the fast run is given the operation without it, and looks neither at what it reads nor behind the front door', () => {
+  const { read, fast: fastRead } = kase({ ReqPost: [{ '(x) it is renamed': 'board(input.id).name == input.name' }, { '(+) the row says so': 'db.board(input.id).name == input.name' }] });
+  assert.deepEqual(planOf(read, model, [], given({ input: { id: 7 } }), complete), { requester: { boards: [[7]] }, witnesses: {}, db: { boards: [[7]] } });
+  assert.deepEqual(planOf(fastRead, model, [], given({ input: { id: 7 } }), fast), { requester: { boards: [[7]] }, witnesses: {}, db: {} });
+});
+
+test('a case that reads what was observed whole looks at every state, whole, through every mechanism that shows it, the database only in the complete run', () => {
   const all = { requester: { me: 'whole', boards: 'whole', cards: 'whole' }, witnesses: { admin: { me: 'whole', boards: 'whole', cards: 'whole' } }, db: { boards: 'whole', shares: 'whole' } };
-  const { operation, read } = kase({ DomPost: [{ 'it is made': 'board(output.id) != null' }] });
-  assert.deepEqual(planOf(read, operation.reach.controls, model, ['admin'], given({}), { everything: true, behind: true }), all);
   const whole = kase({ ReqPost: [{ 'nothing moved': 'nothingChanged' }] });
-  assert.deepEqual(planOf(whole.read, whole.operation.reach.controls, model, ['admin'], given({}), narrow), all);
-  assert.deepEqual(planOf(whole.read, whole.operation.reach.controls, model, ['admin'], given({}), { everything: false, behind: false }), { ...all, db: {} });
+  assert.deepEqual(planOf(whole.read, model, ['admin'], given({}), complete), all);
+  assert.deepEqual(planOf(whole.fast, model, ['admin'], given({}), fast), { ...all, db: {} });
 });
 
 test('the front door tells a variable whole by its route, and its items alone by the route that tells one, each asked once', async () => {
@@ -97,16 +96,16 @@ test('the front door tells a variable whole by its route, and its items alone by
   calls.length = 0;
   const asked = (): string[] => calls.splice(0).map((one) => `${one.path} ${one.status}`);
   const keyed = await throughTheFrontDoor(member, model.state, { boards: [[1], [99]] });
-  assert.deepEqual([keyed, asked()], [{ seen: { boards: [{ id: 1, name: 'Invoices' }] }, how: { boards: ['["1"]', '["99"]'] } }, ['/api/boards/1 200', '/api/boards/99 404']]);
+  assert.deepEqual([keyed, asked()], [{ boards: [{ id: 1, name: 'Invoices' }] }, ['/api/boards/1 200', '/api/boards/99 404']]);
   const whole = await throughTheFrontDoor(member, model.state, { boards: 'whole' });
-  assert.deepEqual([whole, asked()], [{ seen: { boards: [{ id: 1, name: 'Invoices' }] }, how: { boards: 'whole' } }, ['/api/boards 200']]);
+  assert.deepEqual([whole, asked()], [{ boards: [{ id: 1, name: 'Invoices' }] }, ['/api/boards 200']]);
   // A state that says no route for one item is told whole, whatever is asked of it; one nobody asks of is not asked.
   const cards = await throughTheFrontDoor(member, [{ ...model.state[1]!, web: { path: '/api/boards' } }], { boards: [[1]], me: 'whole' });
-  assert.deepEqual([cards.how, asked()], [{ boards: 'whole' }, ['/api/boards 200']]);
+  assert.deepEqual([cards, asked()], [{ boards: [{ id: 1, name: 'Invoices' }] }, ['/api/boards 200']]);
   // Somebody the front door refuses is told nothing: no item is there for them.
   const visitor = browser({ api: keeper.origin } as never, '10.0.0.1');
-  assert.deepEqual((await throughTheFrontDoor(visitor, model.state, { boards: [[1]] })).seen, { boards: [] });
-  assert.deepEqual((await throughTheFrontDoor(visitor, model.state, { boards: 'whole' })).seen, { boards: null });
+  assert.deepEqual(await throughTheFrontDoor(visitor, model.state, { boards: [[1]] }), { boards: [] });
+  assert.deepEqual(await throughTheFrontDoor(visitor, model.state, { boards: 'whole' }), { boards: null });
   await keeper.close();
 });
 
@@ -115,7 +114,7 @@ test('two states one route tells are asked of it once, each the member of what i
   const told = { call: async (_method: string, path: string) => (calls.push(path), { status: 200, body: { emails: [{ id: 1 }], counts: { todo: 1 } } }), header: () => {}, cookie: () => {} };
   const { model: two } = modelOf({ state: { state: [state('emails', 'GET /api/emails -> Box.emails', { item: 'email(id)' }), state('counts', 'GET /api/emails -> Box.counts'), state('gone', 'GET /api/emails -> Box.nothing.at.all')] } });
   const seen = await throughTheFrontDoor(told, two.state, { emails: 'whole', counts: 'whole', gone: 'whole' });
-  assert.deepEqual([seen.seen, calls], [{ emails: [{ id: 1 }], counts: { todo: 1 }, gone: null }, ['/api/emails']]);
+  assert.deepEqual([seen, calls], [{ emails: [{ id: 1 }], counts: { todo: 1 }, gone: null }, ['/api/emails']]);
 });
 
 test('the database shows a table whole, or its rows of the keys asked, selected by them: under its own columns, in the order of its key', async () => {
@@ -128,22 +127,15 @@ test('the database shows a table whole, or its rows of the keys asked, selected 
   const query: Query = async (sql, values) => (asked.push([sql, values]), [{ board_id: 7, name: 'Invoices', made: new Date(0) }]);
   const seen = await inTheDatabase(query, model.state, { boards: [[7]], me: 'whole' });
   // What is read is data, as a formaldef compares it: a date is the text of it.
-  assert.deepEqual(seen, { seen: { boards: [{ board_id: 7, name: 'Invoices', made: '1970-01-01T00:00:00.000Z' }] }, how: { boards: ['["7"]'] } });
+  assert.deepEqual(seen, { boards: [{ board_id: 7, name: 'Invoices', made: '1970-01-01T00:00:00.000Z' }] });
   assert.deepEqual(asked, [['SELECT board_id, name FROM boards WHERE (board_id = $1) ORDER BY board_id', [7]]]);
 });
 
-test('what is observed is the state as a formaldef reads it, and how each variable was seen by who looked', async () => {
+test('what is observed is the state as a formaldef reads it, as who calls and as whoever looks on are told it, and the database', async () => {
   const told = (body: unknown) => ({ call: async () => ({ status: 200, body }), header: () => {}, cookie: () => {} });
   const lookers = { requester: told([{ id: 1 }]), witnesses: { admin: told({ id: 2 }) }, query: async () => [{ board_id: 1, name: 'a' }] };
   const observed = await observe(lookers, model, { requester: { boards: 'whole' }, witnesses: { admin: { boards: [[2]] } }, db: { boards: 'whole' } });
-  assert.deepEqual(observed.state, { boards: [{ id: 1 }], seenBy: { admin: { boards: [{ id: 2 }] } }, db: { boards: [{ board_id: 1, name: 'a' }] } });
-  assert.deepEqual(observed.sight, { '': { boards: 'whole' }, 'seenBy.admin': { boards: ['["2"]'] }, db: { boards: 'whole' } });
+  assert.deepEqual(observed, { boards: [{ id: 1 }], seenBy: { admin: { boards: [{ id: 2 }] } }, db: { boards: [{ board_id: 1, name: 'a' }] } });
   // Without a database to ask, nothing is seen in it.
-  assert.deepEqual((await observe({ ...lookers, query: null }, model, { requester: {}, witnesses: {}, db: { boards: 'whole' } })).state, { seenBy: { admin: {} }, db: {} });
-});
-
-test('what was seen both before and after the call is what both moments saw: whole, or the items of both', () => {
-  const before = { '': { me: 'whole' as const, boards: ['["1"]', '["2"]'], cards: 'whole' as const }, db: { boards: 'whole' as const } };
-  const after = { '': { boards: ['["2"]', '["3"]'], cards: ['["4"]'] }, db: { boards: 'whole' as const }, 'seenBy.admin': { boards: 'whole' as const } };
-  assert.deepEqual(seenTwice(before, after), { '': { boards: ['["2"]'], cards: ['["4"]'] }, db: { boards: 'whole' } });
+  assert.deepEqual(await observe({ ...lookers, query: null }, model, { requester: {}, witnesses: {}, db: { boards: 'whole' } }), { seenBy: { admin: {} }, db: {} });
 });

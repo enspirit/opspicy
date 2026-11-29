@@ -5,7 +5,6 @@ import { a, listOf, record, sentenceOf, text } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
 import { readsDatabase } from './behind.ts';
-import { reachOf, reachProblems, refsSaid } from './reach.ts';
 import { NO_REFUSAL, entryOf, givenOf, marked, placeholders, refuses, thenOf } from './notation.ts';
 import { SAID, TRIGGER, isA, isForType, isPre, named, sameSentence } from './suite.ts';
 import type { Case, Clause, ClauseKind, Mark, Model, Operation } from './suite.ts';
@@ -115,6 +114,8 @@ export function operationOf(file: string, written: unknown, model: Model, observ
   const problems: Problems = [];
   const name = text(raw.name) || file;
   unknownKeys(raw, OPERATION_KEYS, 'the operation', problems);
+  // Removed for now: what an operation reads is derived from its clauses, and what it changes is not said. Known, so that they are told as removed alone.
+  for (const key of ['monitors', 'controls']) if (key in raw) problems.push(`the operation: "${key}" is removed: what the clauses read is derived from them, and nothing says what the operation changes`);
   problems.push(...headProblems(raw, model));
   const entry = attempt(problems, () => entryOf(raw.entry), { method: 'GET' as const, path: '/' });
   const place = placeOf(file, lines);
@@ -122,9 +123,6 @@ export function operationOf(file: string, written: unknown, model: Model, observ
   const cases = (['example', 'counterexample'] as const).flatMap((kind) => listOf(`"${kind}s"`, raw[`${kind}s`], problems).map((item, at) => caseOf(kind, item, `${name}/${kind}s/${at + 1}`, model, problems, (...path) => place(`${kind}s`, at, ...path))));
   problems.push(...cases.flatMap((kase) => caseProblems(kase, { agent: text(raw.agent), clauses, input: text(raw.input) || undefined }, model)), ...twice(cases));
   if (placeholders(entry.path).length && !text(raw.input)) problems.push(`the entry takes ${placeholders(entry.path).join(', ')} from the input: the operation says its "input"`);
-  const [monitors, controls] = [refsSaid(raw.monitors, 'monitors', model, problems), refsSaid(raw.controls, 'controls', model, problems)];
-  const reach = reachOf({ observes, clauses }, model, { ...(monitors ? { monitors } : {}), ...(controls ? { controls } : {}) });
-  problems.push(...reachProblems({ observes, clauses }, model, reach));
-  const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases, reach };
+  const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
   return { operation, problems: problems.map((problem) => `${file}: ${problem}`) };
 }

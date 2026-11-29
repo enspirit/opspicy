@@ -2,9 +2,11 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## 0.4.0, 2026-11-29: state variables
+## 0.4.0, unreleased: state variables, and what a case reads
 
-The state of a system is its **state variables**, whatever shows them: a route of the front door and a table of the database observe the same state, and are two mechanisms, no longer two lists. A collection says its item, and a variable is then named as narrowly as it is read or changed: the collection, one item by its key, one attribute of it, an attribute of every item. An operation monitors and controls variables so named, a run holds it to them, and the fast run asks the system for what its cases touch, an item by the route that tells it alone. A suite of 0.3 is rewritten for it by `opspicy upgrade`.
+The state of a system is its **state variables**, whatever shows them: a route of the front door and a table of the database observe the same state, and are two mechanisms, no longer two lists. A collection says its item, and a variable is then named as narrowly as a formaldef reads it: the collection, one item by its key, one attribute of it, an attribute of every item. A suite of 0.3 is rewritten for it by `opspicy upgrade`.
+
+What a case reads is **derived from the formaldefs of its clauses alone**, before and after the call, following the predicates and the functions they name. Nothing says what an operation reads or changes: `monitors` and `controls` are removed, and a spec that still has one is refused. The judge checks the clauses of a case and its answer, and nothing else: a change that no clause speaks of is not told, and a refused call that changes the state is not checked. A formaldef that means a frame says it itself, as `_.after.boards == _.before.boards` or `nothingChanged` does.
 
 ```yaml
 # state.yml
@@ -20,7 +22,9 @@ state:
 
 ```yaml
 # RenameBoard.yml
-controls: [board(input.id).name]                  # and nothing else: no clause has to say it
+ReqPost:
+  - (x) the board is renamed: board(input.id).name == input.name
+  - (+) the row says so: db.board(input.id).name == input.name   # checked in the complete run only
 ```
 
 ### Breaking: what a suite, or who runs it, has to change
@@ -29,10 +33,7 @@ controls: [board(input.id).name]                  # and nothing else: no clause 
 | --- | --- | --- |
 | **`state.yml` is one list of state variables**, each with what observes it: its route as `web`, no longer as `formaldef`; its table as `db`, no longer an entry of `relations`, which is gone. A relation of the name of a state is that state, as the database shows it; any other is a state the database alone shows. The form of 0.3 is not read. | Nothing by hand. | Rewrites it: each relation becomes the `db` of the state of its name, or a state of its own. |
 | **A collection says its item**, `item: board(id)`, and a formaldef reads one by it: `board(1)`, `old.board(1)`, `seenBy.admin.board(1)`, `db.board(1)`. A predicate or a function is not called as an item is. A state with a `db` says its item: its rows are known by its key. | Give a state that is a collection its item; take away the function that read one. | Makes the item of a state from the function that finds one by its key (`find(boards, b ~> b.id == id)`), and takes that function away. It names after its state the item of one the database shows and that no function reads so, and says which: rename them. |
-| **What an operation monitors and controls is said in state variables**: `boards` is which boards there are and their order, and nothing of what a board is; every item is `boards(*)`. A list of 0.3 that named a state named all of it. | Narrow each to what the operation does: `board(input.id)`, `boards(*).count`. | Rewrites `boards` as `boards, boards(*)`, which says the same as before. |
-| **What an operation monitors and controls is derived from its clauses alone**: its `DomPre`, `DomPost`, `ReqPre` and `ReqPost`. What an example alone also shows, and an input the state gives, no longer say it. An operation whose only word on a state was in a case does not control it any more, and a run tells `"…" changed, which <Operation> does not control`. | Say what it controls, `controls: [...]`, or the postcondition that was missing. | Says it: only a run shows it. |
-| **What the database shows is held against what the operation controls**, as what a route tells was: after an example of the complete run, a row that changed and that the operation does not control is a finding. In 0.3 a relation was no state, and nothing was said of one. | Say what the operation controls of what only the database shows: `controls: [session(output.id)]`. | Says it: only a run shows it. |
-| **What changed is named as narrowly as it is seen**: `"board(7).name" changed, which …`, where 0.3 said `"boards" changed`. A run that read its findings reads other words. And "nothing changed" names an item, and who saw it: `db.board(7)`, `seenBy.admin.board(7).name`. | Nothing in a suite. | Nothing. |
+| **`monitors` and `controls` are removed.** An operation says neither, and a spec that does is refused, "is removed". Nothing says what an operation reads or changes. | Take the keys out, and any note that justified them. | Takes them out: the line of each, and the lines of its list alone. Says so. |
 | **A state the database alone shows is read as `db.<state>`**, as it was; one the front door does not tell is not read without `db.`, and one the database does not show not with it: each is told, and the file is not read. | Nothing, in a suite that read. | Nothing. |
 | **A state page has no relation**: an address `#relation-<name>` of the explorer is `#state-<name>`, and the search has no kind `Relation`. A note taken on a relation is kept, and told under what it was about. | Nothing. | Nothing. |
 
@@ -42,32 +43,29 @@ Install 0.4.0 as you installed the one before, then:
 
 ```sh
 git commit -am 'before opspicy upgrade'    # so that the difference is there to read
-opspicy upgrade path/to/suite              # rewrites state.yml, the functions that read one item, the links; says what is left
-git diff                                   # a state per relation, an item per collection, `boards, boards(*)` where `boards` was
+opspicy upgrade path/to/suite              # rewrites state.yml and the functions that read one item; removes monitors and controls; says what is left
+git diff                                   # a state per relation, an item per collection
 opspicy path/to/suite --check              # reads it
-opspicy path/to/suite                      # runs it: what an operation changes and does not control is told, in the database too
+opspicy path/to/suite                      # runs it
 ```
 
-Then narrow what each operation controls to what it does, one at a time: a run says what it changed. A clause that only said that nothing else moved (`among(without(old.boards, input.id), boards)`) says what `controls: [board(input.id)]` now holds, in the complete run, and may go; in the fast run it is still what looks at the others.
-
-`opspicy upgrade` keeps each file as it was written but `state.yml`, whose folded texts it folds again. It edits the line of a link, and takes a function away with the comment right above it.
+`opspicy upgrade` keeps each file as it was written, but `state.yml`, whose folded texts it folds again. It takes a function away with the comment right above it. A clause that only said that nothing else moved may go: nothing checks that any more.
 
 ### Changed, and breaking nothing
 
-- **The fast run asks for what its cases touch.** Each case observes what its formaldefs read, through the eyes they read it with, and what its operation controls, as who calls is told it: a variable whole, or the items its references name, each by the route `state.yml` says tells one. A case that renames a board asks for that board, twice, and not for every board of everybody who looks on. A route that tells two states is asked once. [What a case observes](doc/derived.md#what-a-case-observes).
+- **Two runs.** The complete run checks every clause, `(+)` included, and reads what they read, and the database. The fast run (`--fast`) gives each operation without its `(+)` clauses, as if they had no formaldef, and reads nothing behind the front door. `(x)` is checked in both, `( )` is told in both.
+- **The fast run asks for what its cases touch.** Each case observes what its formaldefs read, through the eyes they read it with: a variable whole, or the items its references name, each by the route `state.yml` says tells one. A case that renames a board asks for that board, and not for every board of everybody who looks on. A route that tells two states is asked once. [What a case observes](doc/derived.md#what-a-case-observes).
 - **What a case alone reads is observed for that case**: what an example also shows, and an input the state gives, are looked at by the case that says them, and by no other case of the operation.
-- **The complete run still observes every state, whole**, by every mechanism: it is the one that says that nothing else changed.
 
 ### Added
 
-- **[State variables](doc/suite.md#state-variables)**: the six ways one is named, `boards`, `boards(*)`, `boards(*).count`, `board(input.id)`, `board(input.id).name`, `me.language`, in what an operation `monitors` and `controls`, and by a run; which covers which; and a key, said in Elo of what the operation is given, answers and knows of the world: one item, or each of a list, `balance(input.sharedBy).balance`.
+- **[State variables](doc/suite.md#state-variables)**: the six ways one is named, `boards`, `boards(*)`, `boards(*).count`, `board(input.id)`, `board(input.id).name`, `me.language`; and a key, said in Elo of what the operation is given, answers and knows of the world: one item, or each of a list, `balance(input.sharedBy).balance`.
+- **Keys compare by their text**: a row of number 7 and an item of key `'7'` are one item, as Elo reads `7 == '7'`. What somebody sees, and what the database shows, compare whole as data: an item is bound where a formaldef names it, and there only.
 - **The mechanisms of a state**, `web` and `db`, each with its way to show one item: `board(id): GET /api/boards/:id -> Board`, and a row selected by its key. A route may tell a state as a member of what it answers, `-> EmailsOfBox.emails`, so that two states are told by one route.
-- **`db.<item>(key)`**: one row of the database by its key, `db.board(input.id).name`, checked against the columns `state.yml` reads, as `db.<state>` is. A column says the attribute it is where the table calls it otherwise, `attributes: [name, filter_json: filter]`: a row that changed is named, and controlled, as the item the front door tells is.
-- **[What a formaldef reads](doc/derived.md#what-a-formaldef-reads)**, as narrowly as it says, through the predicates and the functions it names, each given what it is given: `owed(input.to)` reads `balance(input.to).balance`. What an operation monitors and controls is derived from it, and shown so on the page of the operation, of each state and of each agent.
-- **A run says what changed by its name**: an item that came or went, an attribute of one that stayed, the order of those that stayed, an attribute of a variable that is no collection.
-- **What triggers an operation may say its formaldef**, of the state before the operation is performed: `ReqTrig: - the mailbox was not fetched since: mailbox(input.id).lastSyncAt == null`. It is read as a precondition is, is what the operation monitors, and is told: nothing checks a trigger. In 0.3 a `ReqTrig` with a formaldef kept the file from being read.
+- **`db.<item>(key)`**: one row of the database by its key, `db.board(input.id).name`, checked against the columns `state.yml` reads, as `db.<state>` is. A column says the attribute it is where the table calls it otherwise, `attributes: [name, filter_json: filter]`: a row that changed is named as the item the front door tells.
+- **[What a formaldef reads](doc/derived.md#what-a-case-reads)**, as narrowly as it says, through the predicates and the functions it names, each given what it is given: `owed(input.to)` reads `balance(input.to).balance`.
+- **What triggers an operation may say its formaldef**, of the state before the operation is performed: `ReqTrig: - the mailbox was not fetched since: mailbox(input.id).lastSyncAt == null`. It is read as a precondition is, and nothing checks a trigger. In 0.3 a `ReqTrig` with a formaldef kept the file from being read.
 - **`Browser.cookie(name, value)`**, in the configuration's type: a browser is given a cookie as if a call had been answered with it, so that somebody whose session the Background holds is signed in without a call. A suite signs in who calls and whoever looks on before every case, and one whose sign-in checks a password spent more time there than in what it specifies: [signing in without a call](doc/suite.md#signing-in-without-a-call).
-- **The example says what its operations control**: one expense, the balance of two members, that of each who shares an expense. That no other expense is touched is held by every run, and no clause says it.
 
 ## 0.3.2, 2026-11-29: a browser signs in by any scheme
 

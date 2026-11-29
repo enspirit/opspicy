@@ -161,14 +161,15 @@ test('each citizen is at home on one page, under an address of its own', () => {
 test('an agent has a page: what it is, who of the Backgrounds is one, and what it performs', () => {
   const member = page('agent-Member');
   assert.match(member, /<h1>Member<\/h1>\s*<p class="lead">Somebody who signed in\.<\/p>/);
-  assert.match(member, /<dt>Is also<\/dt><dd><a href="#agent-Visitor">Visitor<\/a><\/dd><dt>Actors<\/dt><dd><a href="#actor-member">member<\/a><\/dd><dt>Monitors<\/dt><dd><a class="mono" href="#state-boards">boards<\/a><\/dd><dt>Controls<\/dt><dd><a class="mono" href="#state-boards">boards<\/a><\/dd>/);
+  assert.match(member, /<dt>Is also<\/dt><dd><a href="#agent-Visitor">Visitor<\/a><\/dd><dt>Actors<\/dt><dd><a href="#actor-member">member<\/a><\/dd>/);
   assert.match(member, /<a href="#op-CreateBoard">CreateBoard<\/a>/);
   assert.match(page('world'), /<tr id="actor-visitor" class="citizen"[^>]*><td><span class="mono">visitor<\/span><\/td><td>Somebody called visitor\.<\/td><td><a href="#agent-Visitor">Visitor<\/a><\/td><td><span class="m">not signed in<\/span>/);
   assert.match(page('op-CreateBoard'), /<dt>Performed by<\/dt><dd><a href="#agent-Member">Member<\/a><\/dd>/);
   // What it reads and may change: the condition it says reads the boards before the call; a postcondition reads them after it, in the
   // database, and it is one state whatever shows it.
-  assert.match(page('op-CreateBoard'), /<dt>Monitors<\/dt><dd><a class="mono" href="#state-boards">boards<\/a> <span class="m s" title="Not said by its file: derived from the formaldefs of its clauses">· derived<\/span><\/dd><dt>Controls<\/dt><dd><a class="mono" href="#state-boards">boards<\/a> <span class="m s"[^>]*>· derived<\/span><\/dd>/);
-  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*>(?:<td>.*?<\/td>){3}<td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td>/);
+  assert.doesNotMatch(page('op-CreateBoard'), /<dt>(Monitors|Controls)<\/dt>/);
+  // The state says what observes it, and no operation it monitors or controls: those are removed.
+  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*>(?:<td>.*?<\/td>){3}<\/tr>/);
 });
 
 test('an agent is another through what it is: who is one, and what it performs, follow that as the actors of a call do', () => {

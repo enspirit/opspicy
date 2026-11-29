@@ -13,8 +13,8 @@ import type { Finding } from './finding.ts';
 import { inputMisfit, judge } from './judging.ts';
 import { readByCase } from './reach.ts';
 import type { Meaning } from './meaning.ts';
-import { observe, planOf, seenTwice } from './observing.ts';
-import type { Decides, Observation } from './observing.ts';
+import { observe, planOf } from './observing.ts';
+import type { Decides, State } from './observing.ts';
 import { addressed, queryOf } from './notation.ts';
 import { witnessesOf } from './planning.ts';
 import { credentialsOf } from './suite.ts';
@@ -141,23 +141,23 @@ async function run(reach: Reach, model: Model, meaning: Meaning, operation: Oper
   const { requester, witnesses } = await browsers(reach, callers, origin, heard);
   const lookers = { requester, witnesses, query: asking(reach) };
   const world = worldOf(model, kase);
-  // The complete run observes every state, whole; the fast run, what the case reads and what its operation controls.
+  // What the case reads, as its clauses say it: a fast run is given its operation without the (+) clauses (mustOnly), a complete run with them.
   const read = readByCase(operation, kase, model);
-  const looking = (said: { input: unknown; output?: unknown }): Promise<Observation> =>
-    observe(lookers, model, planOf(read, operation.reach.controls, model, Object.keys(witnesses), deciding(meaning, { ...said, world }), { everything: reach.relations, behind: reach.relations }));
+  const looking = (said: { input: unknown; output?: unknown }): Promise<State> =>
+    observe(lookers, model, planOf(read, model, Object.keys(witnesses), deciding(meaning, { ...said, world }), { complete: reach.complete }));
   heard.doing('observes, before');
   // An input the state gives is known once the state is: what it reads is looked at first, then what the case reads of what it is given.
   const given = typeof kase.input === 'string' ? await looking({ input: null }) : null;
-  const input = given ? meaning.value(kase.input as string, { before: given.state, world }, 'given') : kase.input;
-  const before = given && reach.relations ? given : await looking({ input });
+  const input = given ? meaning.value(kase.input as string, { before: given, world }, 'given') : kase.input;
+  const before = await looking({ input });
   heard.doing('calls');
   const answer = await call(requester, operation, input);
   // What an operation starts and does not wait for is part of what it brings about: the state is observed once it is done.
   if (operation.entry.method !== 'GET' && answer.status < 400) await rested(reach, heard);
   heard.doing('observes, after');
   const after = await looking({ input, output: answer.body });
-  const observed = { input, world, before: before.state, after: after.state, sight: seenTwice(before.sight, after.sight), status: answer.status, body: answer.body };
-  return [...inputMisfit(operation, kase, input, meaning), ...judge(operation, kase, observed, meaning, reach.config.refusal, model.state)];
+  const observed = { input, world, before, after, status: answer.status, body: answer.body };
+  return [...inputMisfit(operation, kase, input, meaning), ...judge(operation, kase, observed, meaning, reach.config.refusal)];
 }
 
 /** What a case decided, from what was found: told whole to who runs it, and kept without what was seen. */

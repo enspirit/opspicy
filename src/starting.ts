@@ -33,7 +33,7 @@ export async function reachOf(suite: Suite, config: Configuration, fast: boolean
   const unreached = (error: unknown): never => {
     throw new NotStarted(`The database cannot be reached: ${why(error)}`);
   };
-  return { config, database: config.database ? await reader(config.database).catch(unreached) : null, relations: !fast };
+  return { config, database: config.database ? await reader(config.database).catch(unreached) : null, complete: !fast };
 }
 
 /** The system answers at its front door, whatever it answers: asked once, so that a system that is not there is one sentence and not every case. */

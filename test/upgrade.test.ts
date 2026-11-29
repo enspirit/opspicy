@@ -39,7 +39,7 @@ test('a suite of opspicy 0.2 is upgraded, reads, and is then left as it is: 0', 
   assert.match(once.out, /is upgraded:\n {2}specification\/areas\.yml: its list is now under "areas"[^\n]*\n {2}specification\/agents\.yml[^\n]*\n {2}specification\/backgrounds\.yml/);
   // Nothing to look at in this one; what no file shows is told, once.
   assert.doesNotMatch(once.out, /To look at/);
-  assert.match(once.out, /\n\nAnd what no file shows:\n {2}`opspicy` alone now says how it is used[^\n]*\n {2}After an example, every state that changed must be one the operation controls[^\n]*\n {2}The explorer goes by the name[^\n]*\n\nCHANGELOG\.md says everything that changed\.\n$/);
+  assert.match(once.out, /\n\nAnd what no file shows:\n {2}`opspicy` alone now says how it is used[^\n]*\n {2}A case checks what its clauses say[^\n]*\n {2}The explorer goes by the name[^\n]*\n\nCHANGELOG\.md says everything that changed\.\n$/);
   assert.deepEqual(readSuite(suite).problems, []);
   const upgradedAgents = readFileSync(join(suite, 'specification', 'agents.yml'), 'utf8');
   const twice = await opspicy(['upgrade', suite]);
@@ -129,10 +129,11 @@ test('a suite of opspicy 0.3 is upgraded: its state is one, which a route and a 
     '',
   ].join('\n'));
   assert.equal(at('boards/functions.yml'), '# What is read of the boards.\n\n# All of them.\n- name: names\n  description: Their names.\n  formaldef: >-\n    map(boards,\n      b ~> b.name)\n');
-  assert.match(at('boards/operations/RenameBoard.yml'), /^controls: {3}\[boards, boards\(\*\)\] {2}# what it renames$/m);
+  // The key that said what it controls is removed, and the rest of the file is kept.
+  assert.equal(at('boards/operations/RenameBoard.yml').includes('controls'), false);
   assert.deepEqual(readSuite(suite).problems, []);
-  assert.match(once.out, /is upgraded:\n {2}specification\/state\.yml: each state says what observes it[^\n]*\n {2}specification\/boards\/functions\.yml: "board" is said by the state, as the item of a collection\n {2}specification\/boards\/operations\/RenameBoard\.yml: what it monitors and controls of a collection is said as it was meant, the collection and every item of it\n/);
-  assert.match(once.out, /\n\nTo look at, which it cannot decide:\n {2}specification\/state\.yml: state "users": its item is called "user", after its name:[^\n]*\n\nAnd what no file shows:\n {2}What an example alone also shows[^\n]*\n {2}What the database shows is the state[^\n]*\n {2}What changed is named as narrowly as it is seen[^\n]*\n\nCHANGELOG\.md says everything that changed\.\n$/);
+  assert.match(once.out, /is upgraded:\n {2}specification\/state\.yml: each state says what observes it[^\n]*\n {2}specification\/boards\/functions\.yml: "board" is said by the state, as the item of a collection\n {2}specification\/boards\/operations\/RenameBoard\.yml: "monitors" and "controls" are removed: what its clauses read is derived from them, and nothing says what it changes\n/);
+  assert.match(once.out, /\n\nTo look at, which it cannot decide:\n {2}specification\/state\.yml: state "users": its item is called "user", after its name:[^\n]*\n\nAnd what no file shows:\n {2}What an example alone also shows[^\n]*\n {2}What the database shows[^\n]*\n {2}What an operation changed is not checked[^\n]*\n\nCHANGELOG\.md says everything that changed\.\n$/);
   // What a suite of 0.2 is told is not told a suite of 0.3.
   assert.doesNotMatch(once.out, /`opspicy` alone now says how it is used/);
   const twice = await opspicy(['upgrade', suite]);

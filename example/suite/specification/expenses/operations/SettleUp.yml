@@ -4,8 +4,6 @@ agent: Member
 entry: POST /api/settlements
 input: Repayment
 output: Repaid
-# It moves two balances, and nothing else: no expense is made, which no clause has to say.
-controls: [balance(me).balance, balance(input.to).balance]
 DomPre:
   - (x) the requester has a debt: owed(me) < 0
 DomPost:

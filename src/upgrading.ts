@@ -48,7 +48,7 @@ export interface Upgraded {
 /** What changed from 0.2 and that no file of a suite shows: told once, when the suite is rewritten from that form. */
 const UNSEEN = [
   '`opspicy` alone now says how it is used: a script that ran it with no argument, for the suite of its directory, runs `opspicy .`.',
-  'After an example, every state that changed must be one the operation controls: a run tells `"<state>" changed, which <Operation> does not control`. The operation then says what it controls (`controls: [...]`), or a postcondition speaks of that state.',
+  'A case checks what its clauses say, and nothing else: a state that changed and that no clause speaks of is not told. What an operation changes is not said, and not checked.',
   'The explorer goes by the name `system.yml` gives the system, when it gives one: the notes of a reader are kept under the name of the specification, which `--name=` still sets.',
 ];
 

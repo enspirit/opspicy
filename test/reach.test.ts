@@ -1,11 +1,13 @@
-// What an operation monitors and controls: the state variables the formaldefs of its clauses
-// read, as narrowly as they say, and when; derived when its file says nothing of them, and checked
-// when it says them.
+// What a case reads of the state: the state variables the formaldefs of its clauses read, as
+// narrowly as they say, before the call and after it. Derived from the clauses alone: nothing else
+// is said of what an operation reads or changes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { modelOf } from '../src/modelling.ts';
-import { reachOf, reachProblems, readByCase, readsOf } from '../src/reach.ts';
+import { mustOnly } from '../src/planning.ts';
+import { readByCase, readsOf } from '../src/reach.ts';
 import { operationOf } from '../src/reading.ts';
+import type { Case, Operation } from '../src/suite.ts';
 import { shown } from '../src/variables.ts';
 import { SAID, state, word } from './said.ts';
 
@@ -123,60 +125,47 @@ test('what was observed whole is read where no variable says it: nothingChanged,
 const operation = (more: Record<string, unknown>, observes = false) =>
   operationOf('expenses/operations/X.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', examples: [{ when: 'x', given: 'test/base, as member', then: 200 }], ...more }, model, observes);
 const names = (refs: { variable: string }[]): string[] => refs.map((ref) => shown(ref as never, model));
-const reach = (more: Record<string, unknown>, observes = false): [string[], string[]] => {
-  const { operation: one } = operation(more, observes);
-  return [names(one.reach.monitors), names(one.reach.controls)];
-};
+/** What a case reads of the state, each as it is said, before and after the call. */
+const readsOfCase = (one: Operation, kase: Case): string[] => readByCase(one, kase, model).reads.map((each) => `${each.when} ${shown(each.ref, model)}`);
 
-test('derived, an operation controls what a postcondition reads after the call, and monitors what it reads before, and after without controlling it', () => {
+test('what a case reads is derived from its clauses alone: the operation says nothing of what it reads, and nothing of what it changes', () => {
   const settle = { ReqPre: [{ 'it owes': 'owed(caller) < 0' }], DomPost: [{ 'it owes less': 'owed(caller) > old.owed(caller)' }], ReqPost: [{ 'it is no expense': 'expenses == old.expenses' }] };
-  // A postcondition that says a state is unchanged reads it after the call too: derived, controls is what it may change.
-  assert.deepEqual(reach(settle), [['expenses', 'expenses(*)', 'balance(caller).balance'], ['expenses', 'expenses(*)', 'balance(caller).balance']]);
-  assert.deepEqual(operation(settle).operation.reach.said, { monitors: false, controls: false });
-  // An observation controls nothing, and monitors what it reads.
-  assert.deepEqual(reach({ ReqPost: [{ 'it tells them': 'output == balances' }] }, true), [['balances', 'balances(*)'], []]);
-  // Each variable is named once, by the widest that is read, in the order of the state.
-  assert.deepEqual(reach({ ReqPost: [{ 'the balance moved': 'owed(caller) == 0' }, { 'they still sum to zero': 'balanced' }, { 'it is kept': 'expense(output.id).amount == input.amount && expense(output.id) != null' }] }), [[], ['expense(output.id)', 'balances(*).balance']]);
+  const { operation: one, problems } = operation(settle);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after balance(caller).balance', 'before balance(caller).balance', 'before balance(caller).balance', 'after expenses', 'after expenses(*)', 'before expenses', 'before expenses(*)']);
+  // An observation reads what it tells, and says nothing it may change: there is nothing to say.
+  const { operation: looked } = operation({ ReqPost: [{ 'it tells them': 'output == balances' }] }, true);
+  assert.deepEqual(readsOfCase(looked, looked.cases[0]!), ['after balances', 'after balances(*)']);
 });
 
-test('what a case alone says is its own: neither what it also shows nor an input the state gives says what its operation monitors and controls', () => {
+test('what an operation says of what it reads is not read: a file that says `monitors`, `controls`, or a list of them, is told as removed, and the rest of it is read', () => {
+  for (const key of ['monitors', 'controls']) {
+    const { operation: one, problems } = operation({ ReqPost: [{ 'it is kept': 'expense(input.id).amount > 0' }], [key]: ['balances'] });
+    assert.deepEqual(problems, [`expenses/operations/X.yml: the operation: "${key}" is removed: what the clauses read is derived from them, and nothing says what the operation changes`]);
+    assert.equal(one.name, 'X');
+  }
+});
+
+test('a postcondition may read a state it does not change: it is read after the call, and nothing is said of it', () => {
+  const { operation: one } = operation({ ReqPost: [{ 'the balance moved': 'owed(caller) == 0' }, { 'they still sum to zero': 'balanced' }, { 'it is kept': 'expense(output.id).amount == input.amount && expense(output.id) != null' }] });
+  assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after balance(caller).balance', 'after balances(*).balance', 'after expense(output.id).amount', 'after expense(output.id)']);
+});
+
+test('what a case alone says is its own: its input the state gives, and what it also shows, are read by that case and by no other', () => {
   const written = { DomPost: [{ 'it is made': 'expense(output.id) != null' }], examples: [{ when: 'x', given: 'test/base, as member', input: '{ id: first(expenses).id }', then: 200, and: [{ 'Ann is square': "owed('ann') == 0" }] }] };
   const { operation: one } = operation(written);
-  assert.deepEqual([names(one.reach.monitors), names(one.reach.controls)], [[], ['expense(output.id)']]);
-  // The case reads them, and so looks at them.
-  const seen = readByCase(one, one.cases[0]!, model).reads.map((each) => `${each.when} ${shown(each.ref, model)}`);
-  assert.deepEqual(seen, ['after expense(output.id)', "after balance('ann').balance", 'before expenses', 'before expenses(*)']);
+  assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after expense(output.id)', "after balance('ann').balance", 'before expenses', 'before expenses(*)']);
 });
 
-test('said, its lists are its own: what it reads after the call and does not control, it monitors', () => {
-  const clauses = { ReqPre: [{ 'it owes': 'owed(caller) < 0' }], ReqPost: [{ 'it is no expense': 'expenses == old.expenses' }, { 'it is square': 'owed(caller) == 0' }] };
-  const controlled = operation({ ...clauses, controls: ['balance(caller).balance'] });
-  assert.deepEqual([controlled.problems, names(controlled.operation.reach.monitors), names(controlled.operation.reach.controls), controlled.operation.reach.said], [[], ['expenses', 'expenses(*)', 'balance(caller).balance'], ['balance(caller).balance'], { monitors: false, controls: true }]);
-  const both = operation({ ...clauses, monitors: ['balances(*)', 'expenses', 'expenses(*)'], controls: ['balance(caller).balance'] });
-  assert.deepEqual([both.problems, both.operation.reach.said], [[], { monitors: true, controls: true }]);
-});
-
-test('what an operation says of its reach and cannot be is told, and the file is not read', () => {
-  const told = (more: Record<string, unknown>, observes = false): string => operation(more, observes).problems.join('\n');
-  assert.match(told({ controls: ['wallets'] }), /X\.yml: "controls": "wallets": "wallets" is not a state variable of state\.yml, nor the item of one/);
-  assert.match(told({ monitors: 'balances' }), /X\.yml: "monitors" says a list of state variables, as in \[boards, board\(input\.id\)\.name\], got "balances"/);
-  assert.match(told({ controls: ['balances'] }, true), /X\.yml: an observation changes nothing: it controls no state/);
-  const reading = { ReqPost: [{ 'it is kept': 'expense(input.id).amount > 0' }], controls: [] };
-  assert.match(told({ ...reading, monitors: ['balances'] }), /X\.yml: it reads "expense\(input\.id\)\.amount", which it says it neither monitors nor controls/);
-  // What it monitors covers what it reads: the attribute, the item, an attribute of every item, every item.
-  for (const wide of ['expense(input.id).amount', 'expense(input.id)', 'expenses(*).amount', 'expenses(*)']) assert.equal(told({ ...reading, monitors: [wide] }), '', wide);
-  // Not the collection, which says nothing of what an item is; nor another attribute, nor an item said by another key.
-  for (const other of ['expenses', 'expense(input.id).label', 'expense(input.number)', 'expenses(*).label']) assert.match(told({ ...reading, monitors: [other] }), /it reads "expense\(input\.id\)\.amount"/, other);
-  // Said, controls need not cover what a postcondition reads: it may read a state it does not change, and monitor it.
-  assert.deepEqual(reachProblems({ observes: false, clauses: [] }, model, reachOf({ observes: false, clauses: [] }, model, { controls: [] })), []);
-});
-
-test('what triggers an operation is read of the state before it is performed, and is what it monitors: no case looks at it, which no case checks', () => {
+test('what triggers an operation is not read by its cases: no case checks it, and what it reads is that of the rest', () => {
   const written = { ReqTrig: [{ 'an expense has no amount': 'expense(input.id).amount == null' }, 'on the clock'], DomPost: [{ 'it has one': 'expense(input.id).amount != null' }] };
-  const { operation: one, problems: told } = operation(written);
-  assert.deepEqual(told, []);
-  // Read before the call, it is monitored, and no part of what the operation controls for that.
-  assert.deepEqual([names(one.reach.monitors), names(one.reach.controls)], [['expense(input.id).amount'], ['expense(input.id).amount']]);
-  assert.deepEqual(reach({ ReqTrig: [{ 'somebody owes': 'any(balances, b ~> b.balance < 0)' }], DomPost: written.DomPost }), [['balances(*).balance'], ['expense(input.id).amount']]);
-  assert.deepEqual(readByCase(one, one.cases[0]!, model).reads.map((each) => `${each.when} ${shown(each.ref, model)}`), ['after expense(input.id).amount']);
+  const { operation: one, problems } = operation(written);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after expense(input.id).amount']);
+});
+
+test('a (+) clause is read by a complete run only: a fast run is given the operation without it, and what it reads is not observed', () => {
+  const { operation: one } = operation({ ReqPost: [{ '(x) it is kept': 'expense(input.id).amount > 0' }, { '(+) they still sum to zero': 'balanced' }] });
+  assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after expense(input.id).amount', 'after balances(*).balance']);
+  assert.deepEqual(readsOfCase(mustOnly(one), one.cases[0]!), ['after expense(input.id).amount']);
 });

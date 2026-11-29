@@ -9,10 +9,10 @@ Each row that has a formaldef ends with a button, ƒ, that opens it: the script 
 | Chapter | Page | Shows | From |
 | --- | --- | --- | --- |
 | The system | Overview | What the system is, then the areas of its specification, each with its description and what it holds. | `system.yml`, `areas.yml` |
-| | Agents | The agents, each with a page of its own: what it is, who of the actors is one, what it performs, and the states it monitors and controls through it. | `agents.yml` |
+| | Agents | The agents, each with a page of its own: what it is, who of the actors is one, what it performs, and the states its operations read through it. | `agents.yml` |
 | | State | The state variables, each with its item when it is a collection, what observes it (the routes that tell it, the table that shows it), and the operations that monitor it and those that control it. | `state.yml` |
 | The specification | An area | Its operations, and the citizens at home in it: its predicates, functions, conditions and types. | `<area>/` |
-| | An operation | What it is, who performs it, the state variables it monitors and controls, each as narrowly as it is named and leading to its state (*derived* where its file says nothing), its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. | `<area>/operations/`, `observations/` |
+| | An operation | What it is, who performs it, the state variables its clauses read, each as narrowly as it is named and leading to its state (*derived*: read from its clauses alone), its input and its output side by side, its clauses by kind, its examples and its counterexamples. A precondition names the counterexamples that refuse it; a clause a condition decides leads to it; an example shows what it alone also shows, each sentence with what decides it. | `<area>/operations/`, `observations/` |
 | Index | Formal definitions, Types | Every predicate, function, condition and type of the suite, by name, the types as state types, message types and other data ([how](derived.md#the-kind-of-a-type)): each leads to where it is at home. An index says nothing of its own. | the areas |
 | Testing | World | The actors, and the names of what else the runner knows. | `world.yml` |
 | | Backgrounds | Where a case starts. | `backgrounds.yml` |
