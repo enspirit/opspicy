@@ -81,7 +81,6 @@ AddExpense — Member · POST /api/expenses · expenses/operations/AddExpense.ym
   ReqPost ✓ it is as given, paid by the requester
   ReqPost ✓ the balances still sum to zero
   ReqPost ✓ each who shares it, the payer aside, owes their share more, to the cent
-  ReqPost ✓ nobody else's balance moves
   ✓ example: Bob pays a lunch for the three, which splits evenly
   ✗ example: Ann pays a dinner for the three, which leaves a cent over
       ReqPost "the balances still sum to zero" does not hold after the call
@@ -94,9 +93,9 @@ Its four specifications are small. Each operation says first the transition it m
 
 | | Its transition | What the rules demand of it |
 | --- | --- | --- |
-| [`AddExpense`](example/suite/specification/expenses/operations/AddExpense.yml) | The expense is not kept yet; then it is. | Shared among the group; an amount above zero, which its type says, `Int(c \| c > 0)`, and a counterexample `for` the type shows refused. It is as given; each who shares it owes their share more, to the cent; nobody else's balance moves; another member sees it too. It controls that expense and the balances: no other expense is touched. |
+| [`AddExpense`](example/suite/specification/expenses/operations/AddExpense.yml) | The expense is not kept yet; then it is. | Shared among the group; an amount above zero, which its type says, `Int(c \| c > 0)`, and a counterexample `for` the type shows refused. It is as given; each who shares it owes their share more, to the cent; another member sees it too. It controls that expense, the balance of who pays and that of each who shares it, `balance(input.sharedBy).balance`: that no other expense is touched, and nobody else's balance moves, no clause has to say. |
 | [`SettleUp`](example/suite/specification/expenses/operations/SettleUp.yml) | The requester has a debt; then a smaller one. | The requester owes at least the amount, and whom it is paid to is owed at least that much: constraints on the state, not on the input. Both balances move by exactly that much. It controls those two balances and nothing else, `balance(me).balance` and `balance(input.to).balance`: that no expense is made, and nobody else's balance moves, no clause has to say. |
-| [`RemoveExpense`](example/suite/specification/expenses/operations/RemoveExpense.yml) | The expense is kept; then it is not. | Only who paid it, and who shared it owes their share less. It controls that expense, `expense(input.id)`, and the balances. |
+| [`RemoveExpense`](example/suite/specification/expenses/operations/RemoveExpense.yml) | The expense is kept; then it is not. | Only who paid it, and who shared it owes their share less. It controls that expense, `expense(input.id)`, and the balances: whose moves is the expense's to say, not what the operation is given. |
 | [`ListBalances`](example/suite/specification/expenses/observations/ListBalances.yml) | None: an observation makes no transition. | What it tells is the state, and sums to zero. |
 
 The splitter has one fault, on purpose: an amount that does not split evenly leaves a cent over, which nobody is made to owe. Its answer is right, and so is every share, to the cent: only the sum of the balances shows it, and only on an uneven split, which is what a run finds. Then, to read the suite rather than its files:
@@ -298,16 +297,17 @@ What the notation cannot say yet:
 - **One precondition violated per counterexample**, so the order of two refusals is said nowhere.
 - **What is answered is its status and its body.** A cookie cleared, a header set, a file that is neither JSON nor text: told only.
 - **A member is checked where a type says what there is.** Elo's checker reads a formaldef under the types of the suite, and only a member that no type has is told: what may be `null` and is read as if it were not is left to the run. What a function is given has no type, so `withId(expenses, 1).amout` is read, and gives nothing.
-- **A key is said of what the operation is given.** An item that only the state names (the first board, the boards of the requester) is read as any of them, and controlled as every item: `boards(*)`.
+- **A key is said of what the operation is given**: one item, or each of a list, `board(input.ids)`. An item that only the state names (the first board, the boards of the requester, who shared the expense that is taken back) is read as any of them, and controlled as every item: `boards(*)`.
+- **A view is compared whole where nothing else is read through it.** `seenBy.admin == old.seenBy.admin` and `db == old.db` compare what was told and shown. In a formaldef that also names an item, a predicate or a function (`board(1)`, `seesBoard(1)`), a view holds what reads it too, and two are never the same: such a formaldef compares the states it means, `seenBy.admin.boards == old.seenBy.admin.boards`.
 - **A predicate or a function is said in Elo, which decides and does not ask.** What a formaldef reads was observed before it is decided: neither can call the system.
 - **What an area says is known to every area**: a condition by its sentence, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
-- **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it.
+- **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it. It may say its formaldef, which is read and not checked: that the postcondition of the operation that leaves the state so implies it is for a reader to see, in the same state variables.
 - **An agent is who calls.** What performs an operation without being asked (the server on its clock, say) has no entry to call, and is not an agent of `agents.yml`.
 - **An operation with no example gets no counterexample from a condition**, which gives its first example to who violates it. And one written by hand does not stand in for it: who is not signed in violates more than the one precondition a counterexample is `for`. So that such an operation refuses a visitor is shown by no case.
 - **`PATCH` is not a method an `entry` says.**
 - **A type that is one of several is tried in their order.** Under `Int|String`, `"12"` is refused as a text given for a number; under `String|Int` it is a text.
 - **Elo has no pattern**: "is an address" is approximated.
-- **A Background is a seed of the database.** What else the world holds (a mail server, say) is not put back between cases.
+- **A Background is what the configuration's `background` sets**, by its name. `dbagent(url)` puts the database in a seed; what else a case starts from (a mail server, a queue) is the configuration's to put back there too, before or after it, or it stays as the case before left it. opspicy hands it nothing for that.
 - **`atRest` looks at the database.** Work a system starts without leaving a trace there is not waited for.
 
 What the runner does not do yet:
@@ -315,7 +315,7 @@ What the runner does not do yet:
 - **"Nothing changed" is said of what was observed.** A requester whom every route of the state refuses is told nothing, before and after: where nothing is read in the database (the fast run) and nobody looks on, a counterexample called by them shows that it is refused as said, and nothing of what the call left. A clause that names `seenBy.<actor>` has somebody look on. And the fast run looks at what a case reads and what its operation controls: what else a call changed, only the complete run sees.
 - **The database is read whole or not at all.** It shows one row by its key as the front door tells one item, and no run asks it to yet: the complete run looks at everything, to say that nothing else changed, and the fast run at nothing behind the front door.
 - **A mechanism is the front door or the database.** What else shows the state of a system (a mailbox, a queue, a file) is not observed.
-- **An attribute is named as what shows it names it.** A column of the database is not the attribute of the same thing the front door tells under another name: an operation that controls `board(input.id).filter` controls the row whole, `board(input.id)`, for its `filter_json`.
+- **A column is an attribute of the same name, or the one the state says it is** (`filter_json: filter`): to what changed, and to what an operation controls. A formaldef still reads a row by its columns, `db.board(1).filter_json`, and a column holds what the table holds, which need not be what the front door tells of that attribute.
 - **A call has no time limit of its own**, nor a question asked of the database: a system that hangs holds a case for as long as Node waits.
 - **An origin is a case's own within one run.** Given an `originHeader`, two runs may call from the same origins, and whoever looks on calls from the requester's.
 - **A cookie is kept until it is taken back by name**: when it expires is not read.

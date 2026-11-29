@@ -48,11 +48,18 @@ function meant(kind: ClauseKind, item: unknown, where: string, { conditions, def
   const shared = conditions.find((condition) => sameSentence(condition.description, description));
   const formaldef = said.formaldef ?? shared?.formaldef;
   const behind = attempt([], () => readsDatabase(formaldef ?? '', definitions), false);
-  if (kind === TRIGGER && formaldef) problems.push(`${kind} "${description}" is told, and has no formaldef: one call shows nothing of what triggers an operation`);
+  // What triggers an operation may say what it means, of the state before it is performed: it is told all the same.
+  if (kind === TRIGGER) return triggering({ ...said, formaldef }, where, Boolean(shared), problems, source);
   if (shared && said.formaldef) problems.push(`${kind} "${description}" has a formaldef here and another as a condition: keep one`);
   problems.push(...mismarked(kind, description, said.mark, long, { own: Boolean(said.formaldef), shared: Boolean(shared), behind }));
   const mark = long ? (!formaldef ? 'told' : behind ? 'complete' : 'checked') : said.mark;
   return { kind, name: said.name ?? where, source, description, ...(formaldef ? { formaldef } : {}), from: said.formaldef ? 'here' : shared ? 'shared' : 'nowhere', mark };
+}
+
+/** What triggers an operation: a sentence, told, with the formaldef that says it of the state when it has one. One call shows nothing of it, so it says no mark that would have it checked. */
+function triggering(said: { name?: string; description: string; formaldef?: string; mark?: Mark }, where: string, shared: boolean, problems: Problems, source: string): Clause {
+  if (said.mark && said.mark !== 'told') problems.push(`${TRIGGER} "${said.description}" is marked (${MARKED[said.mark]}): what triggers an operation is told, with a formaldef or without, since one call shows nothing of it`);
+  return { kind: TRIGGER, name: said.name ?? where, source, description: said.description, ...(said.formaldef ? { formaldef: said.formaldef } : {}), from: !said.formaldef ? 'nowhere' : shared ? 'shared' : 'here', mark: 'told' };
 }
 
 const clausesOf = (raw: Raw, name: string, model: Model, problems: Problems, place: Place): Clause[] =>

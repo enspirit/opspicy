@@ -66,7 +66,8 @@ export function browser({ api, originHeader }: Configuration, origin: string, he
     return answer;
   };
   const header = (name: string, value: string): void => void held.set(name.toLowerCase(), value);
-  return { call, header };
+  const cookie = (name: string, value: string): void => void jar.set(name, value);
+  return { call, header, cookie };
 }
 
 /** The browser of an actor: signed in when they have something to sign in with, as a visitor's otherwise. */

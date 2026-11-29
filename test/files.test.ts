@@ -87,6 +87,9 @@ test('what cannot be read is told with where it is', () => {
     [{ 'boards/operations/ReadBoard.yml': 'name: [\n' }, /^boards\/operations\/ReadBoard\.yml: Flow sequence/m],
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Bords') }, /state\.yml: state "boards": "Bords" is not a type of the suite/],
     [{ 'state.yml': SUITE['state.yml'].replace('GET /api/boards', 'GET /api/boards -> Boards'), 'boards/functions.yml': said('board(id)', 'The board.', '  formaldef: find(boards, b ~> b.idd == id)\n') }, /function "board": "idd" is not a member of what it is read of, which has: id, name/],
+    // What triggers an operation is read as a precondition is: of the state before, which knows no answer.
+    [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}ReqTrig:\n  - it was answered: output.id == 1\n` }, /ReadBoard.yml: "it was answered": Undefined variable: 'output'/],
+    [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}ReqTrig:\n  - a board is there: count(bords) > 0\n` }, /ReadBoard.yml: "a board is there": Undefined variable: 'bords'/],
     [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}DomPost:\n  - (x) it is told: output.nam == 'x'\n` }, /ReadBoard.yml: "it is told": "nam" is not a member of what it is read of, which has: id, name/],
     [{ 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}examples:\n  - when: one\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n  - when: two\n    given: test/base, as member\n    input: { id: 1 }\n    then: 200\n` }, /boards\/operations\/ReadBoard.yml: line 16: an empty line sets a case apart from the one before/],
     [{ 'bords/operation/ReadBoard.yml': 'name: ReadBoard\n' }, /bords\/ says nothing: an area holds predicates.yml, functions.yml, conditions.yml, types.elo, operations, observations/],

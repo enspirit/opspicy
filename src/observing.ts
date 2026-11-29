@@ -10,6 +10,7 @@ import type { Answer, Browser } from './configuration.ts';
 import { Unrunnable } from './finding.ts';
 import type { Reads } from './reach.ts';
 import type { Mechanism, Model, ShownByDatabase, StateVariable } from './suite.ts';
+import { keyText, itemsNamed } from './variables.ts';
 import type { Ref } from './variables.ts';
 
 export type State = Record<string, unknown>;
@@ -27,7 +28,7 @@ export interface Plan {
   db: Looks;
 }
 
-/** How each variable was seen, by who looked: `''` for who calls, `seenBy.<actor>`, `db`. Whole, or the items of these keys, each as JSON. */
+/** How each variable was seen, by who looked: `''` for who calls, `seenBy.<actor>`, `db`. Whole, or the items of these keys, each as a text. */
 export type Sight = Record<string, Record<string, 'whole' | string[]>>;
 
 /** What was observed at one moment: the state as a formaldef reads it, and how each variable was seen. */
@@ -57,9 +58,9 @@ export function planOf(read: Reads, controls: Ref[], model: Pick<Model, 'state'>
   const ask = (looks: Looks, mechanism: Mechanism, ref: Ref): void => {
     const variable = model.state.find((one) => one.name === ref.variable);
     if (!variable?.[mechanism] || looks[ref.variable] === 'whole') return;
-    const key = ref.of === 'item' && variable.item ? keyOf(ref, decide) : 'whole';
-    if (key === 'whole') looks[ref.variable] = 'whole';
-    else if (key) looks[ref.variable] = [...((looks[ref.variable] as unknown[][] | undefined) ?? []), key].filter((one, at, keys) => keys.findIndex((other) => JSON.stringify(other) === JSON.stringify(one)) === at);
+    const keys = ref.of === 'item' && variable.item ? keyOf(ref, decide) : 'whole';
+    if (keys === 'whole') looks[ref.variable] = 'whole';
+    else if (keys) looks[ref.variable] = [...((looks[ref.variable] as unknown[][] | undefined) ?? []), ...keys].filter((one, at, all) => all.findIndex((other) => keyText(other) === keyText(one)) === at);
   };
   for (const one of read.reads) {
     if (one.via === 'db') (all.behind ? ask(plan.db, 'db', one.ref) : undefined);
@@ -73,11 +74,10 @@ export function planOf(read: Reads, controls: Ref[], model: Pick<Model, 'state'>
   return plan;
 }
 
-/** The key of an item, decided: its values; nothing when one is not known now; the variable whole when it cannot be decided at all. */
-function keyOf(ref: Ref, decide: Decides): unknown[] | null | 'whole' {
+/** The items a key names, decided: one, or each of those it lists; nothing when it is not known now; the variable whole when it cannot be decided at all. */
+function keyOf(ref: Ref, decide: Decides): unknown[][] | null | 'whole' {
   try {
-    const key = (ref.key ?? []).map(decide);
-    return key.every((value) => ['string', 'number', 'boolean'].includes(typeof value)) ? key : null;
+    return itemsNamed((ref.key ?? []).map(decide));
   } catch {
     return 'whole';
   }
@@ -124,7 +124,7 @@ export async function throughTheFrontDoor(theirs: Browser, state: StateVariable[
       if (told !== null) items.push(told);
     }
     seen[one.name] = items;
-    how[one.name] = ask.map((key) => JSON.stringify(key));
+    how[one.name] = ask.map(keyText);
   }
   return { seen, how };
 }
@@ -145,7 +145,7 @@ export async function inTheDatabase(query: Query, state: StateVariable[], looks:
     if (!one.db || !ask) continue;
     const { sql, values } = selecting(one.db, ask === 'whole' ? undefined : ask);
     seen[one.name] = JSON.parse(JSON.stringify(await query(sql, values)));
-    how[one.name] = ask === 'whole' ? 'whole' : ask.map((key) => JSON.stringify(key));
+    how[one.name] = ask === 'whole' ? 'whole' : ask.map(keyText);
   }
   return { seen, how };
 }

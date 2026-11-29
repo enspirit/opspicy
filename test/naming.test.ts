@@ -119,6 +119,16 @@ test('the item of a collection is read by its key, at any moment, through anybod
   assert.deepEqual(read.value('board(1).name', kept, 'pre'), 'A');
 });
 
+test('what somebody sees, and what the database shows, are compared whole as data: an item is bound where it is named, and there only', () => {
+  const read = meaningOf('', collected);
+  const same = { ...kept, after: kept.before };
+  for (const said of ['seenBy.admin == old.seenBy.admin', 'db == old.db', 'nothingChanged']) {
+    assert.equal(read.value(said, same, 'post'), true, said);
+    assert.equal(read.value(said, kept, 'post'), false, said);
+  }
+  assert.equal(read.value('seenBy.admin == old.seenBy.admin && board(1) == old.board(1)', same, 'post'), false);
+});
+
 test('a state the database alone shows is read as db.<state>, and an item of the database is one it shows', () => {
   const read = meaningOf('', collected);
   const cases: [string, RegExp | null][] = [

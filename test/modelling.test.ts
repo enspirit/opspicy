@@ -75,6 +75,10 @@ test('the database shows a state in a table: its rows are known by the key of th
   assert.match(told({ item: 'user(email)', db: { table: 'users', key: ['id', 'email'] } }), /state "users": "db": its key is that of the item, email: as many columns, in that order/);
   assert.match(told({ item: 'user(email)', db: { table: 'users; DROP' } }), /state "users": "db": a table, its key and its attributes, each by its plain name/);
   assert.match(told({ item: 'user(email)', db: { table: 'users', where: 'x' } }), /state "users": "db": "where" is not something it says \(table, key, attributes\)/);
+  // A column is the attribute the state says it is, where the table calls it otherwise.
+  const named = modelOf({ state: { state: [{ ...boards, db: { table: 'boards', attributes: ['name', { filter_json: 'filter' }, { owner_id: 'ownerId' }] } }] } });
+  assert.deepEqual([named.problems, named.model.state[0]?.db], [[], { table: 'boards', key: ['id'], attributes: ['name', 'filter_json', 'owner_id'], named: { filter_json: 'filter', owner_id: 'ownerId' } }]);
+  for (const odd of [[{ filter_json: 'a filter' }], [3], [{ a: 'b', c: 'd' }, {}]]) assert.match(told({ item: 'user(email)', db: { table: 'users', attributes: odd } }), /state "users": "db": an attribute is a column by its plain name, or a column and the attribute it is, as in "filter_json: filter"/, JSON.stringify(odd));
   assert.match(told({}), /state "users" says what observes it: "web", the route that tells it, or "db", the table that shows it/);
 });
 

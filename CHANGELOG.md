@@ -60,12 +60,14 @@ Then narrow what each operation controls to what it does, one at a time: a run s
 
 ### Added
 
-- **[State variables](doc/suite.md#state-variables)**: the six ways one is named, `boards`, `boards(*)`, `boards(*).count`, `board(input.id)`, `board(input.id).name`, `me.language`, in what an operation `monitors` and `controls`, and by a run; which covers which; and a key, said in Elo of what the operation is given, answers and knows of the world.
+- **[State variables](doc/suite.md#state-variables)**: the six ways one is named, `boards`, `boards(*)`, `boards(*).count`, `board(input.id)`, `board(input.id).name`, `me.language`, in what an operation `monitors` and `controls`, and by a run; which covers which; and a key, said in Elo of what the operation is given, answers and knows of the world: one item, or each of a list, `balance(input.sharedBy).balance`.
 - **The mechanisms of a state**, `web` and `db`, each with its way to show one item: `board(id): GET /api/boards/:id -> Board`, and a row selected by its key. A route may tell a state as a member of what it answers, `-> EmailsOfBox.emails`, so that two states are told by one route.
-- **`db.<item>(key)`**: one row of the database by its key, `db.board(input.id).name`, checked against the columns `state.yml` reads, as `db.<state>` is.
+- **`db.<item>(key)`**: one row of the database by its key, `db.board(input.id).name`, checked against the columns `state.yml` reads, as `db.<state>` is. A column says the attribute it is where the table calls it otherwise, `attributes: [name, filter_json: filter]`: a row that changed is named, and controlled, as the item the front door tells is.
 - **[What a formaldef reads](doc/derived.md#what-a-formaldef-reads)**, as narrowly as it says, through the predicates and the functions it names, each given what it is given: `owed(input.to)` reads `balance(input.to).balance`. What an operation monitors and controls is derived from it, and shown so on the page of the operation, of each state and of each agent.
 - **A run says what changed by its name**: an item that came or went, an attribute of one that stayed, the order of those that stayed, an attribute of a variable that is no collection.
-- **The example says what its operations control**: one expense, the balance of two members. That no other expense is touched is held by every run, and no clause says it.
+- **What triggers an operation may say its formaldef**, of the state before the operation is performed: `ReqTrig: - the mailbox was not fetched since: mailbox(input.id).lastSyncAt == null`. It is read as a precondition is, is what the operation monitors, and is told: nothing checks a trigger. In 0.3 a `ReqTrig` with a formaldef kept the file from being read.
+- **`Browser.cookie(name, value)`**, in the configuration's type: a browser is given a cookie as if a call had been answered with it, so that somebody whose session the Background holds is signed in without a call. A suite signs in who calls and whoever looks on before every case, and one whose sign-in checks a password spent more time there than in what it specifies: [signing in without a call](doc/suite.md#signing-in-without-a-call).
+- **The example says what its operations control**: one expense, the balance of two members, that of each who shares an expense. That no other expense is touched is held by every run, and no clause says it.
 
 ## 0.3.2, 2026-11-29: a browser signs in by any scheme
 

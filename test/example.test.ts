@@ -37,7 +37,7 @@ test('a run finds the cent an uneven split loses, and only there: every clause i
   assert.match(out, /✗ example: Ann pays a dinner .*\n +ReqPost "the balances still sum to zero" does not hold after the call\n/);
   assert.match(out, /✓ counterexample: the amount is nothing {2}— for its type, ExpenseGiven\n/);
   assert.match(out, /3 operations, 1 observations, 16 cases: 15 pass, 1 fail/);
-  assert.match(out, /25 clauses: 24 checked, 1 told and not checked/);
+  assert.match(out, /24 clauses: 23 checked, 1 told and not checked/);
   assert.match(out, /\n0 gaps: /);
 });
 

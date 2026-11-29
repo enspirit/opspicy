@@ -23,8 +23,8 @@ export interface Answer {
 }
 
 /**
- * Somebody's browser: it keeps the cookies it is given, and comes from one origin. Any other scheme
- * of sign-in is a header it sends with every call.
+ * Somebody's browser: it keeps the cookies it is given, by a call or by the configuration, and
+ * comes from one origin. Any other scheme of sign-in is a header it sends with every call.
  */
 export interface Browser {
   call(method: string, path: string, body?: unknown): Promise<Answer>;
@@ -34,6 +34,12 @@ export interface Browser {
    * never told of: a run says what was sent and what was answered, not what the call was signed with.
    */
   header(name: string, value: string): void;
+  /**
+   * Gives it a cookie, as if a call had been answered with it: `sid` with the session a seed
+   * holds for somebody, say, who is then signed in without a call. A cookie a later call is
+   * given under the same name replaces it, and one it is taken takes it away.
+   */
+  cookie(name: string, value: string): void;
 }
 
 /** Asks the database, to read: one statement, its rows. */

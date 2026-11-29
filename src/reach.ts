@@ -14,7 +14,7 @@
 // door, as who calls or as somebody else (`seenBy.<actor>.`), or the database (`db.`).
 import { parse } from '@enspirit/elo';
 import type { Expr } from '@enspirit/elo';
-import { isPre } from './suite.ts';
+import { TRIGGER, isBefore } from './suite.ts';
 import type { Case, Clause, Definition, Mechanism, StateVariable } from './suite.ts';
 import { covers, narrowed, refOf, shown, unparsed } from './variables.ts';
 import type { Ref } from './variables.ts';
@@ -53,6 +53,8 @@ type Value =
   | { is: 'unknown' }
   /** Something of what the operation is given, answers or knows of the world: an expression that reads no state. */
   | { is: 'given'; source: string; answered: boolean }
+  /** Each of a list that is given, as a lambda names it: `w` of `all(input.sharedBy, w ~> …)`. As a key, it names each of them. */
+  | { is: 'each'; source: string; answered: boolean }
   | { is: 'collection'; view: View; variable: string }
   /** One item of a collection: by a key that is said, or any of them. */
   | { is: 'item'; view: View; variable: string; key: string[] | null }
@@ -67,6 +69,8 @@ type Scope = ReadonlyMap<string, Value>;
 const UNKNOWN: Value = { is: 'unknown' };
 const given = (source: string, answered = false): Value => ({ is: 'given', source, answered });
 const isGiven = (value: Value): value is Value & { is: 'given' } => value.is === 'given';
+/** What may be a key: something given, or each of a list that is. */
+const isKey = (value: Value): value is Value & { is: 'given' | 'each' } => value.is === 'given' || value.is === 'each';
 /** What Elo applies to each item of a list: what it gives then says how the list is read. */
 const OVER = ['map', 'all', 'any', 'filter', 'find'];
 
@@ -113,8 +117,8 @@ export function readsOf(text: string, at: When, readable: Readable): Reads {
   /** One item, by what it is known by: a key that reads no state, and that is known when the item is read. */
   const itemOf = (collection: Readable['state'][number], args: Value[], view: View): Value => {
     for (const one of args) used(one);
-    const keyed = args.length === collection.item!.key.length && args.every(isGiven) && !(view.when === 'before' && args.some((one) => one.answered));
-    return { is: 'item', view, variable: collection.name, key: keyed ? args.filter(isGiven).map((one) => one.source) : null };
+    const keyed = args.length === collection.item!.key.length && args.every(isKey) && !(view.when === 'before' && args.filter(isKey).some((one) => one.answered));
+    return { is: 'item', view, variable: collection.name, key: keyed ? args.filter(isKey).map((one) => one.source) : null };
   };
 
   /** What a name is, where it is said: a state variable, or a predicate or a function that is given nothing. */
@@ -202,6 +206,12 @@ export function readsOf(text: string, at: When, readable: Readable): Reads {
       used(follow(lambda.body, each, view));
       return name === 'find' ? { is: 'item', view: of.view, variable: of.variable, key: null } : name === 'filter' ? of : UNKNOWN;
     }
+    // Over a list that is given, a lambda names each of it: an item it reads by that is each of those items.
+    if (isGiven(of) && lambda && others.length === 1 && OVER.includes(name)) {
+      const each = new Map([...scope, ...lambda.params.map((param, at): [string, Value] => [param, at === 0 ? { is: 'each', source: of.source, answered: of.answered } : UNKNOWN])]);
+      used(follow(lambda.body, each, view));
+      return UNKNOWN;
+    }
     const values = [of, ...others.map((one) => follow(one, scope, view))];
     for (const one of values) used(one);
     return first && values.every(isGiven) ? given(`${name}(${values.map((one) => one.source).join(', ')})`, values.some((one) => one.answered)) : UNKNOWN;
@@ -214,7 +224,8 @@ export function readsOf(text: string, at: When, readable: Readable): Reads {
       case 'member_access': return member(follow(node.object, scope, view), node.property);
       case 'function_call': {
         if (scope.has(node.name)) return (node.args.forEach((one) => used(follow(one, scope, view))), UNKNOWN);
-        return applied(node.name, node.args.map((one) => follow(one, scope, view)), view) ?? builtIn(node.name, node.args, scope, view);
+        // What a function of Elo's is given is followed by what it does with it, and once.
+        return items.has(node.name) || words.has(node.name) ? applied(node.name, node.args.map((one) => follow(one, scope, view)), view) ?? UNKNOWN : builtIn(node.name, node.args, scope, view);
       }
       case 'apply': {
         // `old.board(input.id)`, `seenBy.cy.owed(me)`: named where it is seen from, and given what is said where it is written.
@@ -296,21 +307,23 @@ export interface Reach {
 
 const together = (all: Reads[]): Reads => ({ reads: all.flatMap((one) => one.reads), whole: all.some((one) => one.whole) });
 
-/** What clauses read: a precondition before the call; a postcondition, and what an example alone also shows, before and after it. */
-export const readByClauses = (clauses: Clause[], readable: Readable): Reads => together(clauses.filter((clause) => clause.formaldef).map((clause) => readsOf(clause.formaldef ?? '', isPre(clause) ? 'before' : 'after', readable)));
+/** What clauses read: a precondition, and what triggers the operation, before the call; a postcondition, and what an example alone also shows, before and after it. */
+export const readByClauses = (clauses: Clause[], readable: Readable): Reads => together(clauses.filter((clause) => clause.formaldef).map((clause) => readsOf(clause.formaldef ?? '', isBefore(clause) ? 'before' : 'after', readable)));
 
 /**
- * What a case of an operation reads, to be judged: what the clauses of the operation read, what
- * the case alone also shows, and its input, when the state gives it. What is checked nowhere but in
+ * What a case of an operation reads, to be judged: what the clauses of the operation read, but
+ * what triggers it, which no case checks; what the case alone also shows; and its input, when the
+ * state gives it. What is checked nowhere but in
  * a case is the case's own: it is observed for that case, and says nothing of what the operation
  * monitors and controls.
  */
 export const readByCase = (operation: { clauses: Clause[] }, kase: Pick<Case, 'and' | 'input'>, readable: Readable): Reads =>
-  together([readByClauses(operation.clauses, readable), readByClauses(kase.and, readable), ...(typeof kase.input === 'string' ? [readsOf(kase.input, 'before', readable)] : [])]);
+  together([readByClauses(operation.clauses.filter((clause) => clause.kind !== TRIGGER), readable), readByClauses(kase.and, readable), ...(typeof kase.input === 'string' ? [readsOf(kase.input, 'before', readable)] : [])]);
 
 /**
- * Its reach, said or derived from its clauses: its DomPre, DomPost, ReqPre and ReqPost, and
- * nothing a case says. Derived, it controls what a postcondition reads after the call (an
+ * Its reach, said or derived from its clauses: its DomPre, DomPost, ReqPre, ReqPost and what
+ * triggers it, ReqTrig, which it must read to know that it is to be performed; and nothing a case
+ * says. Derived, it controls what a postcondition reads after the call (an
  * observation, nothing): what it may change, since a postcondition that reads a variable after the
  * call may as well say it is unchanged. It monitors what it reads before the call, and what it
  * reads after it and does not control. Each list names a variable once, by the widest that is read.

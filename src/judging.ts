@@ -13,7 +13,7 @@ import type { Meaning } from './meaning.ts';
 import type { Sight, State } from './observing.ts';
 import { POST, isForType, isPre, sameSentence } from './suite.ts';
 import type { Case, Clause, Operation, StateVariable } from './suite.ts';
-import { allows, changeText } from './variables.ts';
+import { allows, changeText, keyText, itemsNamed } from './variables.ts';
 import type { Change, Decided } from './variables.ts';
 
 export type { State } from './observing.ts';
@@ -81,12 +81,19 @@ const absent = (value: unknown): boolean => value === null || value === undefine
 /** The attributes of two records that are not the same. */
 const differing = (before: Row, after: Row): string[] => [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((name) => !same(before[name], after[name]));
 
+/** An item, with what it is known by. */
+interface Keyed {
+  key: unknown[];
+  item: Row;
+}
+
 /** The items of a list by their key, in their order; nothing when one has no key, or two have the same. */
-function byKey(items: unknown[], columns: string[]): Map<string, Row> | null {
-  const found = new Map<string, Row>();
+function byKey(items: unknown[], columns: string[]): Map<string, Keyed> | null {
+  const found = new Map<string, Keyed>();
   for (const item of items) {
     if (!isRecord(item) || columns.some((column) => absent(item[column]))) return null;
-    found.set(JSON.stringify(columns.map((column) => item[column])), item);
+    const key = columns.map((column) => item[column]);
+    found.set(keyText(key), { key, item });
   }
   return found.size === items.length ? found : null;
 }
@@ -104,13 +111,14 @@ function changesOf(variable: string, columns: string[] | undefined, before: unkn
   const [were, are] = [Array.isArray(before) ? byKey(before, columns) : null, Array.isArray(after) ? byKey(after, columns) : null];
   if (!were || !are) return [{ variable, what: 'whole', ...unseen }];
   const found: Change[] = [];
-  for (const key of seen === 'whole' ? new Set([...were.keys(), ...are.keys()]) : seen) {
-    const [was, is] = [were.get(key), are.get(key)];
-    if (!was && !is) continue;
-    if (!was || !is) found.push({ variable, what: 'item', key: JSON.parse(key) });
-    else found.push(...differing(was, is).map((attribute): Change => ({ variable, what: 'attribute', key: JSON.parse(key), attribute })));
+  for (const text of seen === 'whole' ? new Set([...were.keys(), ...are.keys()]) : seen) {
+    const [was, is] = [were.get(text), are.get(text)];
+    const key = (was ?? is)?.key;
+    if (!key) continue;
+    if (!was || !is) found.push({ variable, what: 'item', key });
+    else found.push(...differing(was.item, is.item).map((attribute): Change => ({ variable, what: 'attribute', key, attribute })));
   }
-  const stayed = (keys: Iterable<string>, among: Map<string, Row>): string[] => [...keys].filter((key) => among.has(key));
+  const stayed = (keys: Iterable<string>, among: Map<string, Keyed>): string[] => [...keys].filter((key) => among.has(key));
   if (seen === 'whole' && !same(stayed(were.keys(), are), stayed(are.keys(), were))) found.push({ variable, what: 'order' });
   return found;
 }
@@ -132,7 +140,9 @@ export function changed(before: State, after: State, state: StateVariable[], sig
     state.filter((one) => one.web && (!sight || sight[by]?.[one.name])).flatMap((one) => changesOf(one.name, one.item?.key, was[one.name], is[one.name], sight?.[by]?.[one.name] ?? 'whole').map((change) => ({ ...change, by }))),
   );
   const [was, is] = [within(before, 'db'), within(after, 'db')];
-  const kept = state.filter((one) => one.db && (!sight || sight.db?.[one.name])).flatMap((one) => changesOf(one.name, one.db!.key, was[one.name], is[one.name], sight?.db?.[one.name] ?? 'whole').map((change) => ({ ...change, by: 'db' })));
+  // A column is the attribute the state says it is: what changed is named the same whatever shows it.
+  const called = (one: StateVariable, change: Change): Change => (change.attribute ? { ...change, attribute: one.db?.named?.[change.attribute] ?? change.attribute } : change);
+  const kept = state.filter((one) => one.db && (!sight || sight.db?.[one.name])).flatMap((one) => changesOf(one.name, one.db!.key, was[one.name], is[one.name], sight?.db?.[one.name] ?? 'whole').map((change) => ({ ...called(one, change), by: 'db' })));
   return [...told, ...kept];
 }
 
@@ -144,13 +154,13 @@ function unchanged(observed: Observed, state: StateVariable[], why: string): Fin
   return names.length ? [{ says: `${why}, yet this is not as it was: ${some(names)}` }] : [];
 }
 
-/** What the operation controls, for this case: each item by what its key gives, of what the operation was given and answered. A key that gives nothing names no item. */
+/** What the operation controls, for this case: each item by what its key gives, of what the operation was given and answered; each of them, of a key that gives a list. A key that gives nothing names no item. */
 function controlled(operation: Operation, observed: Observed, meaning: Meaning): Decided[] {
   const context = { input: observed.input, output: observed.body, world: observed.world, before: { seenBy: {}, db: {} }, after: { seenBy: {}, db: {} } };
   const decided = (source: string): unknown => meaning.value(source, context, 'post');
   return operation.reach.controls.map((ref) => {
     try {
-      return { ...ref, keyed: ref.key?.map(decided) ?? null };
+      return { ...ref, keyed: ref.key ? itemsNamed(ref.key.map(decided)) : null };
     } catch {
       return { ...ref, keyed: null };
     }

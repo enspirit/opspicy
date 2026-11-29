@@ -105,7 +105,11 @@ function dbOf(name: string, item: StateVariable['item'], written: unknown, probl
   const raw = record(written);
   const names = (given: unknown): string[] => list(given).map(text).filter(Boolean);
   const mine: Problems = Object.keys(raw).filter((key) => !['table', 'key', 'attributes'].includes(key)).map((key) => `"${key}" is not something it says (table, key, attributes)`);
-  const shown = { table: text(raw.table), key: raw.key === undefined ? item?.key ?? [] : names(raw.key), attributes: names(raw.attributes) };
+  // A column is said by its name, or with the attribute it is: `filter_json: filter`.
+  const columns = list(raw.attributes).map((one): [string, string?] => (typeof one === 'string' ? [one.trim()] : (Object.entries(record(one)).map(([column, attribute]): [string, string] => [column, text(attribute)])[0] ?? [''])));
+  const named = Object.fromEntries(columns.filter(([, attribute]) => attribute !== undefined));
+  const shown = { table: text(raw.table), key: raw.key === undefined ? item?.key ?? [] : names(raw.key), attributes: columns.map(([column]) => column), ...(Object.keys(named).length ? { named } : {}) };
+  if (columns.some(([column, attribute]) => !column || (attribute !== undefined && !/^[A-Za-z_]\w*$/.test(attribute))) || columns.length !== list(raw.attributes).length) mine.push('an attribute is a column by its plain name, or a column and the attribute it is, as in "filter_json: filter"');
   if (!item) mine.push('a table holds items: the state says its "item", as in "board(id)"');
   else if (shown.key.length !== item.key.length) mine.push(`its key is that of the item, ${item.key.join(', ')}: as many columns, in that order`);
   if (!shown.table || ![shown.table, ...shown.key, ...shown.attributes].every((identifier) => PLAIN.test(identifier))) mine.push('a table, its key and its attributes, each by its plain name');

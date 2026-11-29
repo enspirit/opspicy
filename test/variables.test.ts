@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parse } from '@enspirit/elo';
-import { covers, narrowed, refOf, refText, shown, unparsed, valueText } from '../src/variables.ts';
+import { covers, itemsNamed, narrowed, refOf, refText, shown, unparsed, valueText } from '../src/variables.ts';
 import type { Ref } from '../src/variables.ts';
 
 const variables = { state: [{ name: 'boards', item: { name: 'board', key: ['id'] } }, { name: 'shares', item: { name: 'share', key: ['board', 'member'] } }, { name: 'me' }] };
@@ -82,4 +82,21 @@ test('a key is written again as Elo reads it, where it is made of names, members
     assert.equal(unparsed(tree), found, text);
   }
   assert.deepEqual([valueText(7), valueText('ann'), valueText("it's"), valueText(null), valueText(true)], ['7', "'ann'", "'it\\'s'", 'null', 'true']);
+});
+
+test('a key names one item, or one for each of those a part of it lists; nothing where a part gives nothing that names one', () => {
+  const cases: [unknown[], unknown[][] | null][] = [
+    [[7], [[7]]],
+    [['ann'], [['ann']]],
+    [[[7, 8]], [[7], [8]]],
+    [[[]], []],
+    [[[7, 8], 'ann'], [[7, 'ann'], [8, 'ann']]],
+    [[[7, 8], ['ann', 'bob']], [[7, 'ann'], [7, 'bob'], [8, 'ann'], [8, 'bob']]],
+    [[null], null],
+    [[undefined], null],
+    [[7, null], null],
+    [[[7, null]], null],
+    [[{ id: 7 }], null],
+  ];
+  for (const [parts, found] of cases) assert.deepEqual(itemsNamed(parts), found, JSON.stringify(parts));
 });

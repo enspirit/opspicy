@@ -52,6 +52,8 @@ export interface ShownByDatabase {
   table: string;
   key: string[];
   attributes: string[];
+  /** The attribute a column is, where the state calls it otherwise than the table does: `filter_json` is the `filter` of a board. */
+  named?: Record<string, string>;
 }
 
 /**
@@ -220,6 +222,8 @@ export const NOTHING_SAID: Model = { system: {}, descriptions: {}, areas: [], ag
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);
 const normal = (sentence: string): string => sentence.trim().replace(/\s+/g, ' ').toLowerCase();
 export const isPre = (clause: Clause): boolean => PRE.includes(clause.kind);
+/** Whether a clause speaks of the state the call starts from: a precondition, and what triggers the operation, which holds before it is performed. */
+export const isBefore = (clause: Clause): boolean => isPre(clause) || clause.kind === TRIGGER;
 
 /**
  * Whether a counterexample is for the type of the input: its input is not one, on purpose. Every

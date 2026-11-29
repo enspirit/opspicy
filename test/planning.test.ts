@@ -45,6 +45,9 @@ test('who a formaldef looks through the eyes of is signed in too', () => {
   const looking = operation({ ReqPost: [{ 'others see it': 'any(_.after.seenBy.member.boards, b ~> true) && _.after.seenBy.admin.me != null' }] });
   assert.deepEqual(witnessesOf(looking, looking.cases[0]!), ['member', 'admin']);
   assert.deepEqual(witnessesOf(operation(), operation().cases[0]!), []);
+  // What triggers the operation is told: who it names looks on for no case.
+  const triggered = operation({ ReqTrig: [{ 'somebody else has none': 'count(seenBy.admin.boards) == 0' }] });
+  assert.deepEqual(witnessesOf(triggered, triggered.cases[0]!), []);
 });
 
 test('the fast run tells what is checked in the complete run only, and looks through nobody\'s eyes for it', () => {

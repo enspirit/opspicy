@@ -3,7 +3,9 @@ description: A member takes back an expense they paid, as if it had never been.
 agent: Member
 entry: DELETE /api/expenses/:id
 input: ExpenseId
-# It takes one expense back, and moves balances: no other expense is touched, which no clause has to say.
+# It takes one expense back, and moves balances: no other expense is touched, which no clause has to
+# say. Whose balance moves is the expense's to say, and a key is said of what the operation is given:
+# it is the balance of any of them.
 controls: [expense(input.id), balances(*).balance]
 DomPre:
   - (x) the expense is kept: expense(input.id) != null

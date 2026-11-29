@@ -13,6 +13,7 @@
 //
 // What an item is known by is said in Elo, of what the operation is given, answers and knows of
 // the world: `board(output.id)`, `balance(me)`. It is decided when a case runs, never from the state.
+// A key that gives a list names each of them: `balance(input.sharedBy)`.
 import { parse } from '@enspirit/elo';
 import type { Expr } from '@enspirit/elo';
 import type { StateVariable } from './suite.ts';
@@ -167,12 +168,35 @@ export interface Change {
   unseen?: boolean;
 }
 
-/** A reference whose keys were decided for a case: what each gave. A key that could not be decided covers nothing. */
+/** A reference whose keys were decided for a case: the items they name. A key that could not be decided names none, and covers nothing. */
 export interface Decided extends Ref {
-  keyed?: unknown[] | null;
+  keyed?: unknown[][] | null;
 }
 
-const sameValues = (a: unknown[] | null | undefined, b: unknown[] | undefined): boolean => Boolean(a) && JSON.stringify(a) === JSON.stringify(b ?? []);
+/**
+ * A key as a text: what two keys are the same by. One mechanism tells a number where another tells
+ * the text of it (a row of number 7, an item of key "7"), and both name one item, as Elo reads `7 == '7'`.
+ */
+export const keyText = (key: unknown[]): string => JSON.stringify(key.map(String));
+
+const isPlain = (value: unknown): boolean => ['string', 'number', 'boolean'].includes(typeof value);
+
+/**
+ * The items a key names, from what each part of it gave: one item, or one for each of those a
+ * part lists, `balance(input.sharedBy)`; of a key of several parts, one for each way to take one
+ * of each. Nothing when a part gave nothing that names an item.
+ */
+export function itemsNamed(parts: unknown[]): unknown[][] | null {
+  let keys: unknown[][] = [[]];
+  for (const part of parts) {
+    const each = Array.isArray(part) ? part : [part];
+    if (!each.every(isPlain)) return null;
+    keys = keys.flatMap((key) => each.map((one) => [...key, one]));
+  }
+  return keys;
+}
+
+const sameValues = (a: unknown[][] | null | undefined, b: unknown[] | undefined): boolean => (a ?? []).some((key) => keyText(key) === keyText(b ?? []));
 
 /** Whether a reference covers what changed. */
 export function allows(ref: Decided, change: Change): boolean {

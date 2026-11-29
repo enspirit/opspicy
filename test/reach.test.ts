@@ -84,7 +84,6 @@ test('an item is known by its key where the key reads no state, and is known whe
     // A key the state gives is one no link can say.
     ['owed(me.name) < 0', ['after me.name', 'after balances(*).balance']],
     ['expense(first(expenses).id) != null', ['after expenses', 'after expenses(*)']],
-    ['all(input.sharedBy, w ~> inTheGroup(w))', ['after balances(*)']],
     // What the answer names is not known before the call.
     ['expense(output.id) != null && old.expense(output.id) == null', ['after expense(output.id)', 'before expenses(*)']],
     // A lambda that says the key and nothing else says the item; any other says each of them.
@@ -93,6 +92,19 @@ test('an item is known by its key where the key reads no state, and is known whe
     ['find(db.balances, b ~> b.who == input.to).balance', ['after db.balance(input.to).balance']],
     ['find(expenses, e ~> e.id == input.id && e.amount > 0).label', ['after expenses(*).id', 'after expenses(*).amount', 'after expenses(*).label']],
     ['find(expenses, e ~> e.id == e.amount) != null', ['after expenses(*).id', 'after expenses(*).amount', 'after expenses(*)']],
+  ];
+  for (const [text, found] of cases) assert.deepEqual(read(text), found, text);
+});
+
+test('a key that is each of a list the operation is given names each of those items: what a lambda over that list reads by it', () => {
+  const cases: [string, string[]][] = [
+    ['all(input.sharedBy, w ~> inTheGroup(w))', ['after balance(input.sharedBy)']],
+    ['all(input.sharedBy, w ~> w == caller || owed(w) < old.owed(w))', ['after balance(input.sharedBy).balance', 'before balance(input.sharedBy).balance']],
+    ['any(input.ids, id ~> expense(id).amount > 0) && count(filter(output.made, id ~> old.expense(id) != null)) == 0', ['after expense(input.ids).amount', 'before expenses(*)']],
+    // Each of a list the state gives, or something made of each, is no key: the item is any of them.
+    ['all(old.expense(input.id).sharedBy, w ~> owed(w) < 0)', ['before expense(input.id).sharedBy', 'after balances(*).balance']],
+    ['all(input.shares, s ~> owed(s.who) < 0)', ['after balances(*).balance']],
+    ['all(input.sharedBy, w ~> owed(upper(w)) < 0)', ['after balances(*).balance']],
   ];
   for (const [text, found] of cases) assert.deepEqual(read(text), found, text);
 });
@@ -157,4 +169,14 @@ test('what an operation says of its reach and cannot be is told, and the file is
   for (const other of ['expenses', 'expense(input.id).label', 'expense(input.number)', 'expenses(*).label']) assert.match(told({ ...reading, monitors: [other] }), /it reads "expense\(input\.id\)\.amount"/, other);
   // Said, controls need not cover what a postcondition reads: it may read a state it does not change, and monitor it.
   assert.deepEqual(reachProblems({ observes: false, clauses: [] }, model, reachOf({ observes: false, clauses: [] }, model, { controls: [] })), []);
+});
+
+test('what triggers an operation is read of the state before it is performed, and is what it monitors: no case looks at it, which no case checks', () => {
+  const written = { ReqTrig: [{ 'an expense has no amount': 'expense(input.id).amount == null' }, 'on the clock'], DomPost: [{ 'it has one': 'expense(input.id).amount != null' }] };
+  const { operation: one, problems: told } = operation(written);
+  assert.deepEqual(told, []);
+  // Read before the call, it is monitored, and no part of what the operation controls for that.
+  assert.deepEqual([names(one.reach.monitors), names(one.reach.controls)], [['expense(input.id).amount'], ['expense(input.id).amount']]);
+  assert.deepEqual(reach({ ReqTrig: [{ 'somebody owes': 'any(balances, b ~> b.balance < 0)' }], DomPost: written.DomPost }), [['balances(*).balance'], ['expense(input.id).amount']]);
+  assert.deepEqual(readByCase(one, one.cases[0]!, model).reads.map((each) => `${each.when} ${shown(each.ref, model)}`), ['after expense(input.id).amount']);
 });

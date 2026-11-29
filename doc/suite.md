@@ -119,7 +119,7 @@ counterexamples:
 | `DomPre`, `DomPost` | The transition the operation makes, every rule aside: what was not there is, or what was there is no more. One of each, nearly always. An operation that says none is told as a gap; an observation makes none. [Dom and Req](#dom-and-req-the-transition-and-the-rules) says what goes where. |
 | `ReqPre`, `ReqPost` | What the rules demand of it: every constraint on what it is given and the state it starts from, every constraint on what it answers and the state it makes. |
 | `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of an area. A sentence that is a [condition](#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
-| `ReqTrig` | When it is performed without being asked: sentences, told. One call shows nothing of a trigger, so one that is given a formaldef is not read. |
+| `ReqTrig` | When it is performed without being asked: sentences, told, since one call shows nothing of a trigger. One may say its formaldef, of the state before the operation is performed, as a precondition does: it is read, so that a name it misspells is told, and is what the operation monitors; nothing checks it. It is how a trigger is said in the state variables another operation's postcondition leaves it in, `mailbox(input.id).lastSyncAt == null`: that the one implies the other is then there to read. It says no `(x)` nor `(+)`. |
 | `(x)`, `(+)`, `( )` | Before a sentence, in its short forms: `(x)` says its formaldef decides it, `(+)` that it does in the complete run only, `( )` that it is told and has none. Said, it must be true: `(x)` or `(+)` on a sentence nothing gives a formaldef, or `( )` on one that has one, here or as a condition, and the file is not read. Neither is it where a sentence starts with what looks like a mark and is none: `(X)`, `[x]`, `()`, or `(x)` with no space after it. A sentence with no mark may be checked or told, never `(+)`: a clause that reads the database, itself or through a predicate or a function, and however it comes to it (`db.boards`, `fetch(db, 'boards')`, a `let`), says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
 | `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence that no other case of its kind says · `given: <Background>, as <actor>`, each named in its file · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, and of a counterexample `then: <status> <code>`: a status of 400 or more, and the code of the refusal, both said. |
 | `for` | Of a counterexample: the precondition it violates, in the operation's own words. A `ReqPre` that no counterexample violates is a gap; the `DomPre` may be shown refused (the expense removed is unknown), and need not. Or the type of the input, by its name, `for: ExpenseGiven`: its input is then not one, on purpose, and that is checked; every precondition the operation says holds of it. No type needs one, and one is written to show that the system refuses well what it is not to take, or to point at a case that matters: an amount of nothing. |
@@ -164,7 +164,7 @@ Of a clause, a condition, a predicate or a function: an expression in [Elo](http
 
 | Said | Reads |
 | --- | --- |
-| as a precondition | `input`, `world`, and the state before. Neither `output` nor `old`. |
+| as a precondition, or as what triggers the operation | `input`, `world`, and the state before. Neither `output` nor `old`. |
 | as a postcondition, or the `and` of an example | Everything. |
 | as the `input` of a case | `world`, and the state before. |
 
@@ -272,7 +272,7 @@ A state variable is named in six ways, by a formaldef, by what an operation `mon
 
 `boards(*)` is not written in a formaldef, which is Elo: an expression reads every item by what it does with the collection. It is written in a link, and by a run.
 
-**A key is said of what the operation is given**, in Elo: of `input`, of `output`, of `world`, and of a predicate or a function that reads no state, `balance(me)`. It is decided when a case runs, never from the state: an item a formaldef reads by a key the state gives (`board(first(boards).id)`) is any of them, `boards(*)`. A key that names the answer is not known before the call: `old.board(output.id)` reads every board there was.
+**A key is said of what the operation is given**, in Elo: of `input`, of `output`, of `world`, and of a predicate or a function that reads no state, `balance(me)`. One that gives a list names each of them: `balance(input.sharedBy)` is the balance of each who shares, and of a key of several parts, `share(input.boards, input.members)`, each board with each member. It is decided when a case runs, never from the state: an item a formaldef reads by a key the state gives (`board(first(boards).id)`) is any of them, `boards(*)`. A key that names the answer is not known before the call: `old.board(output.id)` reads every board there was.
 
 **One covers another**: `boards(*)` covers every `board(…)`, an item covers its attributes, `boards(*).name` the `name` of each. The collection itself, `boards`, covers that an item comes or goes and the order of those that stay, and nothing of what an item is. So an operation that makes a board controls `board(output.id)`, one that renames it `board(input.id).name`, one that arranges them `boards`, and one that may do anything to them `boards` and `boards(*)`. Two items are the same when their keys are said in the same words: `board(input.id)` covers `board(input.id).name`, not `board(output.id).name`.
 
@@ -284,7 +284,7 @@ A **mechanism** observes the state: the front door tells it to somebody, the dat
 | --- | --- |
 | `item` | Of a collection: `board(id)`, the name one item is read by and the attribute it is known by; several, `share(board, member)`, when it takes several to know one. No predicate, function or state has that name. |
 | `web` | The route that tells it whole: `GET /api/boards`, a `GET` with nothing to fill in. `-> Boards` after it says the type of what is told, one of a `types.elo`, and a formaldef that misspells a member of it is then not read. `-> EmailsOfBox.emails` says that the state is that member of what the route tells: two states of one route are asked of it once. Or a map, of that route under the name of the state and, under its item, of the route that tells **one item alone**, by its key: `board(id): GET /api/boards/:id -> Board`. A case that reads only items is then told only those. One the route does not tell (a `404`, a refusal) is not there, for who looks. |
-| `db` | The `table` that shows it, and the `attributes` read of it. Its rows are known by the key of the item: `key` says the columns that hold it, in its order, when they are called otherwise (`key: [board_id]`). A formaldef reads it as `db.boards`, and one row as `db.board(1)`: what a row has is the columns of the table, not what the front door tells. A state with a `db` says its `item`. |
+| `db` | The `table` that shows it, and the `attributes` read of it: each a column, said with the attribute it is where the state calls it otherwise than the table does, `attributes: [name, filter_json: filter]`. Its rows are known by the key of the item: `key` says the columns that hold it, in its order, when they are called otherwise (`key: [board_id]`). A formaldef reads it as `db.boards`, and one row as `db.board(1)`: what a row has is the columns of the table, by their own names, not what the front door tells. What changed in a row is named by the attribute the column is, so that `controls: [board(input.id).filter]` covers the row's `filter_json` as it covers what the front door tells. A state with a `db` says its `item`. |
 
 A state says one of the two at least. One the database alone shows is read as `db.sessions`, never as `sessions`. Whoever looks on (`seenBy.<actor>.`) is told through the front door, as who calls is.
 
@@ -328,9 +328,32 @@ export default configure;
 | --- | --- |
 | `api` | The front door: an origin, with no path. |
 | `mayEmptyTheDatabase` | Setting a Background empties the database: nothing is run where this is not `true`, the value itself and nothing that passes for it (`'no'` is a text, and is not). |
-| `background` | Sets the Background of a case, by its name in `backgrounds.yml`. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install the seed of that name. |
-| `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. A scheme is either the cookies a `browser.call` gets (a session), or a header the browser holds (`browser.header('authorization', 'Bearer …')`, sent with every call it makes: a token of software, say). What it throws is told nowhere, since it may hold what they sign in with: the case says that they could not be signed in. |
+| `background` | Sets the Background of a case, by its name in `backgrounds.yml`: everything the case starts from. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install the seed of that name, which is the database; a suite whose system meets something else that keeps what it is handed (a mail server, say) has it put back in the same function, `async (seed) => { await mailboxPutBack(); await seeded(seed); }`. |
+| `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. A scheme is either the cookies a `browser.call` gets (a session), a cookie the browser is given (`browser.cookie('sid', …)`), or a header the browser holds (`browser.header('authorization', 'Bearer …')`, sent with every call it makes: a token of software, say). Every case signs in who calls and whoever looks on, so a sign-in that costs a call costs one per browser per case: [signing in without a call](#signing-in-without-a-call) says how a suite does without. What it throws is told nowhere, since it may hold what they sign in with: the case says that they could not be signed in. |
 | `refusal` | The type every refusal has, and the code it carries. |
 | `database` | Optional: where what the database shows of the state is read, and never written. |
 | `originHeader` | Optional: the header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. |
 | `atRest` | Optional: whether the system has nothing under way, asked of the database. `noKeyHeld` is true when no advisory lock is held. Waited for before a Background is set, and after a call that changed something. |
+
+### Signing in without a call
+
+A case sets its Background, then signs in who calls and whoever looks on: where a sign-in is a call that checks a password, a suite spends more time signing in than calling what it specifies. Two ways to do without, both the configuration's.
+
+**A session the Background holds.** The seed holds, for each actor, a session under a token the suite knows, and `world.yml` tells it: the actor signs in `with: { session: the-session-of-ann }`, and `signIn` gives their browser the cookie, with no call. It is the one way where a session is a row of the database, which setting a Background empties.
+
+```ts
+signIn: async (browser, { session }) => { browser.cookie('sid', String(session)); },
+```
+
+**A token asked once.** Where what signs somebody in outlives a Background (a token the system checks without keeping it, say), the configuration asks for it at the first case, and holds it for the others.
+
+```ts
+const tokens = new Map<string, string>();
+// …
+signIn: async (browser, actor, name) => {
+  if (!tokens.has(name)) tokens.set(name, tokenOf((await browser.call('POST', '/login', actor)).body));
+  browser.header('authorization', `Bearer ${tokens.get(name)}`);
+},
+```
+
+Either way a case that specifies the sign-in itself still makes the call, as its operation: what is saved is the sign-in around every other case. Somebody who is to be signed in twice (on another browser, which the operation closes or leaves open) is two actors of `world.yml`, each with a session of their own.

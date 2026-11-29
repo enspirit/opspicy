@@ -78,7 +78,8 @@ test('what a specification says wrong is told, with its file', () => {
     [{ counterexamples: [{ when: 'x', for: 'something else', given: 'test/base, as member', then: 400 }] }, /is not a precondition of the operation/],
     [{ input: 'BoardGiven', counterexamples: [{ when: 'x', for: 'Board', given: 'test/base, as member', then: 400 }] }, /it is for "Board", which is not a precondition of the operation, nor the type of its input, BoardGiven/],
     [{ entry: 'PUT /api/boards/:id' }, /takes id from the input/],
-    [{ ReqTrig: [{ 'on the clock': 'true' }] }, /ReqTrig "on the clock" is told, and has no formaldef/],
+    [{ ReqTrig: [{ '(x) on the clock': 'true' }] }, /ReqTrig "on the clock" is marked \(x\): what triggers an operation is told, with a formaldef or without, since one call shows nothing of it/],
+    [{ ReqTrig: [{ '(+) a board is kept unnamed': 'any(db.boards, b ~> b.name == null)' }] }, /ReqTrig "a board is kept unnamed" is marked \(\+\): what triggers an operation is told/],
     [{ ReqPost: [{ description: 'x', means: 'true' }] }, /ReqPost: "means" is not something it says in its long form/],
   ];
   for (const [change, told] of cases) assert.match(problemsOf(change).join('\n'), told);
@@ -142,9 +143,17 @@ test('a long form says no mark: it is what the sentence is', () => {
 });
 
 test('what triggers an operation is read, and told: nothing checks it', () => {
-  const { operation, problems } = operationOf('f.yml', { ...WRITTEN, ReqTrig: ['( ) on the clock, for every mailbox', 'when a member asks'] }, model);
+  // It may say what it means, of the state before the operation is performed, in the database too: it is told all the same.
+  const said = ['( ) on the clock, for every mailbox', 'when a member asks', { 'a board has no name yet': 'board(input.id).name == null' }, { '( ) a board is kept unnamed': 'any(db.boards, b ~> b.name == null)' }, { description: 'the boards are many', formaldef: 'count(boards) > 9' }];
+  const { operation, problems } = operationOf('f.yml', { ...WRITTEN, ReqTrig: said }, model);
   assert.deepEqual(problems, []);
-  assert.deepEqual(operation.clauses.filter((clause) => clause.kind === 'ReqTrig').map((clause) => [clause.name, clause.description, clause.formaldef, clause.mark]), [['CreateBoard/ReqTrig/1', 'on the clock, for every mailbox', undefined, 'told'], ['CreateBoard/ReqTrig/2', 'when a member asks', undefined, undefined]]);
+  assert.deepEqual(operation.clauses.filter((clause) => clause.kind === 'ReqTrig').map((clause) => [clause.name, clause.description, clause.formaldef, clause.mark, clause.from]), [
+    ['CreateBoard/ReqTrig/1', 'on the clock, for every mailbox', undefined, 'told', 'nowhere'],
+    ['CreateBoard/ReqTrig/2', 'when a member asks', undefined, 'told', 'nowhere'],
+    ['CreateBoard/ReqTrig/3', 'a board has no name yet', 'board(input.id).name == null', 'told', 'here'],
+    ['CreateBoard/ReqTrig/4', 'a board is kept unnamed', 'any(db.boards, b ~> b.name == null)', 'told', 'here'],
+    ['CreateBoard/ReqTrig/5', 'the boards are many', 'count(boards) > 9', 'told', 'here'],
+  ]);
 });
 
 const FILE = [

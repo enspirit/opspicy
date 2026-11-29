@@ -1,6 +1,6 @@
 // What is run for an operation, and what its specification leaves unsaid. Pure.
 import { witnessesNamed } from './naming.ts';
-import { isPre, sameSentence } from './suite.ts';
+import { TRIGGER, isPre, sameSentence } from './suite.ts';
 import type { Case, Clause, Operation, Model } from './suite.ts';
 
 /** The counterexample a condition gives an operation that says it: its first example, called by who violates it. */
@@ -21,9 +21,9 @@ export function mustOnly(operation: Operation): Operation {
   return { ...operation, clauses: operation.clauses.map(told), cases: operation.cases.map((kase) => ({ ...kase, and: kase.and.map(told) })) };
 }
 
-/** Who else must be signed in for a case: those through whose eyes a formaldef looks, `seenBy.admin.boards`. */
+/** Who else must be signed in for a case: those through whose eyes a formaldef that is checked looks, `seenBy.admin.boards`. What triggers the operation is told, and has nobody look on. */
 export function witnessesOf(operation: Operation, kase: Case): string[] {
-  const sources = [...operation.clauses, ...kase.and].map((clause) => clause.formaldef ?? '').concat(typeof kase.input === 'string' ? kase.input : '');
+  const sources = [...operation.clauses.filter((clause) => clause.kind !== TRIGGER), ...kase.and].map((clause) => clause.formaldef ?? '').concat(typeof kase.input === 'string' ? kase.input : '');
   return [...new Set(sources.flatMap(witnessesNamed))];
 }
 

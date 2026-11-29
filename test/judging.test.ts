@@ -9,7 +9,7 @@ import { meaningOf } from '../src/meaning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
 import { changeText } from '../src/variables.ts';
-import { SAID, state } from './said.ts';
+import { SAID, state, state as state_ } from './said.ts';
 
 const meaning = meaningOf('Refusal = { error: String, code: String, params: . }\nBoard = { id: Int, name: String }\nBoardGiven = { name: String }');
 const { model } = modelOf({ ...SAID, state: { state: [state('me', 'GET /api/me'), state('boards', 'GET /api/boards')] } });
@@ -128,8 +128,8 @@ test('it is one state, whoever sees it change: who calls, whoever looks on, and 
 test('where a case did not look at everything, what changed is said of what it saw both times: a variable whole, or the items it looked at', () => {
   const before = { me: { name: 'a' }, boards: [{ id: 1, name: 'a' }], db: { boards: [{ board_id: 1, name: 'a' }] } };
   const after = { me: { name: 'b' }, boards: [{ id: 1, name: 'b' }, { id: 2, name: 'n' }], db: { boards: [{ board_id: 1, name: 'b' }] } };
-  assert.deepEqual(names(before, after, { '': { boards: ['[1]'] } }), ['board(1).name']);
-  assert.deepEqual(names(before, after, { '': { boards: ['[2]', '[3]'] } }), ['board(2)']);
+  assert.deepEqual(names(before, after, { '': { boards: ['["1"]'] } }), ['board(1).name']);
+  assert.deepEqual(names(before, after, { '': { boards: ['["2"]', '["3"]'] } }), ['board(2)']);
   assert.deepEqual(names(before, after, { '': { me: 'whole' }, db: { boards: 'whole' } }), ['me.name', 'db.board(1).name']);
   assert.deepEqual(names(before, after, {}), []);
 });
@@ -172,6 +172,30 @@ test('what an operation controls covers the same state through whatever shows it
   const after = { boards: [{ id: 1, name: 'b' }], seenBy: { admin: { boards: [{ id: 1, name: 'b' }] } }, db: { boards: [{ board_id: 1, name: 'b' }, { board_id: 9, name: 'taken' }] } };
   assert.deepEqual(changing(['board(input.id).name'], { before, after }), ['"board(9).name" changed, which Change does not control']);
   assert.deepEqual(changing(['boards(*).name'], { before, after }), []);
+});
+
+test('a key is the same as its text: what one mechanism tells as a number, another may tell as the text of it', () => {
+  const before = { boards: [{ id: '7', name: 'a' }], db: { boards: [{ board_id: 7, name: 'a' }] } };
+  const after = { boards: [{ id: '7', name: 'b' }], db: { boards: [{ board_id: 7, name: 'b' }] } };
+  assert.deepEqual(names(before, after, { '': { boards: ['["7"]'] }, db: { boards: 'whole' } }), ["board('7').name", 'db.board(7).name']);
+  assert.deepEqual(changing(['board(input.key).name'], { input: { key: '7' }, before, after }), []);
+  assert.deepEqual(changing(['board(input.key).name'], { input: { key: 7 }, before, after }), []);
+});
+
+test('a key that gives a list names each of them: an operation controls those items, and no other', () => {
+  const boards = (names: string[]) => names.map((name, at) => ({ id: at + 1, name }));
+  const observed = { input: { ids: [1, 3], none: [] }, before: { boards: boards(['a', 'b', 'c']) } };
+  assert.deepEqual(changing(['board(input.ids).name'], { ...observed, after: { boards: boards(['x', 'b', 'z']) } }), []);
+  assert.deepEqual(changing(['board(input.ids).name'], { ...observed, after: { boards: boards(['x', 'y', 'z']) } }), ['"board(2).name" changed, which Change does not control']);
+  // A list of none names no item.
+  assert.deepEqual(changing(['board(input.none)'], { ...observed, after: { boards: boards(['x', 'b', 'c']) } }), ['"board(1).name" changed, which Change does not control']);
+});
+
+test('a column of the database is the attribute the state says it is: what changed is named, and controlled, the same whatever shows it', () => {
+  const state = modelOf({ ...SAID, state: { state: [{ ...state_('boards', 'GET /api/boards', { item: 'board(id)' }), db: { table: 'boards', attributes: ['name', { filter_json: 'filter' }] } }] } }).model.state;
+  const before = { boards: [{ id: 1, filter: { a: 1 } }], db: { boards: [{ id: 1, name: 'a', filter_json: '{"a":1}' }] } };
+  const after = { boards: [{ id: 1, filter: { a: 2 } }], db: { boards: [{ id: 1, name: 'b', filter_json: '{"a":2}' }] } };
+  assert.deepEqual(changed(before, after, state).map((one) => `${one.by}:${changeText(one, { state })}`), [':board(1).filter', 'db:board(1).name', 'db:board(1).filter']);
 });
 
 test('a variable that is no collection is controlled whole, or by one attribute; one told to nobody before or after the call did not change for who looks', () => {

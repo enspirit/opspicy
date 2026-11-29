@@ -114,8 +114,11 @@ function view(names: Names, used: Definition[]): string {
 }
 
 /** The expression as Elo reads it: under the names of its moment. */
-export function sourceOf(expression: string, moment: Moment, names: Names): string {
-  const used = definitionsUsed(expression, names.definitions);
+export function sourceOf(expression: string, moment: Moment, all: Names): string {
+  const used = definitionsUsed(expression, all.definitions);
+  // An item is bound where it is named, and there only: a view that names none is data, which `==` compares.
+  const said = new Set([expression, ...used.map((one) => one.formaldef)].flatMap((text) => [...wordsOf(text)]));
+  const names = { ...all, items: (all.items ?? []).filter((one) => said.has(one.name)) };
   const seen = witnessesNamed(expression).map((actor) => `${actor}: the_view(the_state.seenBy.${actor})`).join(', ');
   const at = moment === 'post' ? 'old = the_moment(_.before), the_now = the_moment(_.after), input = _.input, output = _.output, nothingChanged = _.after == _.before' : `the_now = the_moment(_.before)${moment === 'pre' ? ', input = _.input' : ''}`;
   const read = [...names.states, 'db', 'seenBy', ...webItems(names).map((one) => one.name), ...used.map((one) => one.name)].map((name) => `${name} = the_now.${name}`).join(', ');

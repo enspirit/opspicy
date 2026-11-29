@@ -4,8 +4,9 @@ agent: Member
 entry: POST /api/expenses
 input: ExpenseGiven
 output: Expense
-# It makes one expense, and moves balances: no other expense is touched, which no clause has to say.
-controls: [expense(output.id), balances(*).balance]
+# It makes one expense, and moves the balance of who pays and of each who shares it: no other
+# expense is touched, and nobody else's balance moves, which no clause has to say.
+controls: [expense(output.id), balance(me).balance, balance(input.sharedBy).balance]
 DomPre:
   - ( ) the expense is not kept yet
 DomPost:
@@ -19,8 +20,6 @@ ReqPost:
   - (x) each who shares it, the payer aside, owes their share more, to the cent: >-
       let n = count(input.sharedBy) in
       all(input.sharedBy, w ~> w == me || abs((owed(w) - old.owed(w)) * n + input.amount) < n)
-  - (x) nobody else's balance moves: >-
-      all(old.balances, b ~> b.who == me || contains(input.sharedBy, b.who) || owed(b.who) == b.balance)
 examples:
   - when: Bob pays a lunch for the three, which splits evenly
     given: test/base, as bob

@@ -27,7 +27,7 @@ import { misnamed } from './naming.ts';
 import { crowded } from './notation.ts';
 import type { Names } from './naming.ts';
 import { operationOf } from './reading.ts';
-import { NOTHING_SAID, isPre, observedBy } from './suite.ts';
+import { NOTHING_SAID, isBefore, observedBy } from './suite.ts';
 import type { Definition, Model, Operation, Suite } from './suite.ts';
 import type { AreaSaid } from './words.ts';
 
@@ -136,7 +136,7 @@ function unreadable(operation: Operation, meaning: Meaning, types: string[]): st
   const clauses = [...operation.clauses, ...operation.cases.flatMap((kase) => kase.and)].filter((clause) => clause.formaldef);
   const declared = (type?: string): string | undefined => (type && types.includes(type) ? type : undefined);
   const exchanged = { input: declared(operation.input), output: declared(operation.output) };
-  const said = clauses.map((clause) => [clause.description, meaning.unreadable(clause.formaldef ?? '', isPre(clause) ? 'pre' : 'post', exchanged)] as const);
+  const said = clauses.map((clause) => [clause.description, meaning.unreadable(clause.formaldef ?? '', isBefore(clause) ? 'pre' : 'post', exchanged)] as const);
   const given = operation.cases.filter((kase) => typeof kase.input === 'string').map((kase) => [`the input of "${kase.description}"`, meaning.unreadable(kase.input as string, 'given')] as const);
   const unknown = [operation.input, operation.output].filter((type) => type && !types.includes(type)).map((type) => `"${type}" is not a type of the suite`);
   return [...unknown, ...[...said, ...given].flatMap(([says, problem]) => (problem ? [`"${says}": ${problem}`] : []))].map((problem) => `${operation.file}: ${problem}`);
