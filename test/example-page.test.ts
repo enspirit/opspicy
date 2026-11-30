@@ -243,11 +243,11 @@ test('the splitter gives its page at its front door, and the scripts the page as
   const page = await who.ask('GET', '/');
   assert.deepEqual([page.status, page.type], [200, 'text/html; charset=utf-8']);
   const asked = [...page.text.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((match) => match[1]!);
-  assert.deepEqual(asked, ['/ui/app.js']);
-  for (const script of [...asked, '/ui/operations.js']) assert.deepEqual([(await who.ask('GET', script)).status, (await who.ask('GET', script)).type], [200, 'text/javascript; charset=utf-8'], script);
+  assert.deepEqual(asked, ['ui/app.js']);
+  for (const script of ['/ui/app.js', '/ui/operations.js']) assert.deepEqual([(await who.ask('GET', script)).status, (await who.ask('GET', script)).type], [200, 'text/javascript; charset=utf-8'], script);
   // The page that explains it is given too, and asks for the operations of the page, to say them as it does.
   const about = await who.ask('GET', '/about');
-  assert.deepEqual([about.status, about.type, /from '\/ui\/operations\.js'/.test(about.text), /https?:\/\//.test(about.text)], [200, 'text/html; charset=utf-8', true, false]);
+  assert.deepEqual([about.status, about.type, /from '\.\/ui\/operations\.js'/.test(about.text), /https?:\/\//.test(about.text)], [200, 'text/html; charset=utf-8', true, false]);
   // The page fetches nothing but the splitter: no address of another site is in it.
   assert.doesNotMatch(page.text + (await who.ask('GET', '/ui/app.js')).text, /https?:\/\//);
 

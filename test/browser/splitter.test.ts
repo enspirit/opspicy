@@ -363,9 +363,9 @@ test('what the page shows is explained on a page of its own: a schema of the bla
   assert.doesNotMatch(await said('body'), /SettleUp|ListBalances/);
   assert.deepEqual(await page.locator('.where h3').allTextContents(), ['The app', 'The specification', 'The state', 'The transitions, the data exchanges']);
   // Two ways lead to the app, as a user and as an analyst; back there, what was asked is as it was left, and so is the tab that was read.
-  assert.deepEqual(await page.locator('.cta a').evaluateAll((all) => all.map((one) => `${one.getAttribute('href')} ${(one.firstChild?.textContent ?? '').trim()}`)), ['/ Towards the app, as a user →', '/#analyst Towards the app, as an analyst →']);
-  assert.deepEqual(await page.locator('.to a').evaluateAll((all) => all.map((one) => `${one.getAttribute('href')} ${one.textContent}`)), ['/ as a user', '/#analyst as an analyst']);
-  await page.click('.cta a[href="/#analyst"]');
+  assert.deepEqual(await page.locator('.cta a').evaluateAll((all) => all.map((one) => `${one.getAttribute('href')} ${(one.firstChild?.textContent ?? '').trim()}`)), ['./ Towards the app, as a user →', './#analyst Towards the app, as an analyst →']);
+  assert.deepEqual(await page.locator('.to a').evaluateAll((all) => all.map((one) => `${one.getAttribute('href')} ${one.textContent}`)), ['./ as a user', './#analyst as an analyst']);
+  await page.click('.cta a[href="./#analyst"]');
   await page.waitForSelector('html.ready');
   assert.deepEqual([await said('#at'), await page.locator('#exchanges > li').count(), await page.locator('[role="tabpanel"]:visible').evaluateAll((all) => all.map((one) => one.id)), await said('.who-bar')], ['S1', 1, ['exchanges'], 'Signed in as Bob SignOut Sign out']);
   assert.deepEqual(errors, []);
@@ -449,7 +449,7 @@ test('a user has the app alone, answered as an app answers; what they did is jud
   await page.click('#about');
   await page.waitForSelector('html.ready');
   assert.equal(new URL(page.url()).pathname, '/about');
-  await page.click('.cta a[href="/"]');
+  await page.click('.cta a[href="./"]');
   await page.waitForSelector('html.ready');
   assert.deepEqual(await shown(), ['about', 'seed', 'col-app']);
   await page.fill('[data-field="name"]', 'bob');

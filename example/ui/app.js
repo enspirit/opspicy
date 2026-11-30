@@ -76,8 +76,13 @@ function kept() {
 
 // ---------------------------------------------------------------------------------- the wire
 
+/**
+ * Asks the splitter, at one of its routes. A route is said as the specification says it, from the
+ * front door: `/api/expenses`. It is asked beside the page, so that a splitter served under a path
+ * of a larger site (`/app/`) is asked there, and not whatever is at the root.
+ */
 async function ask(method, path, body) {
-  const response = await fetch(path, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(path.replace(/^\//, ''), { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }

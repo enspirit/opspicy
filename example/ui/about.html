@@ -86,7 +86,7 @@ h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;margin:38px 0 1
 <body>
 <header class="top">
   <p><b>Splitter</b>A group's shared expenses, and who owes whom.</p>
-  <nav class="to">To the app: <a href="/">as a user</a> · <a href="/#analyst">as an analyst</a></nav>
+  <nav class="to">To the app: <a href="./">as a user</a> · <a href="./#analyst">as an analyst</a></nav>
 </header>
 
 <h1>A system, as a black box</h1>
@@ -209,13 +209,13 @@ h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;margin:38px 0 1
 
 <h2>To the app</h2>
 <div class="cta">
-  <a class="go" href="/">Towards the app, as a user →<small>The app alone, as its member has it.</small></a>
-  <a class="go" href="/#analyst">Towards the app, as an analyst →<small>The app, with its specification, its state and what is asked of it.</small></a>
+  <a class="go" href="./">Towards the app, as a user →<small>The app alone, as its member has it.</small></a>
+  <a class="go" href="./#analyst">Towards the app, as an analyst →<small>The app, with its specification, its state and what is asked of it.</small></a>
 </div>
 
 <script type="module">
 // The operation of the example is one of the page, in the words of the suite: nothing of it is written twice.
-import { operationNamed, preOf, postOf } from '/ui/operations.js';
+import { operationNamed, preOf, postOf } from './ui/operations.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
