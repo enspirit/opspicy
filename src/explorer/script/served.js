@@ -1,6 +1,8 @@
 // Whether the page is served: by the server of the explorer, which answers a few calls from the
 // same origin (running a case, calling an operation, saving the review). The page finds out by
-// asking `/api/health` once, when it came over http(s); a file asks nothing. What it answers
+// asking `api/health` once, when it came over http(s); a file asks nothing. The API is asked
+// beside the page, `api/…` from where it is, so that an explorer served under a path of a larger
+// site (`/spec/`) asks its own server there, and not whatever is at the root. What it answers
 // (`name`, `target`, `protected`, `modes`, `mode`) is kept, and `opspicy:served` tells when it is
 // known. A page that is not served says so with nothing, and reads as it always did.
 
@@ -35,7 +37,7 @@ async function serverFetch(path, init, within) {
 /** Asked once; settled when it is known whether the page is served, with the answer or with nothing. */
 const servedKnown = (async () => {
   if (!/^https?:$/.test(location.protocol)) return null;
-  const answer = await serverFetch('/api/health', {}, WAITS.health);
+  const answer = await serverFetch('api/health', {}, WAITS.health);
   health = healthOf(answer, META.name);
   document.dispatchEvent(new Event('opspicy:served'));
   return health;

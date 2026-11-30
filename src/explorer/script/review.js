@@ -83,7 +83,7 @@ function downloadReview() {
 
 /** Has the server write the review to its disk, and says where; false, after saying why, when it did not. */
 async function writeReview() {
-  const answer = await serverFetch('/api/review', { method: 'PUT', headers: { 'content-type': 'text/markdown' }, body: reviewText() }, WAITS.review);
+  const answer = await serverFetch('api/review', { method: 'PUT', headers: { 'content-type': 'text/markdown' }, body: reviewText() }, WAITS.review);
   const data = answer && answer.data;
   if (answer && answer.status === 200 && data && data.path) {
     toast(`Review written to ${data.path}`);

@@ -114,7 +114,7 @@ async function sendRun(box, ref, health) {
   button.disabled = true;
   out.innerHTML = '<p class="m">Running…</p>';
   try {
-    out.innerHTML = answeredHtml(await serverFetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ case: ref, mode: modeOfRun(health, mode) }) }, WAITS.run));
+    out.innerHTML = answeredHtml(await serverFetch('api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ case: ref, mode: modeOfRun(health, mode) }) }, WAITS.run));
   } catch {
     out.innerHTML = '<p class="err">What the server answered is not the telling of a run.</p>';
   } finally {

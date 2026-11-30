@@ -55,7 +55,7 @@ async function sendRuns(box, health) {
     if (event.target.closest('[data-show]')) location.reload();
   };
   try {
-    const response = await fetch('/api/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(box.dataset.runs ? { area: box.dataset.runs } : {}), mode: modeOfRun(health, mode) }), signal: stopping.signal });
+    const response = await fetch('api/runs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(box.dataset.runs ? { area: box.dataset.runs } : {}), mode: modeOfRun(health, mode) }), signal: stopping.signal });
     if (!(response.headers.get('content-type') || '').includes('ndjson')) {
       const refusal = await response.json().catch(() => null);
       out.innerHTML = `<p class="err">${esc((refusal && refusal.refused) || `The server answered ${response.status}.`)}</p>`;

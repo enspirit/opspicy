@@ -60,5 +60,5 @@ async function sendThrough(panel, input, result) {
   const actor = $('[data-actor]', panel.body);
   const body = { operation: panel.page, input: input === null || input === undefined ? {} : input, ...(actor ? { actor: actor.value } : {}) };
   result.innerHTML = '<p class="m">Calling…</p>';
-  result.innerHTML = servedAnswerHtml(await serverFetch('/api/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, WAITS.call));
+  result.innerHTML = servedAnswerHtml(await serverFetch('api/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, WAITS.call));
 }

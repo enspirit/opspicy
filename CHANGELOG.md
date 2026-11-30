@@ -7,6 +7,7 @@ What changed from one version of opspicy to the next, and what a suite written f
 ### New
 
 - **Every case is run from the explorer, of the suite or of one area, and told as it is run.** `POST /api/runs` takes `{area, mode}`, the anchor of an area or none for the whole suite, and answers a line of JSON for each message while the run is under way: what is to be run, each case before and after, and the counts. The Tests page and the tests page of each area have a panel that asks it: it shows how far the run is, the case being run and each that failed, and can be stopped. A run that ended is written as the report the explorer was given, `--report=`, and its pages then tell it. [`doc/explorer.md`](doc/explorer.md#running-every-case).
+- **The explorer can be served under a path.** Its page asks its API beside itself (`api/health`), not at the root of the site (`/api/health`): behind something that strips a path, `/spec/`, it asks its own server there. Served at the root, as `opspicy serve` does, nothing changes.
 
 ## 0.4.0, 2026-11-29: state variables, and what a case reads
 

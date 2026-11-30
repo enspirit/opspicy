@@ -105,7 +105,7 @@ A run that ended is written as the report of the explorer, where it was served w
 
 ## Served with `--api`
 
-A file cannot run a suite. Served with `--api`, the explorer is also the runner, asked from its page: it meets the system as [`config.ts`](suite.md#the-configuration-configts) says, and reads the suite again whenever a file of it, its configuration or its report is no longer what it was ([`src/explorer/api.ts`](../src/explorer/api.ts), [`src/explorer/server.ts`](../src/explorer/server.ts)).
+A file cannot run a suite. Served with `--api`, the explorer is also the runner, asked from its page, beside it: the page asks `api/…` from where it is, so that an explorer served under a path of a larger site (`/spec/`, behind what strips that path) asks its own server there. It is the runner: it meets the system as [`config.ts`](suite.md#the-configuration-configts) says, and reads the suite again whenever a file of it, its configuration or its report is no longer what it was ([`src/explorer/api.ts`](../src/explorer/api.ts), [`src/explorer/server.ts`](../src/explorer/server.ts)).
 
 | Endpoint | Takes | Answers |
 | --- | --- | --- |
