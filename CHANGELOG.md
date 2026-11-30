@@ -2,13 +2,22 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased
+## 0.5.0, 2026-11-30: the suite is run from the explorer
 
-### New
+Served with `--api`, the explorer ran one case at a time. It now **runs the suite**: all of it, an area, an operation or one case, each case told as it is run. Its Tests page is one table of every case, under its operation and its area, where a run shows on the rows themselves and a case opens on its log.
+
+A suite written for 0.4 has nothing to change, and neither has who runs it: install 0.5.0 as you installed the one before. The runner, the suite it reads and the report it writes are what they were.
+
+### Changed, and breaking nothing
+
+- **The Tests page is one table of every case, under its operation and its area, and runs from its rows.** A row that holds others says how its cases went, in a bar and in counts; an operation is folded unless a case of it failed. Served, every row has a ▶ that runs what it names, the rows say where the run is as it goes (`queued`, `running…`, `✓ passed`), and it can be stopped. A case that was run opens on what did not hold, its call, its answer and its whole log. The list of what failed and the table of the areas that page had are in that table. [`doc/explorer.md`](doc/explorer.md#running-every-case).
+- **A run from the explorer of less than the suite is put into the report there was**, where the explorer was given one, `--report=`: its cases take the place of what the report told of them, and the rest of it stands. One case run again loses nothing of what is known of the others.
+- **The explorer can be served under a path.** Its page asks its API beside itself (`api/health`), not at the root of the site (`/api/health`): behind something that strips a path, `/spec/`, it asks its own server there. Served at the root, as `opspicy serve` does, nothing changes.
+
+### Added
 
 - **Every case is run from the explorer, of the suite, of an area or of an operation, or one alone, and told as it is run.** `POST /api/runs` takes `{area, mode}`, `{operation, mode}` or `{case, mode}`, an anchor or none for the whole suite, and answers a line of JSON for each message while the run is under way: what is to be run, each case before and after, and the counts. The server keeps what each case told, its log among it, and `GET /api/ran?case=` tells it. A run that ended is written to the report the explorer was given, `--report=`: the whole suite as the runner writes it, less than that in place of what the report told of the same cases. [`doc/explorer.md`](doc/explorer.md#served-with---api).
-- **The Tests page is one table of every case, under its operation and its area, and runs from its rows.** A row that holds others says how its cases went, in a bar and in counts; an operation is folded unless a case of it failed. Served, every row has a ▶ that runs what it names, the rows say where the run is as it goes (`queued`, `running…`, `✓ passed`), and it can be stopped. A case that was run opens on what did not hold, its call, its answer and its whole log. [`doc/explorer.md`](doc/explorer.md#running-every-case).
-- **The explorer can be served under a path.** Its page asks its API beside itself (`api/health`), not at the root of the site (`/api/health`): behind something that strips a path, `/spec/`, it asks its own server there. Served at the root, as `opspicy serve` does, nothing changes.
+- **The example is whole at one address**, in the repository: `npm run training` serves the splitter with the page it gives at its front door under `/app/`, the app as a user has it and what an analyst reads beside it, and the explorer of its suite under `/spec/`, whose cases are run against a splitter of their own. Its suite specifies signing in and out, and a group that spent nothing. [`README.md`](README.md#try-it).
 
 ## 0.4.0, 2026-11-29: state variables, and what a case reads
 
