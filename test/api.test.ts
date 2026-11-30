@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, 
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { configurationOf } from '../src/configuration.ts';
-import { call, health, isStreamed, review, run, runs } from '../src/explorer/api.ts';
+import { call, health, isStreamed, ran, reportAfter, review, run, runs } from '../src/explorer/api.ts';
 import type { Bench } from '../src/explorer/api.ts';
 import { parseReport } from '../src/report-file.ts';
 import { serverOf } from '../src/explorer/server.ts';
@@ -311,6 +311,54 @@ test('the cases of one area are run when its anchor is given, in the mode asked;
   }
 });
 
+test('one operation, and one case, are run the same way; less than the suite is added to the report there was, which still tells what was run before', async () => {
+  const report = join(root, 'added.json');
+  const reporting: Bench = { ...bench, report };
+  const told = (): string[] => parseReport(readFileSync(report, 'utf8'))!.operations.map((one) => `${one.name}: ${one.cases.length}`);
+  try {
+    // With no report yet, the report is of what was asked, and says so.
+    const one = await toldBy(reporting, { operation: 'op-RenameBoard' });
+    assert.deepEqual([one[0]!.cases, one[0]!.operations.map((each: Body) => each.name), one.at(-1)!.passed, one.at(-1)!.failed], [3, ['RenameBoard'], 2, 1]);
+    assert.deepEqual([parseReport(readFileSync(report, 'utf8'))!.narrowed, told()], [['operation RenameBoard'], ['RenameBoard: 3']]);
+    // A case alone is added to it: its operation is told with that one case, and the report is of several runs.
+    const alone = await toldBy(reporting, { case: 'case-CreateBoard-counterexamples-1' });
+    assert.deepEqual([alone.map((each) => each.is), alone[2]!.ref, alone.at(-1)!.passed], [['started', 'running', 'ran', 'ended'], 'case-CreateBoard-counterexamples-1', 1]);
+    assert.deepEqual([parseReport(readFileSync(report, 'utf8'))!.narrowed, told()], [['several runs from the explorer'], ['RenameBoard: 3', 'CreateBoard: 1']]);
+    // The whole suite is the report, as the runner writes it; an operation run after it takes its place there, and the report is still of the suite.
+    await toldBy(reporting, {});
+    assert.deepEqual([parseReport(readFileSync(report, 'utf8'))!.narrowed, told()], [[], ['CreateBoard: 3', 'Enter: 2', 'RenameBoard: 3', 'ListBoards: 2']]);
+    await toldBy(reporting, { operation: 'op-Enter', mode: 'complete' });
+    const after = parseReport(readFileSync(report, 'utf8'))!;
+    assert.deepEqual([after.narrowed, after.fast, told()], [[], false, ['CreateBoard: 3', 'Enter: 2', 'RenameBoard: 3', 'ListBoards: 2']]);
+  } finally {
+    rmSync(report, { force: true });
+  }
+});
+
+test('a case run alone takes the place of that case in the report, by what it is, and of no other', () => {
+  const kase = (when: string, findings: string[] = [], kind: 'example' | 'counterexample' = 'example') => ({ kind, when, generated: false, findings, ms: 1 });
+  const before = { format: 'opspicy-report/1' as const, when: '2026-11-01T00:00:00.000Z', narrowed: [], fast: true, stopped: false, operations: [{ file: 'boards/operations/RenameBoard.yml', name: 'RenameBoard', cases: [kase('a member renames a board', ['it failed']), kase('the name is empty', [], 'counterexample')], gaps: ['a gap'] }] };
+  const suite = readSuite(root);
+  const operation = suite.operations.find((one) => one.name === 'RenameBoard')!;
+  const outcome = { kase: operation.cases[0]!, findings: [], kept: [], wire: [], ms: 9 };
+  const after = reportAfter(before, [{ operation, outcomes: [outcome], gaps: [] }], { when: '2026-11-30T00:00:00.000Z', narrowed: [], fast: false, stopped: false }, { of: 'case', operation: 'RenameBoard', kase: 'a member renames a board' });
+  assert.deepEqual([after.when, after.fast, after.narrowed, after.operations[0]!.cases.map((one) => [one.when, one.findings, one.ms]), after.operations[0]!.gaps], ['2026-11-30T00:00:00.000Z', false, [], [['a member renames a board', [], 9], ['the name is empty', [], 1]], ['a gap']]);
+});
+
+test('the whole telling of a case is kept once it is run, alone or among others, and told when it is asked for: its call, its answer and its log', async () => {
+  const fresh: Bench = { ...bench, root: boardsSuite() };
+  assert.deepEqual(ran(fresh, 'case-CreateBoard-examples-1'), { status: 200, body: null });
+  assert.equal(ran(fresh, null).status, 400);
+  await toldBy(fresh, { operation: 'op-RenameBoard' });
+  const kept = (await asked(Promise.resolve(ran(fresh, 'case-RenameBoard-examples-1')))).body;
+  assert.deepEqual([kept.result, kept.mode, kept.background, kept.request.method, kept.answer.status, kept.failed.map((one: Body) => one.ref)], ['failed', 'fast', 'test/base', 'PUT', 200, ['clause-RenameBoard-DomPost-1']]);
+  assert.match(kept.log.join('\n'), /^RenameBoard — Member · PUT \/api\/boards\/:id · [\s\S]*✗ example: a member renames a board[\s\S]*→ PUT \/api\/boards\/1 {2}as member/);
+  // The others of the suite were not run, and none of them is kept; one run alone then is.
+  assert.equal(ran(fresh, 'case-CreateBoard-examples-1').body, null);
+  await asked(run(fresh, { case: 'case-CreateBoard-examples-1' }));
+  assert.equal((ran(fresh, 'case-CreateBoard-examples-1').body as Body).result, 'passed');
+});
+
 test('a run nobody waits for stops before its next case, says so, and writes no report', async () => {
   const report = join(root, 'left.json');
   const messages = await toldBy({ ...bench, report }, {}, 3);
@@ -350,6 +398,14 @@ test('over HTTP, a run of many cases is told a line at a time, as JSON, while it
     assert.equal((await over(port, 'POST', '/api/runs', { ...json, origin: 'http://evil.example' }, '{}')).status, 403);
     assert.equal((await over(port, 'POST', '/api/runs', { 'content-type': 'text/plain' }, '{}')).status, 400);
     assert.deepEqual((await over(port, 'POST', '/api/runs', json, '{"area":"area-nowhere"}')).body, { refused: 'The specification has no area at "area-nowhere".' });
+    // What a case told is asked for by its anchor, by the page and by nobody else.
+    const kept = await over(port, 'GET', '/api/ran?case=case-RenameBoard-examples-1');
+    everything.push(JSON.stringify(kept.body));
+    assert.deepEqual([kept.status, kept.body.result, kept.body.failed.length, Array.isArray(kept.body.log)], [200, 'failed', 1, true]);
+    const none = await over(port, 'GET', '/api/ran?case=case-Nothing-examples-1');
+    assert.deepEqual([none.status, none.body], [200, null]);
+    assert.equal((await over(port, 'GET', '/api/ran')).status, 400);
+    assert.equal((await over(port, 'GET', '/api/ran?case=case-RenameBoard-examples-1', { origin: 'http://evil.example' })).status, 403);
   } finally {
     server.close();
   }

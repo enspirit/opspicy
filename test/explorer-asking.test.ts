@@ -65,30 +65,37 @@ test('nothing is run of a suite that cannot be read, as the runner asked for tha
   assert.deepEqual(refusal(runAsked(withProblems(`${rename.file}: y`), { case: 'case-RenameBoard-examples-1' }, null)), [400, `The specification cannot be read, and nothing of it is run until it is: ${rename.file}: y`]);
 });
 
-test('runs are asked of the whole suite, or of one area by its anchor, in a mode: each operation with every case it has, those a condition gives among them', () => {
+test('runs are asked of the whole suite, or of an area, an operation or a case by its anchor, in a mode: each operation with the cases of it that are run, those a condition gives among them', () => {
   const planned = (asked: unknown, last: 'fast' | 'complete' | null): unknown => {
     const found = runsAsked(suite, asked, last);
-    return isTold(found) ? found : [found.mode, found.area ?? null, found.plan.map((one) => `${one.operation.name}: ${one.cases.length}`)];
+    return isTold(found) ? found : [found.mode, found.scope, found.plan.map((one) => `${one.operation.name}: ${one.cases.length} of ${one.all.length}`)];
   };
-  const all = ['CreateBoard: 3', 'Enter: 2', 'RenameBoard: 3', 'ListBoards: 2'];
-  assert.deepEqual(planned({}, null), ['fast', null, all]);
-  assert.deepEqual(planned({ mode: 'complete' }, 'fast'), ['complete', null, all]);
-  assert.deepEqual(planned({ area: 'area-boards' }, 'complete'), ['complete', 'boards', all]);
+  const all = ['CreateBoard: 3 of 3', 'Enter: 2 of 2', 'RenameBoard: 3 of 3', 'ListBoards: 2 of 2'];
+  assert.deepEqual(planned({}, null), ['fast', { of: 'suite' }, all]);
+  assert.deepEqual(planned({ mode: 'complete' }, 'fast'), ['complete', { of: 'suite' }, all]);
+  assert.deepEqual(planned({ area: 'area-boards' }, 'complete'), ['complete', { of: 'area', area: 'boards' }, all]);
+  assert.deepEqual(planned({ operation: 'op-RenameBoard' }, null), ['fast', { of: 'operation', operation: 'RenameBoard' }, ['RenameBoard: 3 of 3']]);
+  assert.deepEqual(planned({ case: 'case-CreateBoard-ReqPre-1-violated', mode: 'complete' }, null), ['complete', { of: 'case', operation: 'CreateBoard', kase: 'called as visitor' }, ['CreateBoard: 1 of 3']]);
   const found = runsAsked(suite, { area: 'area-boards', mode: 'fast' }, null);
   assert.ok(!isTold(found));
   assert.deepEqual(found.plan[0]!.cases.map((kase) => [kase.name, kase.generated]), [['CreateBoard/examples/1', false], ['CreateBoard/counterexamples/1', false], ['CreateBoard/ReqPre/1/violated', true]]);
 });
 
-test('what is not asked as runs, names no area that has a case, or is asked of a suite that cannot be read, is refused with why', () => {
-  const how = 'Runs are asked as { area, mode }: the anchor of an area, or none for the whole suite, and "fast" or "complete".';
+test('what is not asked as runs, names nothing the suite has, or is asked of a suite that cannot be read, is refused with why', () => {
+  const how = 'Runs are asked as { area, mode }, { operation, mode } or { case, mode }: the anchor of an area, of an operation or of a case, or none of them for the whole suite, and "fast" or "complete".';
   const cases: [Suite, unknown, [number, string]][] = [
     [suite, { mode: 'slow' }, [400, how]],
     [suite, { area: 7 }, [400, how]],
+    [suite, { area: 'area-boards', operation: 'op-Enter' }, [400, how]],
+    [suite, { operation: 'op-Enter', case: 'case-Enter-examples-1' }, [400, how]],
     [suite, { area: 'boards' }, [404, 'The specification has no area at "boards".']],
     [suite, { area: 'area-nowhere' }, [404, 'The specification has no area at "area-nowhere".']],
     [suite, { area: 'area-_shared' }, [404, 'The area "_shared" has no case to run.']],
+    [suite, { operation: 'op-Nothing' }, [404, 'The specification has no operation at "op-Nothing".']],
+    [suite, { case: 'case-Nothing-examples-1' }, [404, 'The specification has no case at "case-Nothing-examples-1".']],
     [{ ...suite, operations: [] }, {}, [404, 'The specification has no case to run.']],
     [withProblems('boards/operations/Enter.yml: no agent', 'another'), { area: 'area-boards' }, [400, 'The specification cannot be read, and nothing of it is run until it is: boards/operations/Enter.yml: no agent (and 1 more)']],
+    [withProblems('boards/operations/Enter.yml: no agent'), { operation: 'op-CreateBoard' }, [400, 'The specification cannot be read, and nothing of it is run until it is: boards/operations/Enter.yml: no agent']],
   ];
   for (const [said, asked, expected] of cases) assert.deepEqual(refusal(runsAsked(said, asked, null)), expected, JSON.stringify(asked));
 });

@@ -8,12 +8,13 @@
 // it is read again whenever its files are no longer what they were (afresh.ts). Nothing told
 // here holds what an actor signs in with: a sign-in is neither logged nor answered, and what a
 // run tells is told without what the world holds (telling.ts, masking.ts).
-import { lstatSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Configuration } from '../configuration.ts';
 import { namesOf } from '../files.ts';
 import { gapsOf } from '../planning.ts';
-import { reportOf } from '../report-file.ts';
+import { parseReport, reportOf } from '../report-file.ts';
+import type { Report, RunFacts } from '../report-file.ts';
 import type { Ran } from '../report.ts';
 import { meaningOf } from '../meaning.ts';
 import { addressed, queryOf } from '../notation.ts';
@@ -25,10 +26,10 @@ import { browserOf } from '../world.ts';
 import { suiteAt } from './afresh.ts';
 import { idOf } from './wiki.ts';
 import { callAsked, isTold, refused, runAsked, runsAsked } from './asking.ts';
-import type { Told } from './asking.ts';
+import type { Scope, Told } from './asking.ts';
 import { secretsOf } from './masking.ts';
 import { amongOf, ranOf } from './telling.ts';
-import type { Mode } from './telling.ts';
+import type { Mode, Ran as RanTold } from './telling.ts';
 
 export type { Told } from './asking.ts';
 export type { Mode } from './telling.ts';
@@ -87,17 +88,81 @@ export async function run(bench: Bench, asked: unknown): Promise<Told> {
   if (isTold(reach)) return reach;
   try {
     const outcome = await runCase(reach, suite.model, meaningOf(suite.types, namesOf(suite.model)), found.operation, found.kase, { run: process.pid, n: made++, listening: true });
-    return { status: 200, body: ranOf(found.operation, outcome, found.mode, secretsOf(suite.model)) };
+    const told = ranOf(found.operation, outcome, found.mode, secretsOf(suite.model));
+    keptOf(bench).set(idOf('case', found.kase.name), told);
+    return { status: 200, body: told };
   } finally {
     await reach.database?.end();
   }
 }
 
+/**
+ * What the last run of each case told, whole: its call, its answer, what did not hold and its
+ * log. A run of many cases tells each in a line, and keeps the rest here, for the page to ask for
+ * the case it opens. Kept for as long as the server runs, by the suite it is of, and nowhere else:
+ * a log holds what the system answered.
+ */
+const KEPT = new Map<string, Map<string, RanTold>>();
+function keptOf(bench: Bench): Map<string, RanTold> {
+  const kept = KEPT.get(bench.root) ?? new Map<string, RanTold>();
+  KEPT.set(bench.root, kept);
+  return kept;
+}
+
+/**
+ * What the last run of a case told, by its anchor: of one that was run alone or among others,
+ * since this server started. Of one it did not run it keeps nothing, and says so as `null`: that
+ * is an answer and no failure, and a page that asks of each case it opens is told so quietly.
+ */
+export function ran(bench: Bench, ref: string | null): Told {
+  if (!ref) return refused(400, 'What a run told is asked by the anchor of its case: ?case=case-CreateBoard-examples-1.');
+  return { status: 200, body: keptOf(bench).get(ref) ?? null };
+}
+
+/** The report a run is added to, when there is one that reads. */
+function reportBefore(file: string): Report | null {
+  try {
+    return parseReport(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** A run in words, as a report says what was asked of it. */
+const asked = (scope: Scope): string[] => (scope.of === 'suite' ? [] : scope.of === 'area' ? [`area ${scope.area}`] : scope.of === 'operation' ? [`operation ${scope.operation}`] : [`operation ${scope.operation}, case "${scope.kase}"`]);
+
+/**
+ * The report after a run. A run of the whole suite is the report, as the runner writes it. A run
+ * of less is added to the report there was: each operation it ran takes the place of what the
+ * report said of it, and a case run alone the place of that case, so that what was run before is
+ * still told. Such a report is of several runs: it says so, unless it was one of the whole suite,
+ * which it still is.
+ */
+export function reportAfter(before: Report | null, ran: Ran[], facts: RunFacts, scope: Scope): Report {
+  const now = reportOf(ran, { ...facts, narrowed: asked(scope) });
+  if (scope.of === 'suite' || !before) return now;
+  const operations = before.operations.map((one) => ({ ...one, cases: [...one.cases] }));
+  for (const run of now.operations) {
+    const at = operations.findIndex((one) => one.file === run.file);
+    if (at < 0) operations.push(run);
+    else if (scope.of !== 'case') operations[at] = run;
+    else {
+      const was = operations[at]!;
+      for (const kase of run.cases) {
+        const same = was.cases.findIndex((one) => one.kind === kase.kind && one.when === kase.when && one.generated === kase.generated);
+        if (same < 0) was.cases.push(kase);
+        else was.cases[same] = kase;
+      }
+    }
+  }
+  return { ...now, narrowed: before.narrowed.length ? ['several runs from the explorer'] : [], operations };
+}
+
 /** The report of a run, in its file: written beside and put in its place, so that who reads it meanwhile reads a whole one. What kept it from being written is said. */
-function reported(file: string, ran: Ran[], facts: Parameters<typeof reportOf>[1]): { report: string } | { report: null; unwritten: string } {
+function reported(file: string, ran: Ran[], facts: RunFacts, scope: Scope): { report: string } | { report: null; unwritten: string } {
   const beside = `${file}.${process.pid}.part`;
   try {
-    writeFileSync(beside, JSON.stringify(reportOf(ran, facts), null, 2) + '\n');
+    writeFileSync(beside, JSON.stringify(reportAfter(reportBefore(file), ran, facts, scope), null, 2) + '\n');
     renameSync(beside, file);
     return { report: file };
   } catch (error) {
@@ -108,11 +173,13 @@ function reported(file: string, ran: Ran[], facts: Parameters<typeof reportOf>[1
 }
 
 /**
- * Runs every case of the suite, or of one area, and tells each as it is run. What is told, a
- * message at a time: `started`, with what is to be run; `running`, a case, before it is; `ran`,
- * the same case, with its result and what did not hold; `ended`, with the counts. A run that
- * ended is written as the report of the explorer, when it has one, as the runner writes it: its
- * pages then tell that run. One that whoever asked did not wait for stops, and writes none.
+ * Runs every case of the suite, of one area or of one operation, or one case, and tells each as
+ * it is run. What is told, a message at a time: `started`, with what is to be run; `running`, a
+ * case, before it is; `ran`, the same case, with its result and what did not hold; `ended`, with
+ * the counts. The whole telling of each case, its log among it, is kept for the page to ask for
+ * (`ran`). A run that ended is written to the report of the explorer, when it has one: the whole
+ * suite as the runner writes it, less than that added to what the report told. Its pages then
+ * tell that run. One that whoever asked did not wait for stops, and writes nothing.
  */
 export async function runs(bench: Bench, asked: unknown): Promise<Told | Streamed> {
   const suite = suiteAt(bench.root);
@@ -122,7 +189,8 @@ export async function runs(bench: Bench, asked: unknown): Promise<Told | Streame
   if (found.mode === 'complete' && !completes(suite, bench.config)) return refused(400, 'The complete run reads what the database shows of the state, and the configuration names no database to read it from.');
   const reach = await reachOf(suite, bench.config, found.mode === 'fast').catch((error: unknown) => (error instanceof NotStarted ? refused(503, error.message) : Promise.reject(error)));
   if (isTold(reach)) return reach;
-  const { mode, area, plan } = found;
+  const { mode, scope, plan } = found;
+  const kept = keptOf(bench);
   const [meaning, secrets] = [meaningOf(suite.types, namesOf(suite.model)), secretsOf(suite.model)];
   const stream: Streamed['stream'] = async (say, gone) => {
     const started = Date.now();
@@ -133,25 +201,26 @@ export async function runs(bench: Bench, asked: unknown): Promise<Told | Streame
       say({
         is: 'started',
         mode,
-        ...(area === undefined ? {} : { area: idOf('area', area) }),
+        ...(scope.of === 'area' ? { area: idOf('area', scope.area) } : {}),
         cases: plan.reduce((sum, one) => sum + one.cases.length, 0),
         operations: plan.map(({ operation, cases }) => ({ ref: idOf('op', operation.name), name: operation.name, cases: cases.map((kase) => idOf('case', kase.name)) })),
       });
-      for (const { operation, cases } of plan) {
+      for (const { operation, cases, all } of plan) {
         const outcomes = [];
         for (const kase of cases) {
           if ((stopped = gone())) break;
           say({ is: 'running', ref: idOf('case', kase.name) });
           const outcome = await runCase(reach, suite.model, meaning, operation, kase, { run: process.pid, n: made++, listening: true });
-          const told = amongOf(operation, outcome, mode, secrets);
+          const told = ranOf(operation, outcome, mode, secrets);
+          kept.set(idOf('case', kase.name), told);
           counts[told.result] += 1;
           outcomes.push(outcome);
-          say({ is: 'ran', ...told });
+          say({ is: 'ran', ...amongOf(operation, kase, told) });
         }
         if (stopped) break;
-        ran.push({ operation, outcomes, gaps: gapsOf(operation, cases) });
+        ran.push({ operation, outcomes, gaps: gapsOf(operation, all) });
       }
-      const written = !stopped && bench.report ? reported(bench.report, ran, { when: new Date(started).toISOString(), narrowed: area === undefined ? [] : [`area ${area}`], fast: mode === 'fast', stopped: false }) : { report: null };
+      const written = !stopped && bench.report ? reported(bench.report, ran, { when: new Date(started).toISOString(), narrowed: [], fast: mode === 'fast', stopped: false }, scope) : { report: null };
       say({ is: 'ended', passed: counts.passed, failed: counts.failed, errors: counts.error, seconds: (Date.now() - started) / 1000, stopped, ...written });
     } finally {
       await reach.database?.end();

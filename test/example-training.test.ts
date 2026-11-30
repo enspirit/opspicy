@@ -71,8 +71,11 @@ test('every case of the suite is run from /spec/, told as it is run, against a s
   assert.deepEqual([ended.is, ended.passed, ended.failed, ended.errors, ended.stopped, typeof ended.report], ['ended', 23, 1, 0, false, 'string']);
   // The pages of the explorer tell that run from then on.
   assert.match((await ask('GET', '/spec/')).text, /<div class="tile "><b>24<\/b><span>cases run<\/span><\/div>/);
-  // One area, and one case alone, are asked the same way.
+  // One area, one operation and one case alone are asked the same way, and what a case told is kept to be asked for.
   assert.deepEqual(linesOf((await ask('POST', '/spec/api/runs', { area: 'area-members' })).text).at(-1)!.passed, 6);
+  assert.deepEqual(linesOf((await ask('POST', '/spec/api/runs', { operation: 'op-AddExpense' })).text).at(-1)!.failed, 1);
+  const kept = (await ask('GET', '/spec/api/ran?case=case-AddExpense-examples-2')).json();
+  assert.deepEqual([kept.result, kept.request.method, kept.answer.status, kept.log.some((line: string) => line.includes('the balances still sum to zero'))], ['failed', 'POST', 201, true]);
   assert.equal((await ask('POST', '/spec/api/run', { case: 'case-SettleUp-examples-1' })).json().result, 'passed');
 
   // Twenty-four cases were run, each from a seed: the app was put in none of them.

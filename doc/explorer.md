@@ -101,7 +101,7 @@ The Tests page has a panel that runs every case of the suite, and the tests page
 
 Served, the panel says what a run does to the database, as the panel of one case does, and asks the server, which tells each case as it is run ([the messages](#what-a-run-of-many-cases-tells)). While it does, the panel shows how far the run is, in a bar and in words (`7 of 24 run · 6 passed · 1 failed`), the case that is being run, and each case that did not pass as soon as it has not, leading to it and to the clause that did not hold. **Stop** leaves the run: the server ends the case it had begun, and runs no other. At the end the panel says the result (`✗ 1 failed, 23 passed`), the time and the mode.
 
-A run that ended is written as the report of the explorer, where it was served with `--report=`: the panel then offers to show it on every page, which reads the document again. A run that was stopped writes none, and where no report was given the run is told and nothing keeps it. What decides the words is in [`running.js`](../src/explorer/script/running.js), and the panel in [`runs.js`](../src/explorer/script/runs.js).
+A run that ended is written to the report of the explorer, where it was served with `--report=`: the panel then offers to show it on every page, which reads the document again. The whole suite is the report, as the runner writes it. An area, an operation or a case alone is put into the report there was, in place of what it told of the same cases: the rest of it stands. A run that was stopped writes none, and where no report was given the run is told and nothing keeps it. What decides the words is in [`running.js`](../src/explorer/script/running.js), and the panel in [`runs.js`](../src/explorer/script/runs.js).
 
 ## Served with `--api`
 
@@ -111,7 +111,8 @@ A file cannot run a suite. Served with `--api`, the explorer is also the runner,
 | --- | --- | --- |
 | `GET /api/health` | nothing | `{name, version, target, protected, modes, mode}`: the specification, the origin of the system, whether its database is somebody's, the runs that can be made, and the one a run takes when none is asked: that of the last run, the fast one when there was none. |
 | `POST /api/run` | `{case, mode}`: the anchor of a case, `case-CreateBoard-examples-1`; `mode` may be left out | `{result, mode, seconds, background, request, answer, failed, log}`: `passed`, `failed` or `error`; the Background whose seed was installed; the call of the case and what it was answered; each thing that did not hold as `{ref, says}`, `ref` being the anchor of the clause it is said of, when it is said of one, and `says` what a report keeps: the suite's words, nothing of what was seen; and the whole log of the run, a line each, as the runner writes it at `LOG_LEVEL=TRACE`. |
-| `POST /api/runs` | `{area, mode}`: the anchor of an area, `area-boards`, or none for the whole suite; `mode` may be left out | Every case that names, one after the other, told as it is run: [a line of JSON for each message](#what-a-run-of-many-cases-tells), `application/x-ndjson`. What keeps the run from starting is a refusal, as JSON, as for one case. |
+| `POST /api/runs` | `{area, mode}`, `{operation, mode}` or `{case, mode}`: the anchor of an area, `area-boards`, of an operation, `op-CreateBoard`, or of a case, or none of them for the whole suite; `mode` may be left out | Every case that names, one after the other, told as it is run: [a line of JSON for each message](#what-a-run-of-many-cases-tells), `application/x-ndjson`. What keeps the run from starting is a refusal, as JSON, as for one case. |
+| `GET /api/ran?case=` | the anchor of a case | What the last run of that case told, as `POST /api/run` answers it: the server keeps it of each case it ran since it started, alone or among others. `null` for a case it did not run. |
 | `POST /api/call` | `{operation, input, actor}`: the anchor of an operation, `op-CreateBoard`; `actor` may be left out, and is then the first of the world who is its agent | `{status, seconds, body, actor}`: the operation called once, by that actor signed in, the route filled from the input. No Background is set. |
 | `PUT /api/review` | the review, as Markdown | `{path}`: the file written, `review.md` beside `specification/`, which holds nothing it does not read. A megabyte at most, and never through a link or onto a directory of that name. |
 
@@ -123,9 +124,9 @@ A refusal is `{refused}`, a sentence saying why, whatever its status: 400 for wh
 
 | `is` | With | Said |
 | --- | --- | --- |
-| `started` | `mode`, `area` when one was asked, `cases`, and `operations`: each `{ref, name, cases}`, the anchors of its cases in the order they are run | Once, first: what is to be run. |
+| `started` | `mode`, `area` when an area was asked, `cases`, and `operations`: each `{ref, name, cases}`, the anchors of its cases in the order they are run | Once, first: what is to be run. |
 | `running` | `ref`, the anchor of a case | Before each case. |
-| `ran` | `ref`, `operation`, `result` (`passed`, `failed` or `error`), `seconds`, and `failed`: each thing that did not hold as `{ref, says}`, as for one case | After each case. Its call, its answer and its log are told when it is run alone. |
+| `ran` | `ref`, `operation`, `result` (`passed`, `failed` or `error`), `seconds`, and `failed`: each thing that did not hold as `{ref, says}`, as for one case | After each case. Its call, its answer and its log are kept, and told when they are asked for: `GET /api/ran`. |
 | `ended` | `passed`, `failed`, `errors`, `seconds`, `stopped`, and `report`: the file the run was written to, or `null`, then with `unwritten` when a file was given and could not be written | Once, last. |
 
 The page speaks back by staying or leaving: a run whose asker closed the connection stops before its next case, and writes no report. A server that fails while it tells ends on a line that is a refusal, `{refused}`.

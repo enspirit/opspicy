@@ -9,7 +9,7 @@
 // refused to a host that is not this machine, wherever the server is offered on this machine only.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { call, health, isStreamed, review, run, runs } from './api.ts';
+import { call, health, isStreamed, ran, review, run, runs } from './api.ts';
 import type { Bench, Streamed, Told } from './api.ts';
 import { isLoopback, ownPage } from './machine.ts';
 import { documentKept } from './site.ts';
@@ -91,6 +91,7 @@ function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promis
     if (!ownPage(request.headers.host, request.headers.origin)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
     const asked = `${request.method} ${path}`;
     if (asked === 'GET /api/health') return health(bench);
+    if (asked === 'GET /api/ran') return ran(bench, new URL(request.url ?? '/', 'http://x').searchParams.get('case'));
     if (asked === 'PUT /api/review') return written(bench, await bodyOf(request));
     const work = { 'POST /api/run': run, 'POST /api/runs': runs, 'POST /api/call': call }[asked];
     if (!work) return refused(404, `The API has no ${asked}.`);

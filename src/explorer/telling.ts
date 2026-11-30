@@ -61,8 +61,5 @@ export function ranOf(operation: Operation, outcome: Outcome, mode: Mode, secret
   return { result: resultOf(kept), mode, seconds: outcome.ms / 1000, background: outcome.kase.given.seed, request, answer: call ? { status: call.status, body: call.body } : null, failed: failures([...operation.clauses, ...outcome.kase.and], kept), log };
 }
 
-/** What a run decided of one case among many, as the page is told it while the others run. */
-export function amongOf(operation: Operation, outcome: Outcome, mode: Mode, secrets: Secrets): RanAmong {
-  const { result, seconds, failed } = ranOf(operation, outcome, mode, secrets);
-  return { ref: idOf('case', outcome.kase.name), operation: operation.name, result, seconds, failed };
-}
+/** What a run decided of one case among many, as the page is told it while the others run: of the whole telling of that case, what says how it went. */
+export const amongOf = (operation: Operation, kase: Outcome['kase'], told: Ran): RanAmong => ({ ref: idOf('case', kase.name), operation: operation.name, result: told.result, seconds: told.seconds, failed: told.failed });
