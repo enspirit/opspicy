@@ -334,6 +334,7 @@ function operationHtml(operation) {
     <button type="button" class="operation-head" data-open="${operation.name}" aria-expanded="${operation.name === active}"><code>${operation.name}</code><span class="first">${esc(first)}</span><span class="pill ${how}"${late(`pill/${operation.name}`, how === 'no')}>${word}</span></button>
     <div class="operation-body">
       <p>${esc(operation.description)}</p>
+      ${specification ? `<p class="in-spec"><a href="${esc(specification)}#op-${operation.name}">Read it in the specification →</a></p>` : ''}
       <p class="entry"><code>${esc(operation.entry)}</code> · by a ${operation.agent}${operation.input ? ` · given <code>${operation.input}</code>` : ''}${operation.observes ? ' · an observation: it changes nothing' : ''}</p>
       <h4>Before <small>${of}</small></h4>
       <ul class="clauses">${pre.map((clause) => clauseHtml(clause, operation.name)).join('')}</ul>
@@ -421,6 +422,9 @@ function transitionHtml(call) {
 }
 
 // ---------------------------------------------------------------------------------- the page
+
+/** Where the specification is read, when something serves it beside the splitter: each operation then leads to its page there. */
+let specification = null;
 
 /** The operations as they stand now, and what of the app follows them: which buttons are held back. */
 function renderLive() {
@@ -559,6 +563,8 @@ addEventListener('keydown', (event) => {
 });
 setFormal(remembered());
 
+specification = (await ask('GET', '/ui/links.json')).body?.specification ?? null;
+if (specification) Object.assign($('#spec'), { href: specification, hidden: false });
 state = await observed();
 // What was asked before the page was left is taken up, as long as the state is still the one it led to.
 const left = kept();

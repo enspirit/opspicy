@@ -6,7 +6,9 @@
 //   node example/splitter.ts [port]     listens on 4000, or on the port given
 //
 // At its front door it gives a page to use it by (ui/): the app a member has in hand and, beside
-// it, the operations it is made of, each decided on the state as the page is used.
+// it, the operations it is made of, each decided on the state as the page is used. The page asks
+// what is beside it, so the splitter may be served under a path of a larger site: training.ts
+// does, with the explorer of its suite beside it.
 //
 // Amounts are in cents. An amount that does not split evenly leaves cents over: the first of those
 // who share it owe one more each, so that what is owed is what was paid.
@@ -57,9 +59,10 @@ const isAmount = (value: unknown): value is number => Number.isInteger(value) &&
 /**
  * The splitter: started on the port given, or on one of its own, it tells its origin and how many
  * times it was put back in a seed. It does what its suite says, unless it is started `faulty`: it
- * then has its one fault.
+ * then has its one fault. Told where its `specification` is read, an address its page leads to,
+ * it tells its page, which leads there: training.ts serves both, and says so.
  */
-export async function splitter(port = 0, { faulty = false }: { faulty?: boolean } = {}): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
+export async function splitter(port = 0, { faulty = false, specification }: { faulty?: boolean; specification?: string } = {}): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
   let expenses: Expense[] = [];
   let balances: Record<string, number> = {};
   let seeds = 0;
@@ -149,7 +152,10 @@ export async function splitter(port = 0, { faulty = false }: { faulty?: boolean 
   };
 
   const server: Server = createServer((request, response) => {
-    const page = request.method === 'GET' ? PAGE[new URL(request.url ?? '/', 'http://x').pathname] : undefined;
+    const { pathname } = new URL(request.url ?? '/', 'http://x');
+    // What the page leads to beside itself: the specification, where something serves it; nothing otherwise.
+    if (request.method === 'GET' && pathname === '/ui/links.json') return void response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ specification: specification ?? null }));
+    const page = request.method === 'GET' ? PAGE[pathname] : undefined;
     if (page) return void response.writeHead(200, { 'content-type': page[1], 'cache-control': 'no-store' }).end(readFileSync(new URL(`ui/${page[0]}`, import.meta.url)));
     answer(request).then(([status, body, headers]) => response.writeHead(status, { ...CORS, 'content-type': 'application/json', ...headers }).end(body === null ? undefined : JSON.stringify(body)));
   });

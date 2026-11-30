@@ -38,7 +38,8 @@
     "test:package": "node --test --test-reporter=spec \"test/package/*.test.ts\"",
     "build": "node build.ts",
     "prepack": "npm run build",
-    "example": "node example/splitter.ts"
+    "example": "node example/splitter.ts",
+    "training": "node example/training.ts"
   },
   "dependencies": {
     "@enspirit/elo": "1.2.4",

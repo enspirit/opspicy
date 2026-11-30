@@ -239,6 +239,12 @@ $('.tabs').addEventListener('click', (event) => {
     $(`#${tab.dataset.tab}`).hidden = tab !== chosen;
   }
 });
+// Where something serves the specification beside the splitter, a third way leads there.
+const links = await fetch('ui/links.json').then((answer) => answer.json()).catch(() => ({}));
+if (links.specification) {
+  $('.cta').insertAdjacentHTML('beforeend', `<a class="go" href="${esc(links.specification)}">Towards the specification →<small>The suite, as its explorer shows it, with its cases, to run.</small></a>`);
+  $('.to').insertAdjacentHTML('beforeend', ` · To <a href="${esc(links.specification)}">the specification</a>`);
+}
 document.documentElement.classList.add('ready');
 </script>
 </body>

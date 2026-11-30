@@ -54,8 +54,11 @@ small{font-size:.86em;color:var(--muted)}
 .modes button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
 /* What the page shows is explained on a page of its own, which a user has as an analyst does: the page is there to learn by. */
 #about{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);text-decoration:none;white-space:nowrap}
+#spec{padding:5px 13px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);text-decoration:none;white-space:nowrap}
+#spec[hidden]{display:none}
+#spec:hover,#about:hover{background:var(--hover)}
+.in-spec{font-size:.86rem;margin-top:3px}.in-spec a{color:var(--accent)}
 #about b{display:inline-grid;place-items:center;width:1.35em;height:1.35em;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.78em}
-#about:hover{background:var(--hover)}
 
 main{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);padding-top:10px}
 @media (min-width:760px){main{grid-template-columns:repeat(2,minmax(0,1fr))}#col-state{grid-column:1/-1}}
@@ -161,7 +164,7 @@ button.go[data-late].against:not(:disabled){animation-name:late-go}
 @media (prefers-reduced-motion:reduce){[data-late],[data-late]>*{animation:none!important}}
 
 /* A user has the app alone: no operation is named, and nothing is asked against the rules. */
-[data-mode=user] :is(#col-operations,#col-state,.operation-tag,.switch,#formal,#col-app>header){display:none}
+[data-mode=user] :is(#col-operations,#col-state,#spec,.operation-tag,.switch,#formal,#col-app>header){display:none}
 [data-mode=user] main{grid-template-columns:minmax(0,460px);justify-content:center;padding-top:22px}
 
 /* What was asked is read two ways, a tab each: as transitions of the state, and as what went over the wire. */
@@ -200,6 +203,7 @@ button.go[data-late].against:not(:disabled){animation-name:late-go}
     <button type="button" id="formal" aria-pressed="false" aria-keyshortcuts="d" title="Show or hide the formaldef of every clause"><b>ƒ</b> Formaldefs <kbd>d</kbd></button>
     <label class="switch" title="The page stops holding back what the rules are against: it asks, and the splitter decides."><input type="checkbox" id="anyway" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"><span>Ask anyway</span></label>
     <a id="about" href="about" title="What such a system is, explained with a schema: a black box, its state, what observes it, and its operations."><b>?</b> The concepts</a>
+    <a id="spec" class="out" hidden title="The specification of the splitter, as its explorer shows it: every operation, its cases, and what runs them.">The specification →</a>
     <button type="button" id="seed" title="Puts the splitter back where it starts, whatever was done: a group that spent nothing, everybody square, and nobody signed in.">Start over</button>
   </div>
 </header>
