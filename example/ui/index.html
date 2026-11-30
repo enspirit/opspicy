@@ -1,0 +1,231 @@
+<!doctype html>
+<!--
+  The page of the splitter: what a member has in hand, and beside it what the splitter is made of.
+  On the left an app as any other: sign in, add an expense, take one back, settle up, read the
+  balances. In the middle its specification: its operations, each with what it demands before and
+  promises after, decided as the page is used. On the right the state, the rule it must always satisfy, and every call as
+  a transition from one state to the next, or as a refusal that left it where it was.
+
+  It has two modes. A user has the app and nothing else, with what it answers said as an app
+  says it: the page opens so. An analyst has the whole of it. What a user does is judged and written down all the
+  same: it is there to read when the page is turned to the analyst.
+
+  It is served by the splitter (../splitter.ts) at its front door, and fetches nothing else:
+  operations.js says the operations, app.js is what the page does.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splitter</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#110e25);--side:light-dark(#fbf1de,#0b091b);--ink:light-dark(#110e25,#fff6e5);--muted:light-dark(#5d5a6c,#b3adb0);
+--link:light-dark(#3348c0,#b4c7fd);--code:light-dark(rgba(17,14,37,.05),rgba(255,246,229,.07));--hover:light-dark(rgba(17,14,37,.07),rgba(255,246,229,.1));
+--rule:light-dark(rgba(17,14,37,.12),rgba(255,246,229,.14));--panel:light-dark(#fff,#1a1731);
+--ok:light-dark(#0b7a62,#18bf97);--ko:light-dark(#c2391e,#ff9b85);--warn:light-dark(#9a5200,#f7c27a);
+--ok-bg:light-dark(#e2f4ee,#12332e);--bad:light-dark(#fbe3d6,#3b1f1a);--run:light-dark(#e6ecff,#1d2347);--note:light-dark(#fff3a8,#3a3413);
+--accent:light-dark(#3348c0,#728dee);--on-accent:#fff;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{font:15px/1.45 var(--sans);background:var(--bg);color:var(--ink)}
+body{margin:0;padding:0 20px 40px}
+h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0;padding:0}
+ul,ol{list-style:none}
+code,.mono{font-family:var(--mono);font-size:.9em}
+button,input,select{font:inherit;color:inherit}
+small{font-size:.86em;color:var(--muted)}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:16px 0 10px;border-bottom:1px solid var(--rule)}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;flex:1 1 300px}
+.brand h1{font-size:1.35rem;letter-spacing:-.01em}
+.brand p{color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.switch{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+.switch input{width:16px;height:16px;accent-color:var(--ko);margin:0}
+#formal{display:inline-flex;align-items:center;gap:7px;border-radius:999px;background:transparent;padding:5px 13px;white-space:nowrap}
+#formal:hover{background:var(--hover)}
+#formal b{font:italic 400 1.15rem/1 Georgia,"Times New Roman",serif}
+#formal kbd{font:.72rem var(--mono);padding:0 5px;border:1px solid var(--rule);border-radius:4px;color:var(--muted)}
+#formal[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#formal[aria-pressed=true] kbd{color:inherit;border-color:currentColor;opacity:.7}
+.modes{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.modes button{border:0;border-radius:0;background:none;padding:6px 12px}
+.modes button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
+/* What the page shows is explained on a page of its own, which a user has as an analyst does: the page is there to learn by. */
+#about{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);text-decoration:none;white-space:nowrap}
+#about b{display:inline-grid;place-items:center;width:1.35em;height:1.35em;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.78em}
+#about:hover{background:var(--hover)}
+
+main{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);padding-top:10px}
+@media (min-width:760px){main{grid-template-columns:repeat(2,minmax(0,1fr))}#col-state{grid-column:1/-1}}
+@media (min-width:1180px){main{grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr) minmax(0,1fr)}#col-state{grid-column:auto}}
+.col>header{padding:8px 0 10px}
+.col>header+*{margin-bottom:8px}
+.col h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em}
+.col>header p{color:var(--muted);font-size:.9rem}
+.chip{display:inline-block;padding:0 7px;border-radius:999px;background:var(--run);font:600 .82rem/1.6 var(--mono);vertical-align:1px}
+
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.card h3{font-size:1rem}
+.operation-tag{color:var(--muted);font-size:.78rem;white-space:nowrap}
+[data-verb]{transition:border-color .12s,box-shadow .12s}
+/* An analyst chooses an operation by its section of the app: a click, or entering its form. The one chosen is marked, as its operation is. */
+[data-mode=analyst] #app [data-verb]{cursor:pointer}
+[data-mode=analyst] #app .card.shown{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+[data-mode=analyst] #app li.shown{background:var(--run)}
+/* A button held back lets the click through to its section, which says why. */
+[data-mode=analyst] #app button[data-do]:disabled{pointer-events:none}
+
+label.field{display:block;margin:8px 0}
+label.field>span{display:block;font-size:.84rem;color:var(--muted);margin-bottom:2px}
+input[type=text],input[type=password],select{width:100%;padding:7px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:10px}.row>*{flex:1 1 0;min-width:0}
+.checks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0}
+.checks legend{font-size:.84rem;color:var(--muted);padding:0;margin-bottom:2px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.checks label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.checks .outside{color:var(--ko)}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--rule);background:var(--panel);padding:7px 13px}
+button:hover{background:var(--hover)}
+button.go{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+button.go:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+/* A call the rules are against, which is asked all the same. */
+button.against:not(:disabled){background:var(--bad);border-color:var(--ko);color:var(--ko)}
+button.sm{padding:3px 10px;font-size:.88rem;white-space:nowrap;flex:none}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.fill{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule);font-size:.88rem;color:var(--muted)}
+
+.who-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
+.said{padding:7px 12px;border-radius:8px;margin-bottom:12px;font-size:.92rem;background:var(--ok-bg);color:var(--ok)}
+.said.no{background:var(--bad);color:var(--ko)}
+.list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;margin:0 -8px;border-top:1px solid var(--rule)}
+.list li:first-child{border-top:0}
+.list .what{min-width:0}
+.list .what b{font-weight:600}
+.amt{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:.92em}
+.pos{color:var(--ok)}.neg{color:var(--ko)}
+.balances li>.amt{margin-left:auto}
+.balances .me{font-weight:600}
+.empty{color:var(--muted);font-style:italic}
+
+.operation{background:var(--panel);border:1px solid var(--rule);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.operation.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.operation-head{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:9px 14px}
+.operation-head code{font-weight:700;font-size:.98rem}
+.operation-head .first{color:var(--muted);font-size:.86rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 0}
+.operation.active .operation-head .first{visibility:hidden}
+.pill{margin-left:auto;flex:none;padding:0 8px;border-radius:999px;font-size:.78rem;line-height:1.7;white-space:nowrap}
+.pill.yes{background:var(--ok-bg);color:var(--ok)}.pill.no{background:var(--bad);color:var(--ko)}.pill.wait{background:var(--code);color:var(--muted)}
+.operation-body{display:none;padding:0 14px 12px}
+.operation.active .operation-body{display:block}
+.operation-body .entry{color:var(--muted);font-size:.86rem;margin-top:3px}
+.operation-body h4{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;margin:12px 0 4px}
+.operation-body h4 small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}
+.clauses li{display:grid;grid-template-columns:1.1em 4.2em minmax(0,1fr);gap:0 6px;padding:3px 0;align-items:baseline}
+.clauses .kind{font:600 .72rem var(--mono);color:var(--muted)}
+/* A clause is read by its sentence. Its formaldef is folded until the button of the page asks for every one, as in the explorer of a suite. */
+.clauses .formal{display:none;grid-column:3;color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+body.formal-all .clauses .formal{display:block}
+.mark{font-weight:700;text-align:center}
+.holds>.mark{color:var(--ok)}.fails>.mark{color:var(--ko)}.told>.mark,.unknown>.mark,.none>.mark{color:var(--muted)}
+.clauses .fails .says{color:var(--ko)}
+.clauses .told .says::after{content:" (told: not decided here)";color:var(--muted);font-size:.84em}
+
+.vars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:baseline}
+.vars dt code{font-weight:700}
+.vars dd{font-family:var(--mono);font-size:.86rem;overflow-wrap:anywhere}
+.vars dd.untold{font-family:var(--sans);color:var(--muted);font-style:italic}
+.always{display:flex;align-items:baseline;gap:8px;margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--ok-bg)}
+.always.fails{background:var(--bad);color:var(--ko)}
+.always.unknown{background:var(--code);color:var(--muted)}
+.always code{margin-left:auto;white-space:nowrap}
+
+/* What says no does not turn red at once: it waits a moment, then turns smoothly, from what it would be if it said nothing.
+   The script says how far each turn is, `--late`, so that one goes on where it was when the page is written again.
+   The timing is said here, and the script knows its length. */
+[data-late]{--late-is:1.6s ease var(--late,0ms) both}
+@keyframes late-mark{0%,56%{color:var(--muted)}}
+@keyframes late-says{0%,56%{color:var(--ink)}}
+@keyframes late-pill{0%,56%{background:var(--code);color:var(--muted)}}
+@keyframes late-button{0%,56%{background:var(--panel);border-color:var(--rule);color:var(--ink)}}
+@keyframes late-go{0%,56%{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}}
+.clauses li[data-late]>.mark{animation:late-mark var(--late-is)}
+.clauses li[data-late]>.says{animation:late-says var(--late-is)}
+.pill[data-late]{animation:late-pill var(--late-is)}
+button[data-late].against:not(:disabled){animation:late-button var(--late-is)}
+button.go[data-late].against:not(:disabled){animation-name:late-go}
+@media (prefers-reduced-motion:reduce){[data-late],[data-late]>*{animation:none!important}}
+
+/* A user has the app alone: no operation is named, and nothing is asked against the rules. */
+[data-mode=user] :is(#col-operations,#col-state,.operation-tag,.switch,#formal,#col-app>header){display:none}
+[data-mode=user] main{grid-template-columns:minmax(0,460px);justify-content:center;padding-top:22px}
+
+/* What was asked is read two ways, a tab each: as transitions of the state, and as what went over the wire. */
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--rule);margin-bottom:6px}
+.tabs button{border:0;border-radius:0;background:none;padding:0 0 6px;margin-bottom:-1px;border-bottom:2px solid transparent;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.tabs button:hover{background:none;color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+#log>li,#exchanges>li{border-left:3px solid var(--rule);padding:6px 0 8px 12px;margin-bottom:10px}
+#exchanges>li.accepted{border-color:var(--ok)}#exchanges>li.refused{border-color:var(--ko)}
+#exchanges>li.empty{border:0;padding-left:0}
+.x-io{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:0 8px;align-items:baseline;margin-top:4px}
+.x-io>span{font:600 .72rem var(--mono);color:var(--muted)}
+.x-io pre{margin:0;padding:6px 9px;border-radius:8px;background:var(--code);font:.8rem/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.x-io .none{color:var(--muted);font-size:.84rem;font-style:italic}
+#log>li.accepted{border-color:var(--ok)}#log>li.refused{border-color:var(--ko)}#log>li.found{border-color:var(--ko);background:var(--bad);border-radius:0 8px 8px 0;padding-right:10px}
+#log>li.empty{border:0;padding-left:0}
+.t-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px}
+.t-head code{font-weight:700}
+.t-head .status{margin-left:auto;font:600 .82rem var(--mono)}
+.refused .status,.found .status{color:var(--ko)}
+.t-input{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere;margin:2px 0}
+.t-changes{font-family:var(--mono);font-size:.82rem}
+.t-judged{font-size:.88rem;margin-top:2px}
+.t-judged.ko{color:var(--ko)}
+.t-finding{color:var(--ko);font-weight:600;font-size:.9rem;margin-top:2px}
+</style>
+</head>
+<body data-mode="user">
+<header class="top">
+  <div class="brand"><h1>Splitter</h1><p>A group's shared expenses, and who owes whom.</p></div>
+  <div class="tools">
+    <div class="modes" role="group" aria-label="Who looks at the page">
+      <button type="button" data-mode-is="user" aria-pressed="true" title="The app, and nothing else.">User</button>
+      <button type="button" data-mode-is="analyst" aria-pressed="false" title="The app, its specification, the state and its transitions.">Analyst</button>
+    </div>
+    <button type="button" id="formal" aria-pressed="false" aria-keyshortcuts="d" title="Show or hide the formaldef of every clause"><b>ƒ</b> Formaldefs <kbd>d</kbd></button>
+    <label class="switch" title="The page stops holding back what the rules are against: it asks, and the splitter decides."><input type="checkbox" id="anyway" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"><span>Ask anyway</span></label>
+    <a id="about" href="/about" title="What such a system is, explained with a schema: a black box, its state, what observes it, and its operations."><b>?</b> The concepts</a>
+    <button type="button" id="seed" title="Puts the splitter back where it starts, whatever was done: a group that spent nothing, everybody square, and nobody signed in.">Start over</button>
+  </div>
+</header>
+<main>
+  <section class="col" id="col-app">
+    <header><h2>The app</h2><p>What a member has in hand.</p></header>
+    <div id="app"></div>
+  </section>
+  <section class="col" id="col-operations">
+    <header><h2>The specification</h2><p>Its operations: each verb of the app is one. What each demands before, and promises after.</p></header>
+    <div id="operations"></div>
+  </section>
+  <section class="col" id="col-state">
+    <header><h2>The state <span class="chip" id="at">S0</span></h2><p>What it keeps, and what must always be true of it.</p></header>
+    <div id="state"></div>
+    <header>
+      <div class="tabs" role="tablist" aria-label="What was asked of the splitter">
+        <button type="button" role="tab" id="tab-transitions" data-tab="transitions" aria-controls="log" aria-selected="true">The transitions</button>
+        <button type="button" role="tab" id="tab-exchanges" data-tab="exchanges" aria-controls="exchanges" aria-selected="false">The data exchanges</button>
+      </div>
+      <p id="tab-says">What was asked, and where it led.</p>
+    </header>
+    <ol id="log" role="tabpanel" aria-labelledby="tab-transitions"></ol>
+    <ol id="exchanges" role="tabpanel" aria-labelledby="tab-exchanges" hidden></ol>
+  </section>
+</main>
+<script type="module" src="/ui/app.js"></script>
+</body>
+</html>

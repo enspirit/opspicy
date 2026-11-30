@@ -5,6 +5,9 @@
 //
 //   node example/splitter.ts [port]     listens on 4000, or on the port given
 //
+// At its front door it gives a page to use it by (ui/): the app a member has in hand and, beside
+// it, the operations it is made of, each decided on the state as the page is used.
+//
 // Amounts are in cents. An amount that does not split evenly leaves cents over: the first of those
 // who share it owe one more each, so that what is owed is what was paid.
 //
@@ -17,6 +20,7 @@
 // system is.
 //
 // It lets any page call it, as a system that is called from an explorer opened as a file must.
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -31,6 +35,13 @@ interface Expense {
 
 const GROUP = ['ann', 'bob', 'cy'];
 const PASSWORDS: Record<string, string> = { ann: 'ann-s3cret', bob: 'bob-s3cret', cy: 'cy-s3cret' };
+/** The page, the one that explains it, and the two scripts they ask for: read when asked, so that one changed is the one given. */
+const PAGE: Record<string, [file: string, type: string]> = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/about': ['about.html', 'text/html; charset=utf-8'],
+  '/ui/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/ui/operations.js': ['operations.js', 'text/javascript; charset=utf-8'],
+};
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
 type Answer = [number, unknown, Record<string, string>?];
@@ -138,6 +149,8 @@ export async function splitter(port = 0, { faulty = false }: { faulty?: boolean 
   };
 
   const server: Server = createServer((request, response) => {
+    const page = request.method === 'GET' ? PAGE[new URL(request.url ?? '/', 'http://x').pathname] : undefined;
+    if (page) return void response.writeHead(200, { 'content-type': page[1], 'cache-control': 'no-store' }).end(readFileSync(new URL(`ui/${page[0]}`, import.meta.url)));
     answer(request).then(([status, body, headers]) => response.writeHead(status, { ...CORS, 'content-type': 'application/json', ...headers }).end(body === null ? undefined : JSON.stringify(body)));
   });
   await new Promise<void>((listening) => server.listen(port, '127.0.0.1', listening));
@@ -147,5 +160,5 @@ export async function splitter(port = 0, { faulty = false }: { faulty?: boolean 
 if (import.meta.main) {
   const faulty = process.env.SPLITTER_FAULT === 'yes';
   const running = await splitter(Number(process.argv[2] ?? 4000), { faulty });
-  console.log(`The splitter is at ${running.origin}${faulty ? '. It has its fault: the cents an uneven split leaves over are owed by nobody' : ''}`);
+  console.log(`The splitter is at ${running.origin}, and so is its page${faulty ? '. It has its fault: the cents an uneven split leaves over are owed by nobody' : ''}`);
 }

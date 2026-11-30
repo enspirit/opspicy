@@ -1,0 +1,245 @@
+<!doctype html>
+<!--
+  What the page of the splitter shows, explained: a system as a black box. One schema says the four
+  notions the page is read with: the box, whose inside nobody knows; its state; the observation of
+  that state through the front door; and the operations, each with its conditions to be called and
+  what it guarantees of the result. Under it, each notion in a few sentences, an operation as the
+  specification writes one, by its definition and by an example, and where each is found on the
+  page.
+
+  A verb is how the app is spoken of: what a member can do. An operation is what the specification
+  says of it, and what the software runs. The page says so once, and says operation from then on.
+
+  It is served by the splitter (../splitter.ts) at /about, and fetches nothing else: the operation
+  of its example is one of operations.js, as the page of the splitter says it.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splitter · a system as a black box</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#110e25);--ink:light-dark(#110e25,#fff6e5);--muted:light-dark(#5d5a6c,#b3adb0);
+--code:light-dark(rgba(17,14,37,.05),rgba(255,246,229,.07));--rule:light-dark(rgba(17,14,37,.12),rgba(255,246,229,.14));--panel:light-dark(#fff,#1a1731);
+--ok:light-dark(#0b7a62,#18bf97);--ko:light-dark(#c2391e,#ff9b85);--ok-bg:light-dark(#e2f4ee,#12332e);--run:light-dark(#e6ecff,#1d2347);
+--accent:light-dark(#3348c0,#728dee);--on-accent:#fff;
+/* The box is black whatever the page is: what is written in it is light in both. */
+--box:light-dark(#110e25,#05040d);--box-edge:light-dark(#110e25,rgba(255,246,229,.4));--in-box:#fff6e5;--in-box-muted:#b3adb0;--in-box-ok:#18bf97;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{font:16px/1.5 var(--sans);background:var(--bg);color:var(--ink)}
+body{margin:0 auto;padding:0 20px 56px;max-width:1120px}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+code{font-family:var(--mono);font-size:.9em}
+a{color:var(--accent)}
+
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;padding:16px 0 10px;border-bottom:1px solid var(--rule)}
+.top p{color:var(--muted)}
+.top b{color:var(--ink);font-size:1.35rem;letter-spacing:-.01em;margin-right:10px}
+h1{font-size:1.9rem;letter-spacing:-.02em;line-height:1.2;margin:30px 0 8px}
+.lead{color:var(--muted);font-size:1.08rem;max-width:760px}
+h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;margin:38px 0 12px}
+
+/* The schema is read at its size: on a narrow screen it scrolls in its frame, and the page does not. */
+.schema{margin:24px 0 0;border:1px solid var(--rule);border-radius:14px;background:var(--panel);overflow-x:auto}
+.schema svg{display:block;width:100%;min-width:860px;height:auto}
+.schema text{font-family:var(--sans);fill:var(--ink)}
+.schema .mono{font-family:var(--mono)}
+.schema .muted{fill:var(--muted)}
+.schema .strong{font-weight:700}
+.schema .caps{font-weight:700;letter-spacing:.09em}
+.schema .lit{fill:var(--in-box)}
+.schema .dim{fill:var(--in-box-muted)}
+
+.notions{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.notions li,.where li,.one>div{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.notions h3,.where h3{font-size:1rem;margin-bottom:4px}
+.notions p,.where p{color:var(--muted);font-size:.95rem}
+.n{display:inline-grid;place-items:center;width:1.5em;height:1.5em;margin-right:6px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.82em;font-weight:700}
+
+.one{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:860px){.one{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr)}}
+.one h3{font-size:.95rem;margin-bottom:8px}
+.one .before{border-top:3px solid var(--accent)}
+.one .after{border-top:3px solid var(--ok)}
+/* What is written in a box starts at its left, as everything read does. */
+.one .operation{border-style:dashed}
+.one .operation>code{font-size:1.05rem;font-weight:700}
+.one .operation p{color:var(--muted);font-size:.92rem;margin-top:6px}
+.one[hidden]{display:none}
+.one li{display:grid;grid-template-columns:4.4em minmax(0,1fr);gap:0 8px;padding:3px 0;font-size:.95rem;background:none;border:0;border-radius:0}
+.one li>code{color:var(--muted);font-size:.74rem;font-weight:600;padding-top:.3em}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{font:inherit;cursor:pointer;padding:6px 14px;border:1px solid var(--rule);border-radius:999px;background:var(--panel);color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.term{margin-top:10px}
+.to{color:var(--muted)}
+.cta{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.cta .go{display:block;padding:16px 18px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.05rem;text-decoration:none}
+.cta .go:hover{filter:brightness(1.08)}
+.cta small{display:block;margin-top:4px;font-size:.9rem;font-weight:400;opacity:.9}
+.where{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+</style>
+</head>
+<body>
+<header class="top">
+  <p><b>Splitter</b>A group's shared expenses, and who owes whom.</p>
+  <nav class="to">To the app: <a href="/">as a user</a> · <a href="/#analyst">as an analyst</a></nav>
+</header>
+
+<h1>A system, as a black box</h1>
+<p class="lead">Nobody needs to open the splitter to say what it is. It keeps a state, it tells that state through its front door, and it changes it when it is asked to, one operation at a time: each operation says when it may be asked, and what it guarantees once it is done.</p>
+<p class="lead term">To who has the app in hand, what can be done is a <b>verb</b>: sign in, add an expense, take one back. To the specification, and to the software that runs it, each is an <b>operation</b>: <code>SignIn</code>, <code>AddExpense</code>, <code>RemoveExpense</code>. It is the same thing, and <i>operation</i> is its name from here on.</p>
+
+<figure class="schema" aria-labelledby="schema-says">
+  <svg viewBox="0 0 1080 540" role="img" aria-labelledby="schema-says">
+    <title id="schema-says">A member asks for an operation at the front door of the splitter, a black box, under conditions on its input and on the state before; the splitter changes its state, which is a session, expenses and balances, and answers, with guarantees on the answer and on the state after. The state is seen by observation alone: what the front door tells of it.</title>
+    <defs>
+      <marker id="to-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker>
+      <marker id="to-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>
+      <marker id="to-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ok)"/></marker>
+      <marker id="to-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--in-box)"/></marker>
+      <marker id="to-lit-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--in-box-ok)"/></marker>
+    </defs>
+
+    <!-- Who asks: an agent, outside the box. -->
+    <rect x="16" y="150" width="168" height="300" rx="14" fill="var(--bg)" stroke="var(--rule)" stroke-width="1.5"/>
+    <circle cx="66" cy="204" r="15" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    <path d="M36 254c0-17 13-29 30-29s30 12 30 29" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>
+    <text x="36" y="292" font-size="17" class="strong">A member</text>
+    <text x="36" y="313" font-size="13.5" class="muted">or a visitor</text>
+    <text x="36" y="350" font-size="13.5" class="muted">with the app in hand:</text>
+    <text x="36" y="369" font-size="13.5" class="muted">each button, a verb</text>
+
+    <!-- The box, and its state inside: there, and never seen but through the door. -->
+    <rect x="480" y="30" width="584" height="480" rx="20" fill="var(--box)" stroke="var(--box-edge)" stroke-width="1.5"/>
+    <text x="522" y="72" font-size="15" class="lit caps">① THE SPLITTER</text>
+    <text x="522" y="94" font-size="13.5" class="dim">a black box: nothing of its inside is known</text>
+    <rect x="476" y="176" width="8" height="270" rx="4" fill="rgba(255,246,229,.28)"/>
+    <text x="500" y="470" font-size="11.5" class="dim caps">↑ ITS FRONT DOOR: THE API</text>
+
+    <rect x="700" y="130" width="332" height="344" rx="14" fill="rgba(255,246,229,.05)" stroke="rgba(255,246,229,.5)" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <text x="722" y="162" font-size="15" class="lit caps">② THE STATE</text>
+    <text x="722" y="182" font-size="12.5" class="dim">what it keeps, seen through the door only</text>
+    <g>
+      <rect x="722" y="198" width="288" height="50" rx="10" fill="rgba(255,246,229,.1)"/>
+      <text x="738" y="220" font-size="14.5" class="lit mono strong">session</text>
+      <text x="738" y="238" font-size="12.5" class="dim">who is signed in</text>
+      <rect x="722" y="258" width="288" height="50" rx="10" fill="rgba(255,246,229,.1)"/>
+      <text x="738" y="280" font-size="14.5" class="lit mono strong">expenses</text>
+      <text x="738" y="298" font-size="12.5" class="dim">what the group spent</text>
+      <rect x="722" y="318" width="288" height="50" rx="10" fill="rgba(255,246,229,.1)"/>
+      <text x="738" y="340" font-size="14.5" class="lit mono strong">balances</text>
+      <text x="738" y="358" font-size="12.5" class="dim">what each is owed, or owes</text>
+      <rect x="722" y="392" width="288" height="56" rx="10" fill="none" stroke="var(--in-box-ok)" stroke-width="1.5"/>
+      <text x="738" y="414" font-size="12.5" fill="var(--in-box-ok)" style="fill:var(--in-box-ok)">always true of it</text>
+      <text x="738" y="434" font-size="14" class="lit strong">the balances sum to zero</text>
+    </g>
+
+    <!-- ④ An operation: asked under conditions, answered with guarantees. -->
+    <rect x="232" y="112" width="206" height="30" rx="15" fill="var(--run)" stroke="var(--accent)" stroke-width="1.2"/>
+    <text x="335" y="132" text-anchor="middle" font-size="14" class="strong">conditions to call it</text>
+    <text x="335" y="161" text-anchor="middle" font-size="12.5" class="muted">on its input, and on the state before</text>
+    <text x="335" y="200" text-anchor="middle" font-size="14.5" class="strong">④ an operation, with its input</text>
+    <line x1="190" y1="214" x2="464" y2="214" stroke="var(--accent)" stroke-width="2.4" marker-end="url(#to-accent)"/>
+    <line x1="464" y1="250" x2="192" y2="250" stroke="var(--ink)" stroke-width="2" marker-end="url(#to-ink)"/>
+    <text x="335" y="273" text-anchor="middle" font-size="14.5">its answer: done, or refused</text>
+    <rect x="224" y="292" width="222" height="30" rx="15" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="1.2"/>
+    <text x="335" y="312" text-anchor="middle" font-size="14" class="strong">guarantees on the result</text>
+    <text x="335" y="341" text-anchor="middle" font-size="12.5" class="muted">on its answer, and on the state after</text>
+
+    <rect x="470" y="196" width="20" height="72" rx="6" fill="var(--accent)"/>
+    <line x1="496" y1="232" x2="690" y2="232" stroke="var(--in-box)" stroke-width="2.4" marker-end="url(#to-lit)"/>
+    <text x="596" y="221" text-anchor="middle" font-size="14" class="lit strong">changes it</text>
+    <text x="596" y="252" text-anchor="middle" font-size="12" class="dim">where its conditions hold</text>
+
+    <!-- ③ An observation: what the door tells of the state. -->
+    <rect x="470" y="382" width="20" height="44" rx="6" fill="var(--ok)"/>
+    <line x1="692" y1="404" x2="500" y2="404" stroke="var(--in-box-ok)" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#to-lit-ok)"/>
+    <text x="596" y="393" text-anchor="middle" font-size="14" class="lit strong">tells it</text>
+    <line x1="464" y1="404" x2="192" y2="404" stroke="var(--ok)" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#to-ok)"/>
+    <text x="335" y="392" text-anchor="middle" font-size="14.5" class="strong">③ an observation of the state</text>
+    <text x="335" y="426" text-anchor="middle" font-size="12" class="muted mono">GET /api/me · /api/expenses</text>
+    <text x="335" y="443" text-anchor="middle" font-size="12" class="muted mono">GET /api/balances</text>
+  </svg>
+</figure>
+
+<h2>The four notions</h2>
+<ol class="notions">
+  <li><h3><span class="n">1</span>A black box</h3><p>What the splitter is made of, its code and how it stores things, is no part of what it is. It is known by its front door alone, its API, and could be built again otherwise behind it.</p></li>
+  <li><h3><span class="n">2</span>Its state</h3><p>What it keeps: who is signed in, the <b>session</b>; what the group spent, the <b>expenses</b>; what each is owed, the <b>balances</b>. And what is always true of it, whatever happens: the balances sum to zero.</p></li>
+  <li><h3><span class="n">3</span>Observation</h3><p>The state is never looked at inside the box: it is what the front door tells of it, to who asks. A visitor is told nothing. The page asks before and after every call, and shows what it was told.</p></li>
+  <li><h3><span class="n">4</span>Operations</h3><p>The state changes by the operations the box offers, and by nothing else: each verb of the app is one. An operation says its <b>conditions</b>, on what it is given and on the state before, and its <b>guarantees</b>, on what it answers and on the state after.</p></li>
+</ol>
+
+<h2>An operation, as the specification writes it</h2>
+<div class="tabs" role="tablist" aria-label="An operation, as the specification writes it">
+  <button type="button" role="tab" id="tab-definition" data-tab="definition" aria-controls="definition" aria-selected="true">Definition</button>
+  <button type="button" role="tab" id="tab-example" data-tab="example" aria-controls="example" aria-selected="false">Example: AddExpense</button>
+</div>
+<div class="one" id="definition" role="tabpanel" aria-labelledby="tab-definition">
+  <div class="before"><h3>Conditions to call it</h3><ul>
+    <li><code>Input</code><span>What it is given is of the type the operation says. Anything else is refused.</span></li>
+    <li><code>DomPre</code><span>The state its transition starts from, every rule aside: what is not there yet, or what is.</span></li>
+    <li><code>ReqPre</code><span>What the rules demand before: of who asks, of what is given beyond its type, of the state.</span></li>
+  </ul></div>
+  <div class="operation"><code>Operation</code><p>A name, and what it is for.</p><p>Who performs it: an agent.</p><p>Where it is called: a method and a route of the front door.</p><p>What it is given, and what it answers: a type each.</p></div>
+  <div class="after"><h3>Guarantees on the result</h3><ul>
+    <li><code>DomPost</code><span>The state its transition leads to: what was not there is, or what was there is no more.</span></li>
+    <li><code>ReqPost</code><span>What the rules demand after: of what it answers, and of the state it leaves.</span></li>
+  </ul></div>
+</div>
+<div class="one" id="example" role="tabpanel" aria-labelledby="tab-example" hidden>
+  <div class="before"><h3>Conditions to call it</h3><ul id="one-before"></ul></div>
+  <div class="operation"><code id="one-name">AddExpense</code><p id="one-says">A member pays for some of the group, who then owe them a share each.</p><p id="one-agent"></p><p id="one-entry"></p><p id="one-types"></p></div>
+  <div class="after"><h3>Guarantees on the result</h3><ul id="one-after"></ul></div>
+</div>
+<p class="lead" style="margin-top:14px">Asked where its conditions hold, an operation is done, and its guarantees hold of the state it leads to: a <b>transition</b>. Asked where one does not, it is refused, and the state is as it was.</p>
+
+<h2>Where each is on the page</h2>
+<p class="lead" style="margin-bottom:14px">A <b>User</b> has the app alone. Turned to the <b>Analyst</b>, the page shows the rest beside it.</p>
+<ul class="where">
+  <li><h3>The app</h3><p>What the member has in hand. Every button is a verb: one operation, held back while a condition to call it does not hold.</p></li>
+  <li><h3>The specification</h3><p>The operations, each with its conditions and its guarantees, decided on the state as the page is used.</p></li>
+  <li><h3>The state</h3><p>What observation tells of the session, the expenses and the balances, and whether what is always true of them is.</p></li>
+  <li><h3>The transitions, the data exchanges</h3><p>Each call, read two ways: from one state to the next, or as what went through the front door.</p></li>
+</ul>
+
+<h2>To the app</h2>
+<div class="cta">
+  <a class="go" href="/">Towards the app, as a user →<small>The app alone, as its member has it.</small></a>
+  <a class="go" href="/#analyst">Towards the app, as an analyst →<small>The app, with its specification, its state and what is asked of it.</small></a>
+</div>
+
+<script type="module">
+// The operation of the example is one of the page, in the words of the suite: nothing of it is written twice.
+import { operationNamed, preOf, postOf } from '/ui/operations.js';
+
+const $ = (selector) => document.querySelector(selector);
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (value) => String(value).replace(/[&<>"']/g, (character) => ENTITIES[character]);
+const clauses = (all) => all.map(({ kind, says }) => `<li><code>${kind}</code><span>${esc(says)}</span></li>`).join('');
+
+const one = operationNamed('AddExpense');
+$('#one-says').textContent = one.description;
+$('#one-agent').textContent = `Performed by a ${one.agent}.`;
+$('#one-entry').innerHTML = `Called at <code>${esc(one.entry)}</code>.`;
+$('#one-types').innerHTML = `Given an <code>${esc(one.input)}</code>, it answers an <code>Expense</code>.`;
+$('#one-before').innerHTML = clauses(preOf(one));
+$('#one-after').innerHTML = clauses(postOf(one));
+
+// The definition, or the example: one of the two is read at a time.
+$('.tabs').addEventListener('click', (event) => {
+  const chosen = event.target.closest('[data-tab]');
+  if (!chosen) return;
+  for (const tab of document.querySelectorAll('[data-tab]')) {
+    tab.setAttribute('aria-selected', String(tab === chosen));
+    $(`#${tab.dataset.tab}`).hidden = tab !== chosen;
+  }
+});
+document.documentElement.classList.add('ready');
+</script>
+</body>
+</html>
