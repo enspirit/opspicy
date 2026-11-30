@@ -63,22 +63,29 @@ test('under /app/, the app is what it is alone: a member signs in and adds an ex
   await page.click('[data-mode-is="analyst"]');
 });
 
-test('from an operation of the app, its page of the specification; from the Tests page there, every case is run, told as it is, and the one fault of the splitter the cases are run against is found', async () => {
+test('from an operation of the app, its page of the specification; from the Tests page there, every case is run, told on its row as it is, and the one fault of the splitter the cases are run against is found, with its log', async () => {
   await page.click('[data-open="AddExpense"]');
   await page.click('.operation.active .in-spec a');
   await page.waitForSelector('html.js');
   assert.deepEqual([at(), await page.title()], ['/spec/#op-AddExpense', 'AddExpense · opspicy explorer']);
   await page.evaluate(() => (location.hash = '#tests'));
-  const panel = page.locator('#tests .runs');
-  await panel.locator('[data-go]').waitFor();
-  const [asked] = await Promise.all([page.waitForRequest((request) => request.method() === 'POST'), panel.locator('[data-go]').click()]);
+  const table = page.locator('#tests .runner');
+  await table.locator('[data-go]').waitFor();
+  const [asked] = await Promise.all([page.waitForRequest((request) => request.method() === 'POST'), table.locator('[data-go]').click()]);
   assert.equal(new URL(asked.url()).pathname, '/spec/api/runs');
-  await panel.locator('.outcome .res').waitFor();
-  assert.match(await panel.locator('.outcome').innerText(), /^✗ 1 failed, 23 passed [\d.]+ s · fast mode\n/);
-  assert.deepEqual(await panel.locator('.failing > li > a').evaluateAll((all) => all.map((one) => one.textContent)), ['AddExpense · Ann pays a dinner for the three, which leaves a cent over']);
-  // The run is the report of the explorer: shown on every page, the Tests page tells it.
-  await panel.locator('[data-show]').click();
-  await page.waitForFunction(() => /^Run /.test(document.querySelector('#tests .lead')?.textContent ?? ''));
+  await table.locator('.outcome .res').waitFor();
+  assert.match(await table.locator('.outcome').innerText(), /^✗ 1 failed, 23 passed\s+\d+(\.\d+)? s · fast mode/);
+  // The table says it on its rows: the operation of the fault is open on its failing case, which opens on its log.
+  assert.deepEqual(await table.locator('tr.bad .rn-count').allTextContents(), ['1 failed · 18 / 18', '1 failed · 6 / 6']);
+  const failing = table.locator('tr.rn-case:not([hidden])').filter({ hasText: '✗ failed' });
+  assert.deepEqual(await failing.locator('.rn-what').allTextContents(), ['Ann pays a dinner for the three, which leaves a cent over']);
+  await failing.locator('.rn-what').click();
+  await table.locator('.rn-log').waitFor();
+  assert.deepEqual([await table.locator('.rn-more .fail li').innerText(), await table.locator('.rn-more p.mono').allTextContents()], ['AddExpense · ReqPost 2: ReqPost "the balances still sum to zero" does not hold after the call', ['POST /api/expenses as ann', '201']]);
+  // The run is in the report of the explorer: shown on every page, the Tests page tells it.
+  await Promise.all([page.waitForEvent('load'), table.locator('[data-show]').click()]);
+  await page.waitForSelector('#tests .runner.runs');
+  assert.match(await page.locator('#tests .lead').innerText(), /^Run /);
   assert.deepEqual(await page.locator('#tests .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['24cases run', '23passing', '1failing', '0not run']);
 });
 

@@ -127,3 +127,51 @@ function runsVerdict(told) {
   const words = [...(told.failed ? [`${told.failed} failed`] : []), ...(told.errors ? [`${told.errors} could not be run`] : []), `${told.passed} passed`].join(', ');
   return { glyph: bad ? '✗' : '✓', words, cls: bad ? 'ko' : 'ok' };
 }
+
+/** What is asked of the server so that it runs what a row names: an area, an operation or a case, by its anchor; the whole suite, by none. */
+function runsScope(ref) {
+  if (ref.startsWith('area-')) return { area: ref };
+  if (ref.startsWith('op-')) return { operation: ref };
+  return ref.startsWith('case-') ? { case: ref } : {};
+}
+
+/** The cases a run is about to run, by their anchors, as its first message names them under their operations. */
+const runsQueued = (message) => (isRecord(message) && Array.isArray(message.operations) ? message.operations.flatMap((one) => (isRecord(one) && Array.isArray(one.cases) ? one.cases.map(String) : [])) : []);
+
+/** How a case stands, in a glyph and a word: what the last run decided of it, or where a run that is under way is with it. */
+function caseStanding(state) {
+  if (state === 'queued') return { glyph: '·', word: 'queued', cls: 'nr' };
+  if (state === 'running') return { glyph: '◌', word: 'running…', cls: 'on' };
+  return state === 'passed' || state === 'failed' || state === 'error' ? verdictOf(state) : { glyph: '○', word: 'not run', cls: 'nr' };
+}
+
+/**
+ * How the cases of a row stand together, from how each does: how many passed and how many did
+ * not, of how many, as counts, as shares of a bar and in words. A case that waits for a run, or
+ * is being run, is not counted as run: the bar of its row grows again as the run gets to it.
+ */
+function rowStanding(states) {
+  const count = (what) => states.filter((one) => one === what).length;
+  const [total, passed, failed, errors] = [states.length, count('passed'), count('failed'), count('error')];
+  const ran = passed + failed + errors;
+  const share = (of) => (total ? `${Math.round((of / total) * 1000) / 10}%` : '0%');
+  const words = [...(failed ? [`${failed} failed`] : []), ...(errors ? [`${errors} could not be run`] : []), `${ran} / ${total}`].join(' · ');
+  return { total, passed, bad: failed + errors, ran, busy: states.some((one) => one === 'queued' || one === 'running'), passedShare: share(passed), badShare: share(failed + errors), words };
+}
+
+/** What did not hold, as a list of what each says and the clause it is said of: a run tells it so, and the document keeps the sentences alone. */
+function failedOf(text) {
+  try {
+    const kept = JSON.parse(text || '[]');
+    return Array.isArray(kept) ? kept.map((one) => (typeof one === 'string' ? { says: one } : one)).filter((one) => isRecord(one) && typeof one.says === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The time of a case, or of several together, as a column of them reads: in milliseconds under a second, in seconds from there. */
+function timeText(ms) {
+  const value = Number(ms);
+  if (!Number.isFinite(value)) return '';
+  return value < 1000 ? `${Math.round(value)} ms` : secondsText(value / 1000);
+}

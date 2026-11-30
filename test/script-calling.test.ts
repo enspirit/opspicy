@@ -193,6 +193,12 @@ interface Running {
   runsLines(kept: string, piece: string): { messages: unknown[]; kept: string };
   runsWords(told: RunsTold): string;
   runsVerdict(told: RunsTold): { glyph: string; words: string; cls: string };
+  runsScope(ref: string): Record<string, string>;
+  runsQueued(message: unknown): string[];
+  caseStanding(state: string): { glyph: string; word: string; cls: string };
+  rowStanding(states: string[]): { total: number; passed: number; bad: number; ran: number; busy: boolean; passedShare: string; badShare: string; words: string };
+  failedOf(text: string | undefined): { ref?: string; says: string }[];
+  timeText(ms: unknown): string;
 }
 interface RunsTold {
   mode: string;
@@ -207,7 +213,7 @@ interface RunsTold {
   broken: string;
 }
 
-const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun, healthOf, runsCommand, runsStart, runsTold, runsLines, runsWords, runsVerdict };`)();
+const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun, healthOf, runsCommand, runsStart, runsTold, runsLines, runsWords, runsVerdict, runsScope, runsQueued, caseStanding, rowStanding, failedOf, timeText };`)();
 
 test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
   const runner = 'emb run test:operations';
@@ -294,4 +300,42 @@ test('the messages of a run come a line of JSON each, in pieces that end anywher
   assert.deepEqual(read, [[], [{ is: 'started', cases: 2 }, { is: 'running', ref: 'a' }], [], [{ is: 'ran', ref: 'a' }]]);
   // What the last piece leaves with no line to end it is read at the end, as a line.
   assert.deepEqual([kept, running.runsLines(kept, '\n')], ['{"refused":"it failed"}', { messages: [{ refused: 'it failed' }], kept: '' }]);
+});
+
+test('a row asks the server to run what it names, by its anchor: an area, an operation, a case, and the whole suite by none', () => {
+  assert.deepEqual(['area-boards', 'op-CreateBoard', 'case-CreateBoard-examples-1', '', 'test-CreateBoard'].map(running.runsScope), [{ area: 'area-boards' }, { operation: 'op-CreateBoard' }, { case: 'case-CreateBoard-examples-1' }, {}, {}]);
+});
+
+test('the cases that wait for a run are those its first message names, and none when it names none', () => {
+  assert.deepEqual(running.runsQueued({ is: 'started', operations: [{ ref: 'op-A', cases: ['case-A-examples-1', 'case-A-examples-2'] }, { ref: 'op-B', cases: ['case-B-examples-1'] }, 'no operation', { ref: 'op-C' }] }), ['case-A-examples-1', 'case-A-examples-2', 'case-B-examples-1']);
+  assert.deepEqual([running.runsQueued({ is: 'started' }), running.runsQueued(null), running.runsQueued({ operations: 'none' })], [[], [], []]);
+});
+
+test('a case says how it stands in a glyph and a word: where a run is with it, or what the last one decided', () => {
+  assert.deepEqual(['queued', 'running', 'passed', 'failed', 'error', 'notrun', ''].map((state) => `${running.caseStanding(state).glyph} ${running.caseStanding(state).word}`), ['· queued', '◌ running…', '✓ passed', '✗ failed', '✗ could not be run', '○ not run', '○ not run']);
+  assert.deepEqual(['queued', 'running', 'passed', 'failed'].map((state) => running.caseStanding(state).cls), ['nr', 'on', 'ok', 'ko']);
+});
+
+test('a row that holds cases counts them: what did not pass first, then how many were run of how many, and a case that waits or is being run is not run yet', () => {
+  const standing = (...states: string[]): string => {
+    const of = running.rowStanding(states);
+    return `${of.words} | ${of.passedShare} ${of.badShare}${of.busy ? ' busy' : ''}`;
+  };
+  assert.equal(standing('notrun', 'notrun', 'notrun'), '0 / 3 | 0% 0%');
+  assert.equal(standing('passed', 'passed', 'passed', 'passed'), '4 / 4 | 100% 0%');
+  assert.equal(standing('passed', 'failed', 'passed', 'passed', 'passed', 'passed'), '1 failed · 6 / 6 | 83.3% 16.7%');
+  assert.equal(standing('passed', 'failed', 'error', 'notrun'), '1 failed · 1 could not be run · 3 / 4 | 25% 50%');
+  assert.equal(standing('passed', 'running', 'queued', 'queued'), '1 / 4 | 25% 0% busy');
+  assert.equal(standing(), '0 / 0 | 0% 0%');
+  assert.deepEqual([running.rowStanding(['failed', 'error', 'passed']).bad, running.rowStanding(['failed', 'queued']).ran], [2, 1]);
+});
+
+test('what did not hold is read from a row as a run tells it, or as the document keeps it; what is neither is nothing', () => {
+  assert.deepEqual(running.failedOf('["it is not listed"]'), [{ says: 'it is not listed' }]);
+  assert.deepEqual(running.failedOf('[{"ref":"clause-A-ReqPost-1","says":"it does not hold"},{"says":"nor this"},{"ref":"x"},7]'), [{ ref: 'clause-A-ReqPost-1', says: 'it does not hold' }, { says: 'nor this' }]);
+  assert.deepEqual([running.failedOf(undefined), running.failedOf(''), running.failedOf('{"says":"alone"}'), running.failedOf('not JSON')], [[], [], [], []]);
+});
+
+test('a time reads in milliseconds under a second, and in seconds from there', () => {
+  assert.deepEqual([4, 55.4, 999, 1000, 1240, 38_400, 'x'].map(running.timeText), ['4 ms', '55 ms', '999 ms', '1 s', '1.2 s', '38 s', '']);
 });

@@ -377,3 +377,31 @@ test('the input and the output are side by side, each described, their declarati
   assert.match(page('op-CreateBoard'), /<div class="io"><section aria-label="Input"><p class="sub">A board, as a &lt;member&gt; sees it\.<\/p><pre class="elo">Board <span class="e-op">=<\/span>[\s\S]*<span class="e-type">Int<\/span>[\s\S]*<span class="arrow" aria-hidden="true">→<\/span><section aria-label="Output">/);
   assert.match(page('op-CreateBoard'), /<dt>Input<\/dt><dd><a href="#type-Board">Board<\/a><\/dd>/);
 });
+
+test('the Tests page holds every case as a row under its operation and its area, as the last run left it, with what did not hold under its case; the page of an area holds the rows of that area', () => {
+  const rows = (body: string): string[] =>
+    [...body.matchAll(/<tr class="(rn-[a-z]+)"([^>]*)>(.*?)<\/tr>/g)].map(([, cls, attributes, cells]) => `${cls} ${[...attributes!.matchAll(/data-(ref|in|of|result|ms)="([^"]*)"/g)].map(([, name, value]) => `${name}=${value}`).join(' ')} | ${cells!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`);
+  const pages = testPagesOf(wikiOf(suite, reportOf(ran(['it is not listed']), facts)));
+  const body = (id: string): string => pages.find((one) => one.id === id)!.body;
+  const ofTheOperation = [
+    'rn-case ref=case-CreateBoard-examples-1 in=op-CreateBoard result=passed ms=1200 | example a member makes one ✓ passed 1.2 s',
+    'rn-case ref=case-CreateBoard-counterexamples-1 in=op-CreateBoard result=failed ms=1200 | counterexample the name is blank for: the name is not blank ✗ failed 1.2 s',
+    'rn-more of=case-CreateBoard-counterexamples-1 | it is not listed',
+    'rn-case ref=case-CreateBoard-ReqPre-1-violated in=op-CreateBoard result=notrun | from a condition called as visitor for: the requester is signed in ○ not run',
+  ];
+  assert.deepEqual(rows(body('tests')), [
+    'rn-area ref=area-boards | Boards 1 operation · 3 cases · its page 1 passed, 1 failed, 1 not run 2.4 s',
+    'rn-op ref=op-CreateBoard in=area-boards | CreateBoard Member · POST /api/boards · its page 1 passed, 1 failed, 1 not run 2.4 s',
+    ...ofTheOperation,
+  ]);
+  // The table of an area is asked to run as that area: it says which, and its operations are under nothing.
+  assert.deepEqual(rows(body('test-area-boards')), ['rn-op ref=op-CreateBoard | CreateBoard Member · POST /api/boards · its page 1 passed, 1 failed, 1 not run 2.4 s', ...ofTheOperation]);
+  assert.deepEqual([/<div class="runner">/.test(body('tests')), /<div class="runner" data-scope="area-boards" data-area="boards">/.test(body('test-area-boards'))], [true, true]);
+  // What did not hold is on the row of its case too, for the script, and the counts are named for it.
+  assert.match(body('tests'), /data-failed="\[&quot;it is not listed&quot;\]"/);
+  assert.deepEqual([...body('tests').matchAll(/data-tile="(\w+)"><b>(\d+)</g)].map(([, name, count]) => `${name} ${count}`), ['ran 2', 'passed 1', 'failed 1', 'notrun 1']);
+  // Without a run the rows are there all the same, each not run.
+  const unrun = testPagesOf(wikiOf(suite, null)).find((one) => one.id === 'tests')!.body;
+  assert.match(unrun, /No run of this specification is known/);
+  assert.deepEqual(rows(unrun).map((row) => row.split(' | ')[1]), ['Boards 1 operation · 3 cases · its page 3 cases, not run', 'CreateBoard Member · POST /api/boards · its page 3 cases, not run', 'example a member makes one ○ not run', 'counterexample the name is blank for: the name is not blank ○ not run', 'from a condition called as visitor for: the requester is signed in ○ not run']);
+});

@@ -97,77 +97,170 @@ test('a case is run from its row of the tests too, in the mode chosen', async ()
   assert.match(await box.locator('.outcome').innerText(), /^✓ passed \d+(\.\d+)? s · complete mode\s+201\s+\{\s+"id": 2,\s+"name": "Suppliers"\s+\}/);
 });
 
-test('every case of the suite is run from the Tests page, and told as it is run: how far the run is, then its result, and each case that failed with the clause that did not hold', async () => {
-  await open('tests');
-  const panel = reader.page.locator('#tests .runs');
-  assert.match(await panel.innerText(), /^Every case of the suite is run, one after the other\. Each starts from its Background, whose seed replaces what the database of 127\.0\.0\.1:\d+ holds\./);
-  // What the panel said while the cases were run is written down, each time it said something else.
-  await reader.page.evaluate(() => {
-    const said: string[] = [];
-    Object.assign(window, { said });
-    new MutationObserver(() => {
-      const progress = document.querySelector('#tests .runs .prog')?.textContent;
-      if (progress && said.at(-1) !== progress) said.push(progress);
-    }).observe(document.querySelector('#tests .runs .outcome')!, { childList: true, subtree: true });
-  });
-  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), panel.locator('[data-go]').click()]);
-  await panel.locator('.outcome .res').waitFor();
-  assert.deepEqual([asked.method(), asked.postDataJSON()], ['POST', { mode: 'fast' }]);
-  const said = await reader.page.evaluate(() => (window as unknown as { said: string[] }).said);
-  // The page says each state it is given time to show: they only go forward, to the last case.
-  assert.ok(said.length >= 2 && said.every((line) => /^\d+ of 10 run · \d+ passed · \d+ failed$/.test(line)), JSON.stringify(said));
-  assert.deepEqual(said.map((line) => Number(line.split(' ')[0])), [...said.map((line) => Number(line.split(' ')[0]))].sort((a, b) => a - b));
-  assert.match(await panel.locator('.outcome').innerText(), /^✗ 1 failed, 9 passed [\d.]+ s · fast mode\n/);
-  assert.deepEqual(await panel.locator('.failing > li > a').evaluateAll((all) => all.map((one) => [one.getAttribute('href'), one.textContent])), [['#case-RenameBoard-examples-1', 'RenameBoard · a member renames a board']]);
-  assert.deepEqual(await panel.locator('.failing ul a').evaluateAll((all) => all.map((one) => one.getAttribute('href'))), ['#clause-RenameBoard-DomPost-1']);
-  // No report was given to this server: the run is told, and nothing keeps it.
-  assert.match(await panel.locator('.outcome').innerText(), /Nothing keeps this run: serve the explorer with --report=/);
-  assert.equal(await panel.locator('[data-go]').isEnabled(), true);
+/** The rows a runner shows, each as what it is, what it names and how it stands: `rn-op RenameBoard | 1 failed · 3 / 3`. What a case told is a row too, said as `rn-more`. */
+const shown = (box: string): Promise<string[]> =>
+  reader.page.locator(`${box} tbody tr:not([hidden])`).evaluateAll((rows) =>
+    rows.map((row) => {
+      const kind = row.className.split(' ')[0];
+      return kind === 'rn-more' || kind === 'rn-none' ? kind! : `${kind} ${row.querySelector('.rn-what')!.textContent!.trim()} | ${row.querySelector('.rn-res')!.textContent!.trim()}`;
+    }),
+  );
+
+/** A runner of the page, once it knows that the page is served and may run. */
+async function runnerAt(hash: string): Promise<string> {
+  await open(hash);
+  const box = `#${hash} .runner`;
+  await reader.page.locator(`${box}.runs`).waitFor();
+  return box;
+}
+
+const FOLDED = ['rn-op CreateBoard | 0 / 3', 'rn-op Enter | 0 / 2', 'rn-op ListBoards | 0 / 2', 'rn-op RenameBoard | 0 / 3'];
+
+test('the Tests page is one table of every case under its operation and its area, each operation folded; a case opens on what the server keeps of its run, says so when it keeps nothing, and is run alone from its row', async () => {
+  const box = await runnerAt('tests');
+  assert.match(await reader.page.locator(`${box} .rn-bar`).innerText(), /Each case starts from its Background, whose seed replaces what the database of 127\.0\.0\.1:\d+ holds\./);
+  assert.deepEqual(await shown(box), ['rn-area Boards | 0 / 10', ...FOLDED]);
+  // An operation opens at a click on its row: its cases are under it, as the last run left them.
+  await reader.page.click(`${box} tr[data-ref="op-ListBoards"] .rn-tw`);
+  assert.deepEqual((await shown(box)).slice(4, 6), ['rn-case a member reads the boards of the seed | ○ not run', 'rn-case called as visitor | ○ not run']);
+  assert.equal(await reader.page.getAttribute(`${box} tr[data-ref="op-ListBoards"] .rn-tw`, 'aria-expanded'), 'true');
+  // No case of that operation was run by this server: one of them opens on that, and on the way to the case itself.
+  const kase = `${box} tr[data-ref="case-ListBoards-examples-1"]`;
+  const more = reader.page.locator(`${kase} + tr.rn-more`);
+  await reader.page.click(`${kase} .rn-what`);
+  await more.getByText('The server keeps no log of this case: it did not run it since it started.').waitFor();
+  assert.deepEqual(await more.locator('a').evaluateAll((all) => all.map((one) => one.getAttribute('href'))), ['#case-ListBoards-examples-1']);
+  // Its ▶ runs it, and it alone: its row says so, the rows above it count it, and what is open tells its run.
+  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), reader.page.click(`${kase} .rn-go`)]);
+  assert.deepEqual([asked.method(), asked.postDataJSON()], ['POST', { case: 'case-ListBoards-examples-1', mode: 'fast' }]);
+  await more.locator('.rn-log').waitFor();
+  assert.match(await reader.page.locator(`${box} .outcome`).innerText(), /^✓ 1 passed\s+\d+(\.\d+)? s · fast mode/);
+  assert.deepEqual(await shown(box), ['rn-area Boards | 1 / 10', ...FOLDED.slice(0, 2), 'rn-op ListBoards | 1 / 2', 'rn-case a member reads the boards of the seed | ✓ passed', 'rn-more', 'rn-case called as visitor | ○ not run', FOLDED[3]]);
+  assert.match(await reader.page.locator(`${kase} .rn-time`).innerText(), /^\d+ ms$/);
+  assert.deepEqual(await reader.page.locator('#tests .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['1cases run', '1passing', '0failing', '9not run']);
+  assert.deepEqual(await more.locator('p.mono').allTextContents(), ['GET /api/boards as member', '200']);
+  assert.match(await more.locator('.rn-log').innerText(), /^ListBoards — Member · GET \/api\/boards[\s\S]*✓ example: a member reads the boards of the seed[\s\S]*→ GET \/api\/boards {2}as member/);
+  assert.match(await more.innerText(), /Run in the fast mode, from the Background test\/base, in /);
+  // The row closes as it opened.
+  await reader.page.click(`${kase} .rn-what`);
+  assert.deepEqual([await more.count(), await reader.page.getAttribute(`${kase} .rn-tw`, 'aria-expanded')], [0, 'false']);
 });
 
-test('the cases of one area are run from its page of tests; a run can be stopped, and says how far it went', async () => {
-  await open('test-area-boards');
-  const panel = reader.page.locator('#test-area-boards .runs');
-  assert.match(await panel.innerText(), /^Every case of this area is run, one after the other\./);
-  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), panel.locator('[data-go]').click()]);
-  await panel.locator('.outcome .res').waitFor();
-  assert.deepEqual([asked.postDataJSON(), /^✗ 1 failed, 9 passed/.test(await panel.locator('.outcome').innerText())], [{ area: 'area-boards', mode: 'fast' }, true]);
-  // Stopped as soon as it can be: the page says so, with how many were run, and another run may start.
+test('an operation is run from its row, and opens as soon as a case of it fails; the failures alone can be shown, and the failing case opens on the clause that did not hold', async () => {
+  const box = await runnerAt('tests');
+  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), reader.page.click(`${box} tr[data-ref="op-RenameBoard"] .rn-go`)]);
+  await reader.page.locator(`${box} .outcome .res`).waitFor();
+  assert.deepEqual([asked.postDataJSON(), /^✗ 1 failed, 2 passed/.test(await reader.page.locator(`${box} .outcome`).innerText())], [{ operation: 'op-RenameBoard', mode: 'fast' }, true]);
+  const failing = ['rn-area Boards | 1 failed · 3 / 10', 'rn-op RenameBoard | 1 failed · 3 / 3', 'rn-case a member renames a board | ✗ failed'];
+  assert.deepEqual(await shown(box), [failing[0], ...FOLDED.slice(0, 3), failing[1], failing[2], 'rn-case the board is unknown | ✓ passed', 'rn-case called as visitor | ✓ passed']);
+  await reader.page.check(`${box} [data-bad]`);
+  assert.deepEqual(await shown(box), failing);
+  // What did not hold leads to its clause, beside the call and what the system answered.
+  const kase = `${box} tr[data-ref="case-RenameBoard-examples-1"]`;
+  await reader.page.click(`${kase} .rn-what`);
+  const more = reader.page.locator(`${kase} + tr.rn-more`);
+  await more.locator('.rn-log').waitFor();
+  assert.deepEqual(await more.locator('.fail a').evaluateAll((all) => all.map((one) => one.getAttribute('href'))), ['#clause-RenameBoard-DomPost-1']);
+  assert.deepEqual(await more.locator('p.mono').allTextContents(), ['PUT /api/boards/1 as member', '200']);
+  // Folded, the table is its areas; unfolded, every case of it.
+  await reader.page.uncheck(`${box} [data-bad]`);
+  await reader.page.click(`${box} [data-fold]`);
+  assert.deepEqual(await shown(box), [failing[0]]);
+  await reader.page.click(`${box} [data-unfold]`);
+  assert.deepEqual((await shown(box)).map((row) => row.split(' ')[0]).join(' '), 'rn-area rn-op rn-case rn-case rn-case rn-op rn-case rn-case rn-op rn-case rn-case rn-op rn-case rn-more rn-case rn-case');
+});
+
+test('every case of the suite is run from the bar of the Tests page, and its rows say the run as it goes: each case waits, is run, then says its result, and the rows above count them', async () => {
+  const box = await runnerAt('tests');
+  // What the bar and the row of the last case said while the cases were run is written down, each time it was something else.
   await reader.page.evaluate(() => {
-    const outcome = document.querySelector('#test-area-boards .runs .outcome')!;
-    const stopping = new MutationObserver(() => outcome.querySelector<HTMLButtonElement>('[data-stop]')?.click());
-    stopping.observe(outcome, { childList: true, subtree: true });
+    const said: { bar: string[]; last: string[] } = { bar: [], last: [] };
+    Object.assign(window, { said });
+    const note = (all: string[], text: string | null | undefined): void => {
+      if (text && all.at(-1) !== text) all.push(text);
+    };
+    new MutationObserver(() => {
+      note(said.bar, document.querySelector('#tests .runner .prog')?.textContent);
+      note(said.last, document.querySelector('#tests tr[data-ref="case-ListBoards-ReqPre-1-violated"] .rn-res')?.textContent);
+    }).observe(document.querySelector('#tests .runner')!, { childList: true, subtree: true, characterData: true });
+  });
+  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), reader.page.click(`${box} [data-go]`)]);
+  await reader.page.locator(`${box} .outcome .res`).waitFor();
+  assert.deepEqual([asked.method(), asked.postDataJSON()], ['POST', { mode: 'fast' }]);
+  const said = await reader.page.evaluate(() => (window as unknown as { said: { bar: string[]; last: string[] } }).said);
+  // The page says each state it is given time to show: they only go forward, to the last case.
+  const progress = said.bar.filter((line) => line !== 'Starting…');
+  assert.ok(progress.length >= 2 && progress.every((line) => /^\d+ of 10 run · \d+ passed · \d+ failed$/.test(line)), JSON.stringify(said.bar));
+  assert.deepEqual(progress.map((line) => Number(line.split(' ')[0])), [...progress.map((line) => Number(line.split(' ')[0]))].sort((one, other) => one - other));
+  const order = ['○ not run', '· queued', '◌ running…', '✓ passed'];
+  assert.deepEqual([said.last.includes('· queued'), said.last.at(-1), said.last.map((state) => order.indexOf(state)).every((at, index, all) => at >= 0 && (index === 0 || at > all[index - 1]!))], [true, '✓ passed', true], JSON.stringify(said.last));
+  assert.match(await reader.page.locator(`${box} .outcome`).innerText(), /^✗ 1 failed, 9 passed\s+\d+(\.\d+)? s · fast mode/);
+  // The operation whose case failed is open, and the others are as they were: folded.
+  assert.deepEqual(await shown(box), ['rn-area Boards | 1 failed · 10 / 10', 'rn-op CreateBoard | 3 / 3', 'rn-op Enter | 2 / 2', 'rn-op ListBoards | 2 / 2', 'rn-op RenameBoard | 1 failed · 3 / 3', 'rn-case a member renames a board | ✗ failed', 'rn-case the board is unknown | ✓ passed', 'rn-case called as visitor | ✓ passed']);
+  assert.deepEqual(await reader.page.locator('#tests .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['10cases run', '9passing', '1failing', '0not run']);
+  assert.match(await reader.page.locator('#tests > .lead').innerText(), /^Run .*, the fast run\.$/);
+  // No report was given to this server: the run is told, and nothing keeps it.
+  assert.match(await reader.page.locator(`${box} .outcome`).innerText(), /Nothing keeps this run: serve the explorer with --report=/);
+  assert.deepEqual([await reader.page.locator(`${box} [data-go]`).isEnabled(), await reader.page.locator(`${box} [data-stop]`).isHidden(), await reader.page.locator(`${box} .rn-go[disabled]`).count()], [true, true, 0]);
+  // The table of the area, on its own page, was told the same run.
+  await reader.go('test-area-boards');
+  assert.deepEqual((await shown('#test-area-boards .runner')).slice(2, 5), ['rn-op ListBoards | 2 / 2', 'rn-op RenameBoard | 1 failed · 3 / 3', 'rn-case a member renames a board | ✗ failed']);
+});
+
+test('the cases of one area are run from its page of tests; a run can be stopped, says how far it went, and leaves the cases it did not get to as they were', async () => {
+  const box = await runnerAt('test-area-boards');
+  assert.deepEqual(await shown(box), FOLDED);
+  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), reader.page.click(`${box} [data-go]`)]);
+  await reader.page.locator(`${box} .outcome .res`).waitFor();
+  assert.deepEqual([asked.postDataJSON(), /^✗ 1 failed, 9 passed/.test(await reader.page.locator(`${box} .outcome`).innerText())], [{ area: 'area-boards', mode: 'fast' }, true]);
+  // Stopped as soon as a case is being run: the page says so, with how many were run, and another run may start.
+  await reader.page.evaluate(() => {
+    const table = document.querySelector('#test-area-boards .runner')!;
+    const stopping = new MutationObserver(() => table.querySelector('tr[data-state="running"]') && table.querySelector<HTMLButtonElement>('[data-stop]')!.click());
+    stopping.observe(table, { attributes: true, subtree: true, attributeFilter: ['data-state'] });
     Object.assign(window, { stopping });
   });
-  await panel.locator('[data-go]').click();
-  await reader.page.waitForFunction(() => /^Stopped\. \d+ of 10 were run\./.test((document.querySelector('#test-area-boards .runs .outcome') as HTMLElement).innerText));
+  await reader.page.click(`${box} [data-go]`);
+  await reader.page.waitForFunction(() => /^Stopped\. \d+ of 10 were run\./.test((document.querySelector('#test-area-boards .runner .outcome') as HTMLElement).innerText));
   await reader.page.evaluate(() => (window as unknown as { stopping: MutationObserver }).stopping.disconnect());
+  // No case waits any more: each says what the last run that got to it decided.
+  assert.deepEqual([await reader.page.locator(`${box} tr[data-state]`).count(), (await reader.page.locator(`${box} tr.rn-case .rn-res`).allTextContents()).filter((text) => !/^(✓ passed|✗ failed)$/.test(text))], [0, []]);
   // The server ends the case it had begun, and is then free: asked again until it is, the area is run to its end.
   for (let tries = 0, done = false; !done; tries++) {
     assert.ok(tries < 100, 'the server never took another run');
-    await panel.locator('[data-go]').click();
-    await panel.locator('.outcome :is(.res, .err)').first().waitFor();
-    done = (await panel.locator('.outcome .res').count()) > 0;
+    await reader.page.click(`${box} [data-go]`);
+    await reader.page.locator(`${box} .outcome :is(.res, .err)`).first().waitFor();
+    done = (await reader.page.locator(`${box} .outcome .res`).count()) > 0;
     if (!done) await reader.page.waitForTimeout(50);
   }
-  assert.match(await panel.locator('.outcome').innerText(), /^✗ 1 failed, 9 passed/);
+  assert.match(await reader.page.locator(`${box} .outcome`).innerText(), /^✗ 1 failed, 9 passed/);
 });
 
-test('a server that was given a report writes a run of every case there: the page offers to show it, and its pages then tell that run', async () => {
+test('a server that was given a report writes a run of every case there: the page offers to show it, and its pages then tell that run; an operation run again takes its place in that report', async () => {
   const report = join(root, 'last.json');
   const options = optionsOf([root, '--name=boards', '--api', `--report=${report}`]);
   const reporting = serverOf(options, { root, config: await configurationOf(root), name: 'boards', lastMode: () => null, report });
   await new Promise<void>((listening) => reporting.listen(0, '127.0.0.1', listening));
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const written = (): { narrowed: string[]; operations: { name: string; cases: unknown[] }[] } => JSON.parse(readFileSync(report, 'utf8'));
   try {
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${(reporting.address() as AddressInfo).port}/#tests`);
     assert.match(await page.locator('#tests .lead').innerText(), /^No run of this specification is known\./);
-    await page.locator('#tests .runs [data-go]').click();
-    await page.locator('#tests .runs [data-show]').click();
-    await page.waitForFunction(() => /^Run /.test(document.querySelector('#tests .lead')?.textContent ?? ''));
+    await page.locator('#tests .runner.runs [data-go]').click();
+    await page.getByText('It is in the report of the explorer now.').waitFor();
+    await Promise.all([page.waitForEvent('load'), page.locator('#tests .runner [data-show]').click()]);
+    await page.locator('#tests .runner.runs').waitFor();
+    // The document was written again from the report: it tells the run with no script to say it, the failing operation open.
+    assert.match(await page.locator('#tests .lead').innerText(), /^Run .*, the fast run\.$/);
     assert.deepEqual(await page.locator('#tests .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['10cases run', '9passing', '1failing', '0not run']);
-    assert.equal(existsSync(report), true);
+    assert.deepEqual(await page.locator('#tests tr.rn-case:not([hidden]) .rn-res').allTextContents(), ['✗ failed', '✓ passed', '✓ passed']);
+    assert.deepEqual([written().narrowed, written().operations.map((one) => `${one.name}: ${one.cases.length}`)], [[], ['CreateBoard: 3', 'Enter: 2', 'RenameBoard: 3', 'ListBoards: 2']]);
+    // One operation, run again from its row, is put in that report: the rest of it stands.
+    await page.locator('#tests tr[data-ref="op-Enter"] .rn-go').click();
+    await page.getByText('It is in the report of the explorer now.').waitFor();
+    assert.match(await page.locator('#tests .runner .outcome').innerText(), /^✓ 2 passed/);
+    assert.deepEqual([written().narrowed, written().operations.map((one) => `${one.name}: ${one.cases.length}`)], [[], ['CreateBoard: 3', 'Enter: 2', 'RenameBoard: 3', 'ListBoards: 2']]);
   } finally {
     await context.close();
     reporting.close();

@@ -70,7 +70,7 @@ test('every case of the suite is run from /spec/, told as it is run, against a s
   const ended = messages.at(-1)!;
   assert.deepEqual([ended.is, ended.passed, ended.failed, ended.errors, ended.stopped, typeof ended.report], ['ended', 23, 1, 0, false, 'string']);
   // The pages of the explorer tell that run from then on.
-  assert.match((await ask('GET', '/spec/')).text, /<div class="tile "><b>24<\/b><span>cases run<\/span><\/div>/);
+  assert.match((await ask('GET', '/spec/')).text, /<div class="tile " data-tile="ran"><b>24<\/b><span>cases run<\/span><\/div>/);
   // One area, one operation and one case alone are asked the same way, and what a case told is kept to be asked for.
   assert.deepEqual(linesOf((await ask('POST', '/spec/api/runs', { area: 'area-members' })).text).at(-1)!.passed, 6);
   assert.deepEqual(linesOf((await ask('POST', '/spec/api/runs', { operation: 'op-AddExpense' })).text).at(-1)!.failed, 1);
