@@ -80,7 +80,8 @@ when none is named. Stop it with Ctrl-C.
 Options:
   --host=<host>        where it listens (127.0.0.1; 0.0.0.0 in a container)
   --port=<port>        the port (8080; 0 for any free one)
-  --api                also run what the page asks: one case, or a call as an actor.
+  --api                also run what the page asks: one case, every case of the suite
+                       or of an area, or a call as an actor.
                        It meets the system through the suite's config.ts, and running
                        a case empties its database: offered on this machine only.
 ${ABOUT_THE_SUITE}

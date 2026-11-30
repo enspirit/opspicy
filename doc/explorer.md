@@ -103,15 +103,29 @@ A file cannot run a suite. Served with `--api`, the explorer is also the runner,
 | --- | --- | --- |
 | `GET /api/health` | nothing | `{name, version, target, protected, modes, mode}`: the specification, the origin of the system, whether its database is somebody's, the runs that can be made, and the one a run takes when none is asked: that of the last run, the fast one when there was none. |
 | `POST /api/run` | `{case, mode}`: the anchor of a case, `case-CreateBoard-examples-1`; `mode` may be left out | `{result, mode, seconds, background, request, answer, failed, log}`: `passed`, `failed` or `error`; the Background whose seed was installed; the call of the case and what it was answered; each thing that did not hold as `{ref, says}`, `ref` being the anchor of the clause it is said of, when it is said of one, and `says` what a report keeps: the suite's words, nothing of what was seen; and the whole log of the run, a line each, as the runner writes it at `LOG_LEVEL=TRACE`. |
+| `POST /api/runs` | `{area, mode}`: the anchor of an area, `area-boards`, or none for the whole suite; `mode` may be left out | Every case that names, one after the other, told as it is run: [a line of JSON for each message](#what-a-run-of-many-cases-tells), `application/x-ndjson`. What keeps the run from starting is a refusal, as JSON, as for one case. |
 | `POST /api/call` | `{operation, input, actor}`: the anchor of an operation, `op-CreateBoard`; `actor` may be left out, and is then the first of the world who is its agent | `{status, seconds, body, actor}`: the operation called once, by that actor signed in, the route filled from the input. No Background is set. |
 | `PUT /api/review` | the review, as Markdown | `{path}`: the file written, `review.md` beside `specification/`, which holds nothing it does not read. A megabyte at most, and never through a link or onto a directory of that name. |
 
 A refusal is `{refused}`, a sentence saying why, whatever its status: 400 for what is not understood or a suite that cannot be read, 403 for what is not the page's own or not allowed here, 404 for what the suite has not, 409 while a run or a call is under way, 413 for a body too large, 503 where the database cannot be reached.
 
+### What a run of many cases tells
+
+`POST /api/runs` answers while it runs: each message is one line of JSON, sent when it is said, and `is` says what it is.
+
+| `is` | With | Said |
+| --- | --- | --- |
+| `started` | `mode`, `area` when one was asked, `cases`, and `operations`: each `{ref, name, cases}`, the anchors of its cases in the order they are run | Once, first: what is to be run. |
+| `running` | `ref`, the anchor of a case | Before each case. |
+| `ran` | `ref`, `operation`, `result` (`passed`, `failed` or `error`), `seconds`, and `failed`: each thing that did not hold as `{ref, says}`, as for one case | After each case. Its call, its answer and its log are told when it is run alone. |
+| `ended` | `passed`, `failed`, `errors`, `seconds`, `stopped`, and `report`: the file the run was written to, or `null`, then with `unwritten` when a file was given and could not be written | Once, last. |
+
+The page speaks back by staying or leaving: a run whose asker closed the connection stops before its next case, and writes no report. A server that fails while it tells ends on a line that is a refusal, `{refused}`.
+
 - **A run empties a database.** Running a case sets its Background. Where the configuration does not say, as `true`, that the database may be emptied (`protected`), no case is run, and only what is entered by `GET` is called, by an actor who is signed in first as the configuration signs them in.
 - **Nothing is run of a suite that cannot be read**, as the runner runs nothing of it: the page is told what cannot be read.
 - **On this machine, for its own page.** `--api` is refused with a `--host` that is not this machine: `localhost`, `::1` and `127.0.0.1` to `127.255.255.254` are. A request that names another host or comes from another origin is refused, the page as well as the API, and so is a body that is not JSON said as such: a page of another site cannot start a run, nor show this one inside itself. Whoever is on this machine can ask, though: the API knows its page from another site's, not one program of this machine from another.
-- **One at a time.** A run or a call asked while another is under way is refused.
+- **One at a time.** A run or a call asked while another is under way is refused: a run of many cases is under way until its last message.
 - **Nothing told holds what an actor signs in with.** A sign-in is in the log as a line with its status, and nowhere else. And since the input of a case may be read in the world, what a run tells goes through a mask: a text that is something the world holds, or an actor signs in with, is told as `•••` in what was sent, where it went, what was answered and the log, and inside a longer text when it is eight characters or more. A system that answers an actor's address shows `•••` there.
 
 What a page is told of what did not hold is the suite's sentence, and the clause it names. What was seen of the system is in the log alone.

@@ -31,7 +31,7 @@ async function benchOf(options: Options): Promise<Bench> {
     const report = reportAt(options.report);
     return report ? (report.fast ? 'fast' : 'complete') : null;
   };
-  return { root, config, name: options.name ?? nameOf(options.suite), version: options.version, lastMode };
+  return { root, config, name: options.name ?? nameOf(options.suite), version: options.version, lastMode, ...(options.report ? { report: resolve(options.report) } : {}) };
 }
 
 const options = optionsOf(process.argv.slice(2));

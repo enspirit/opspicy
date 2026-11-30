@@ -2,7 +2,7 @@
 // what is found or refused. Pure: the suite of the example is read once, and given.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callAsked, isTold, runAsked, stopping } from '../src/explorer/asking.ts';
+import { callAsked, isTold, runAsked, runsAsked, stopping } from '../src/explorer/asking.ts';
 import type { Told } from '../src/explorer/asking.ts';
 import { readSuite } from '../src/files.ts';
 import type { Suite } from '../src/suite.ts';
@@ -63,6 +63,34 @@ test('nothing is run of a suite that cannot be read, as the runner asked for tha
   assert.deepEqual(refusal(stopped), [400, 'The specification cannot be read, and nothing of it is run until it is: notes.txt is not read: a specification holds its areas (and 1 more)']);
   assert.equal(isTold(runAsked(withProblems(`${rename.file}: y`), { case: 'case-CreateBoard-examples-1' }, null)), false);
   assert.deepEqual(refusal(runAsked(withProblems(`${rename.file}: y`), { case: 'case-RenameBoard-examples-1' }, null)), [400, `The specification cannot be read, and nothing of it is run until it is: ${rename.file}: y`]);
+});
+
+test('runs are asked of the whole suite, or of one area by its anchor, in a mode: each operation with every case it has, those a condition gives among them', () => {
+  const planned = (asked: unknown, last: 'fast' | 'complete' | null): unknown => {
+    const found = runsAsked(suite, asked, last);
+    return isTold(found) ? found : [found.mode, found.area ?? null, found.plan.map((one) => `${one.operation.name}: ${one.cases.length}`)];
+  };
+  const all = ['CreateBoard: 3', 'Enter: 2', 'RenameBoard: 3', 'ListBoards: 2'];
+  assert.deepEqual(planned({}, null), ['fast', null, all]);
+  assert.deepEqual(planned({ mode: 'complete' }, 'fast'), ['complete', null, all]);
+  assert.deepEqual(planned({ area: 'area-boards' }, 'complete'), ['complete', 'boards', all]);
+  const found = runsAsked(suite, { area: 'area-boards', mode: 'fast' }, null);
+  assert.ok(!isTold(found));
+  assert.deepEqual(found.plan[0]!.cases.map((kase) => [kase.name, kase.generated]), [['CreateBoard/examples/1', false], ['CreateBoard/counterexamples/1', false], ['CreateBoard/ReqPre/1/violated', true]]);
+});
+
+test('what is not asked as runs, names no area that has a case, or is asked of a suite that cannot be read, is refused with why', () => {
+  const how = 'Runs are asked as { area, mode }: the anchor of an area, or none for the whole suite, and "fast" or "complete".';
+  const cases: [Suite, unknown, [number, string]][] = [
+    [suite, { mode: 'slow' }, [400, how]],
+    [suite, { area: 7 }, [400, how]],
+    [suite, { area: 'boards' }, [404, 'The specification has no area at "boards".']],
+    [suite, { area: 'area-nowhere' }, [404, 'The specification has no area at "area-nowhere".']],
+    [suite, { area: 'area-_shared' }, [404, 'The area "_shared" has no case to run.']],
+    [{ ...suite, operations: [] }, {}, [404, 'The specification has no case to run.']],
+    [withProblems('boards/operations/Enter.yml: no agent', 'another'), { area: 'area-boards' }, [400, 'The specification cannot be read, and nothing of it is run until it is: boards/operations/Enter.yml: no agent (and 1 more)']],
+  ];
+  for (const [said, asked, expected] of cases) assert.deepEqual(refusal(runsAsked(said, asked, null)), expected, JSON.stringify(asked));
 });
 
 test('an anchor that names two operations calls neither: of one name, or of names that differ by what an anchor cannot hold', () => {

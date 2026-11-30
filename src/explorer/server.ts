@@ -9,8 +9,8 @@
 // refused to a host that is not this machine, wherever the server is offered on this machine only.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { call, health, review, run } from './api.ts';
-import type { Bench, Told } from './api.ts';
+import { call, health, isStreamed, review, run, runs } from './api.ts';
+import type { Bench, Streamed, Told } from './api.ts';
 import { isLoopback, ownPage } from './machine.ts';
 import { documentKept } from './site.ts';
 import type { Options } from './site.ts';
@@ -66,35 +66,54 @@ async function jsonOf(request: IncomingMessage): Promise<{ asked: unknown } | To
  * call was made on: whatever reaches the system is alone to do so, and what is asked meanwhile
  * is refused.
  */
-function oneAtATime(): (work: () => Promise<Told>) => Promise<Told> {
+function oneAtATime(): (work: () => Promise<Told | Streamed>) => Promise<Told | Streamed> {
   let busy = false;
   return async (work) => {
     if (busy) return refused(409, 'A case is being run, or an operation called: one at a time.');
     busy = true;
+    let telling = false;
     try {
-      return await work();
+      const answer = await work();
+      if (!isStreamed(answer)) return answer;
+      // What is told as it comes is under way until its last word: the next is refused until then.
+      telling = true;
+      return { ...answer, stream: (say, gone) => answer.stream(say, gone).finally(() => (busy = false)) };
     } finally {
-      busy = false;
+      if (!telling) busy = false;
     }
   };
 }
 
 /** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs or an operation is called. */
-function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told> {
+function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told | Streamed> {
   const alone = oneAtATime();
   return async (request, path) => {
     if (!ownPage(request.headers.host, request.headers.origin)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
     const asked = `${request.method} ${path}`;
     if (asked === 'GET /api/health') return health(bench);
     if (asked === 'PUT /api/review') return written(bench, await bodyOf(request));
-    if (asked !== 'POST /api/run' && asked !== 'POST /api/call') return refused(404, `The API has no ${asked}.`);
+    const work = { 'POST /api/run': run, 'POST /api/runs': runs, 'POST /api/call': call }[asked];
+    if (!work) return refused(404, `The API has no ${asked}.`);
     const body = await jsonOf(request);
     if (!('asked' in body)) return body;
-    return alone(() => (asked === 'POST /api/run' ? run(bench, body.asked) : call(bench, body.asked)));
+    return alone(() => work(bench, body.asked));
   };
 }
 
 const ELSEWHERE = 'This explorer is served on this machine, and read there by a name of it: localhost, 127.0.0.1, [::1].\n';
+/**
+ * What is told as it comes, over HTTP: a line of JSON for each message, sent as it is said. Who
+ * asked may leave before the end, which the connection says: nothing more is written, and what
+ * tells is told so.
+ */
+function streamed(response: ServerResponse, answer: Streamed, failed: (error: unknown) => void): void {
+  let gone = false;
+  response.on('close', () => (gone = true));
+  response.writeHead(200, { ...SECURED, 'content-type': 'application/x-ndjson; charset=utf-8', 'x-accel-buffering': 'no' });
+  const say = (message: Record<string, unknown>): void => void (gone || response.write(`${JSON.stringify(message)}\n`));
+  answer.stream(say, () => gone).then(() => response.end(), failed);
+}
+
 const READ_ONLY = async (): Promise<Told> => refused(404, 'This explorer is served to be read: it runs nothing. Serve it with --api, on this machine.');
 
 function page(request: IncomingMessage, response: ServerResponse, path: string, written: () => string): void {
@@ -127,7 +146,7 @@ export function serverOf(options: Options, bench: Bench | null): Server {
     const path = (request.url ?? '/').split('?')[0] ?? '/';
     if (path.startsWith('/api/')) {
       const failed = failing(response, 'application/json', JSON.stringify({ refused: 'The server failed: see its log.' }));
-      return void api(request, path).then(({ status, body }) => response.writeHead(status, { ...SECURED, 'content-type': 'application/json' }).end(JSON.stringify(body)), failed);
+      return void api(request, path).then((answer) => (isStreamed(answer) ? streamed(response, answer, failed) : response.writeHead(answer.status, { ...SECURED, 'content-type': 'application/json' }).end(JSON.stringify(answer.body))), failed);
     }
     if (here && !isLoopback(request.headers.host ?? '')) return void response.writeHead(403, TEXT).end(ELSEWHERE);
     try {

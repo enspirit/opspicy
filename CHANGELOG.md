@@ -2,6 +2,12 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## Unreleased
+
+### New
+
+- **The API of the explorer runs every case, of the suite or of one area, and tells each as it is run.** `POST /api/runs` takes `{area, mode}`, the anchor of an area or none for the whole suite, and answers a line of JSON for each message while the run is under way: what is to be run, each case before and after, and the counts. A run that ended is written as the report the explorer was given, `--report=`, and its pages then tell it. [`doc/explorer.md`](doc/explorer.md#what-a-run-of-many-cases-tells).
+
 ## 0.4.0, 2026-11-29: state variables, and what a case reads
 
 The state of a system is its **state variables**, whatever shows them: a route of the front door and a table of the database observe the same state, and are two mechanisms, no longer two lists. A collection says its item, and a variable is then named as narrowly as a formaldef reads it: the collection, one item by its key, one attribute of it, an attribute of every item. A suite of 0.3 is rewritten for it by `opspicy upgrade`.

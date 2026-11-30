@@ -79,3 +79,33 @@ export function callAsked(suite: Suite, asked: unknown): CallAsked | Told {
   if (!Object.hasOwn(held, actor)) return refused(400, `Nobody is called "${actor}" in the world.`);
   return { operation, actor, held: held[actor] ?? null, input };
 }
+
+/** The cases of many operations, as they are asked to be run: all of the suite, or all of one area, in a mode. */
+export interface RunsAsked {
+  mode: Mode;
+  /** The area asked for, by its name; none when the whole suite is. */
+  area?: string;
+  /** What is run, in the order of the suite: each operation as the mode of the run checks it, with every case it has. */
+  plan: { operation: Operation; cases: Case[] }[];
+}
+
+/**
+ * The runs a page asks for, `{ area, mode }`, or why none is made: every case of the area an
+ * anchor names, `area-expenses`, or of the whole suite when it names none. Nothing of a suite that
+ * cannot be read is run, as the runner runs nothing of it.
+ */
+export function runsAsked(suite: Suite, asked: unknown, lastMode: Mode | null): RunsAsked | Told {
+  const { area: ref, mode: wanted } = record(asked);
+  const mode = wanted ?? lastMode ?? 'fast';
+  if ((ref !== undefined && typeof ref !== 'string') || (mode !== 'fast' && mode !== 'complete')) return refused(400, 'Runs are asked as { area, mode }: the anchor of an area, or none for the whole suite, and "fast" or "complete".');
+  const area = ref === undefined ? undefined : suite.model.areas.find((one) => idOf('area', one.name) === ref)?.name;
+  if (ref !== undefined && area === undefined) return refused(404, `The specification has no area at "${ref}".`);
+  const unread = suite.problems;
+  if (unread.length) return refused(400, `The specification cannot be read, and nothing of it is run until it is: ${unread[0]}${unread.length > 1 ? ` (and ${unread.length - 1} more)` : ''}`);
+  const plan = suite.operations.filter((one) => area === undefined || one.area === area).map((written) => {
+    const operation = mode === 'fast' ? mustOnly(written) : written;
+    return { operation, cases: casesOf(operation, suite.model) };
+  });
+  if (!plan.some((one) => one.cases.length)) return refused(404, area === undefined ? 'The specification has no case to run.' : `The area "${area}" has no case to run.`);
+  return { mode, ...(area === undefined ? {} : { area }), plan };
+}

@@ -23,6 +23,16 @@ export interface Ran {
   log: string[];
 }
 
+/** What a page is told of one case among many that are run: which it is, its result, its time and what did not hold. Its call, its answer and its log are told when it is run alone. */
+export interface RanAmong {
+  /** The anchor of the case, and the name of its operation. */
+  ref: string;
+  operation: string;
+  result: Ran['result'];
+  seconds: number;
+  failed: Ran['failed'];
+}
+
 /** A line of the log as a page reads it: without what colours it on a terminal. */
 const plain = (line: string): string => line.replace(/\u001b\[\d+m/g, '');
 
@@ -49,4 +59,10 @@ export function ranOf(operation: Operation, outcome: Outcome, mode: Mode, secret
   const request = call ? { actor: call.who, method: call.method, path: call.path, ...(call.sent === undefined ? {} : { sent: call.sent }) } : null;
   const log = operationLines({ operation, outcomes: [told], gaps: [] }, 'trace').map((line) => hidden(plain(line), secrets)).filter((line, at) => at > 0 || line !== '');
   return { result: resultOf(kept), mode, seconds: outcome.ms / 1000, background: outcome.kase.given.seed, request, answer: call ? { status: call.status, body: call.body } : null, failed: failures([...operation.clauses, ...outcome.kase.and], kept), log };
+}
+
+/** What a run decided of one case among many, as the page is told it while the others run. */
+export function amongOf(operation: Operation, outcome: Outcome, mode: Mode, secrets: Secrets): RanAmong {
+  const { result, seconds, failed } = ranOf(operation, outcome, mode, secrets);
+  return { ref: idOf('case', outcome.kase.name), operation: operation.name, result, seconds, failed };
 }

@@ -6,8 +6,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, 
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { configurationOf } from '../src/configuration.ts';
-import { call, health, review, run } from '../src/explorer/api.ts';
+import { call, health, isStreamed, review, run, runs } from '../src/explorer/api.ts';
 import type { Bench } from '../src/explorer/api.ts';
+import { parseReport } from '../src/report-file.ts';
 import { serverOf } from '../src/explorer/server.ts';
 import { documentAt, optionsOf } from '../src/explorer/site.ts';
 import { readSuite } from '../src/files.ts';
@@ -252,6 +253,128 @@ test('the review is not written through what is no file of its own: a link to a 
   rmSync(place, { recursive: true, force: true });
   assert.equal(review(bench, '# Specification review\n\nagain\n').status, 200);
   assert.deepEqual([readFileSync(place, 'utf8'), readdirSync(root).filter((name) => name.startsWith('review'))], ['# Specification review\n\nagain\n', ['review.md']]);
+});
+
+/** What a run of many cases told, a message at a time, to somebody who stays until its end, or leaves after so many cases were run. */
+async function toldBy(on: Bench, asked: unknown, leavesAfter = Infinity): Promise<Body[]> {
+  const answer = await runs(on, asked);
+  assert.ok(isStreamed(answer), JSON.stringify(answer));
+  const messages: Body[] = [];
+  await answer.stream(
+    (message) => messages.push(message),
+    () => messages.filter((one) => one.is === 'ran').length >= leavesAfter,
+  );
+  everything.push(JSON.stringify(messages));
+  return messages;
+}
+
+test('every case of the suite is run when it is asked, and each is told as it is run: what is to be run, then each case before and after, then the counts', async () => {
+  const messages = await toldBy(bench, {});
+  const [started, ended] = [messages[0]!, messages.at(-1)!];
+  assert.deepEqual([started.is, started.mode, started.area, started.cases], ['started', 'fast', undefined, 10]);
+  assert.deepEqual(started.operations.map((one: Body) => [one.ref, one.name, one.cases.length]), [['op-CreateBoard', 'CreateBoard', 3], ['op-Enter', 'Enter', 2], ['op-RenameBoard', 'RenameBoard', 3], ['op-ListBoards', 'ListBoards', 2]]);
+  // Each case is said before it is run, then told: in the order of what was to be run, one at a time.
+  const during = messages.slice(1, -1);
+  assert.deepEqual(during.map((one) => one.is), Array.from({ length: 10 }, () => ['running', 'ran']).flat());
+  assert.deepEqual(during.filter((one) => one.is === 'running').map((one) => one.ref), started.operations.flatMap((one: Body) => one.cases));
+  assert.deepEqual(during.filter((one) => one.is === 'ran').map((one) => one.ref), started.operations.flatMap((one: Body) => one.cases));
+  // The keeper of boards has its fault: one case fails, and says what did not hold, with the clause it is said of.
+  assert.deepEqual(during.filter((one) => one.is === 'ran' && one.result !== 'passed').map((one) => [one.ref, one.operation, one.result, one.failed]), [
+    ['case-RenameBoard-examples-1', 'RenameBoard', 'failed', [{ ref: 'clause-RenameBoard-DomPost-1', says: 'DomPost "the board has the name given" does not hold after the call' }]],
+  ]);
+  assert.deepEqual([ended.is, ended.passed, ended.failed, ended.errors, ended.stopped, ended.report], ['ended', 9, 1, 0, false, null]);
+  assert.ok(typeof ended.seconds === 'number' && during.every((one) => one.is === 'running' || typeof one.seconds === 'number'));
+});
+
+test('the cases of one area are run when its anchor is given, in the mode asked; a run that ended is written as the report of the explorer, as the runner writes it', async () => {
+  const report = join(root, 'last.json');
+  const reporting: Bench = { ...bench, report };
+  try {
+    const messages = await toldBy(reporting, { area: 'area-boards', mode: 'complete' });
+    assert.deepEqual([messages[0]!.mode, messages[0]!.area, messages[0]!.cases], ['complete', 'area-boards', 10]);
+    assert.deepEqual([messages.at(-1)!.report, messages.at(-1)!.stopped], [report, false]);
+    const written = parseReport(readFileSync(report, 'utf8'))!;
+    assert.deepEqual([written.narrowed, written.fast, written.stopped, written.operations.map((one) => `${one.name}: ${one.cases.length}, ${one.cases.filter((kase) => kase.findings.length).length} failing`)], [
+      ['area boards'],
+      false,
+      false,
+      ['CreateBoard: 3, 0 failing', 'Enter: 2, 0 failing', 'RenameBoard: 3, 1 failing', 'ListBoards: 2, 0 failing'],
+    ]);
+    // The whole suite, run again: the report says so, and nothing is left beside it.
+    await toldBy(reporting, {});
+    assert.deepEqual([parseReport(readFileSync(report, 'utf8'))!.narrowed, readdirSync(root).filter((file) => file.startsWith('last.json'))], [[], ['last.json']]);
+    // Where the report cannot be written, the run is told all the same, with why it is not kept.
+    const nowhere = await toldBy({ ...bench, report: join(root, 'no-such-directory', 'last.json') }, {});
+    assert.deepEqual([nowhere.at(-1)!.passed, nowhere.at(-1)!.report, /^The report could not be written to .*no-such-directory/.test(nowhere.at(-1)!.unwritten)], [9, null, true]);
+  } finally {
+    rmSync(report, { force: true });
+  }
+});
+
+test('a run nobody waits for stops before its next case, says so, and writes no report', async () => {
+  const report = join(root, 'left.json');
+  const messages = await toldBy({ ...bench, report }, {}, 3);
+  assert.deepEqual(messages.map((one) => one.is), ['started', 'running', 'ran', 'running', 'ran', 'running', 'ran', 'ended']);
+  assert.deepEqual([messages.at(-1)!.passed, messages.at(-1)!.stopped, messages.at(-1)!.report, existsSync(report)], [3, true, null, false]);
+});
+
+test('no run of many cases is made where none of one is: an area the suite has not, a mode that is none, a database that is somebody\'s', async () => {
+  const refusedAs = async (on: Bench, asked: unknown): Promise<unknown[]> => {
+    const answer = await runs(on, asked);
+    return isStreamed(answer) ? ['streamed'] : [answer.status, (answer.body as Body).refused];
+  };
+  assert.deepEqual(await refusedAs(bench, { area: 'area-nowhere' }), [404, 'The specification has no area at "area-nowhere".']);
+  assert.deepEqual((await refusedAs(bench, { mode: 'slow' }))[0], 400);
+  assert.deepEqual(await refusedAs(guarded, {}), [403, 'This stack does not say that its database may be emptied, and running a case sets its Background, which empties it.']);
+});
+
+test('over HTTP, a run of many cases is told a line at a time, as JSON, while it is under way; nothing else is run or called until its last word', async () => {
+  const server = serverOf(optionsOf([root, '--name=boards']), bench);
+  const port = await listening(server);
+  const json = { 'content-type': 'application/json' };
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/runs`, { method: 'POST', headers: json, body: '{"area":"area-boards"}' });
+    assert.deepEqual([response.status, response.headers.get('content-type'), response.headers.get('x-frame-options')], [200, 'application/x-ndjson; charset=utf-8', 'DENY']);
+    // While it is told, a case asked alone is refused: one at a time.
+    const reader = response.body!.getReader();
+    const first = new TextDecoder().decode((await reader.read()).value);
+    assert.match(first, /^\{"is":"started","mode":"fast","area":"area-boards","cases":10,/);
+    assert.deepEqual((await over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}')).body, { refused: 'A case is being run, or an operation called: one at a time.' });
+    let rest = '';
+    for (let read = await reader.read(); !read.done; read = await reader.read()) rest += new TextDecoder().decode(read.value);
+    const lines = (first + rest).trimEnd().split('\n').map((line) => JSON.parse(line) as Body);
+    everything.push(first + rest);
+    assert.deepEqual([lines.length, lines.at(-1)!.is, lines.at(-1)!.passed, lines.at(-1)!.failed], [22, 'ended', 9, 1]);
+    // Its last word said, the next is run; and what is not the page's own, or not asked as JSON, is refused as any run is.
+    assert.equal((await over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}')).status, 200);
+    assert.equal((await over(port, 'POST', '/api/runs', { ...json, origin: 'http://evil.example' }, '{}')).status, 403);
+    assert.equal((await over(port, 'POST', '/api/runs', { 'content-type': 'text/plain' }, '{}')).status, 400);
+    assert.deepEqual((await over(port, 'POST', '/api/runs', json, '{"area":"area-nowhere"}')).body, { refused: 'The specification has no area at "area-nowhere".' });
+  } finally {
+    server.close();
+  }
+});
+
+test('over HTTP, a run whose asker leaves stops: the next one is not kept waiting for cases nobody reads', async () => {
+  const server = serverOf(optionsOf([root, '--name=boards']), bench);
+  const port = await listening(server);
+  const seeded = keeper.seeded();
+  try {
+    const leaving = new AbortController();
+    const response = await fetch(`http://127.0.0.1:${port}/api/runs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: leaving.signal });
+    await response.body!.getReader().read();
+    leaving.abort();
+    // The run sees it at its next case, and its server is free again: asked until it is.
+    let status = 409;
+    for (let tries = 0; status === 409 && tries < 200; tries++) {
+      await new Promise((later) => setTimeout(later, 10));
+      status = (await over(port, 'POST', '/api/call', { 'content-type': 'application/json' }, '{"operation":"op-ListBoards"}')).status;
+    }
+    assert.equal(status, 200);
+    assert.ok(keeper.seeded() - seeded < 10, `${keeper.seeded() - seeded} cases were run`);
+  } finally {
+    server.close();
+  }
 });
 
 test('over HTTP, the API answers the page its server gave and nobody else, a run at a time; without it the explorer is read and runs nothing', async () => {
