@@ -17,11 +17,26 @@ const readSuiteHtml = (): string => documentAt(optionsOf([SUITE]));
 let running: Awaited<ReturnType<typeof splitter>>;
 let env: Record<string, string>;
 
+// The splitter of these tests has its fault, as the reader of the README starts it: it is what a run is shown to find.
 before(async () => {
-  running = await splitter();
+  running = await splitter(0, { faulty: true });
   env = { SPLITTER_API: running.origin, SPLITTER_MAY_BE_EMPTIED: 'yes' };
 });
 after(() => running.close());
+
+test('started without its fault, the splitter does what its suite says: a run of it, complete or fast, finds nothing', async () => {
+  const sound = await splitter();
+  try {
+    for (const flags of [[], ['--fast']]) {
+      const { code, out } = await opspicy([SUITE, ...flags], { SPLITTER_API: sound.origin, SPLITTER_MAY_BE_EMPTIED: 'yes' });
+      assert.equal(code, 0, out);
+      assert.match(out, /5 operations, 1 observations, 24 cases: 24 pass, in /);
+      assert.doesNotMatch(out, /✗/);
+    }
+  } finally {
+    await sound.close();
+  }
+});
 
 test('the suite of the example reads, and nothing is called', async () => {
   const seeded = running.seeded();

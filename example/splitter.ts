@@ -6,10 +6,15 @@
 //   node example/splitter.ts [port]     listens on 4000, or on the port given
 //
 // Amounts are in cents. An amount that does not split evenly leaves cents over: the first of those
-// who share it owe one more each, so that what is owed is what was paid. Or should: the splitter
-// has one fault, on purpose, and forgets those cents. Its answer is right, every share is right to
-// the cent, and the balances no longer sum to zero: the suite beside it (suite/) says they do, so a
-// run of it finds the fault, and only on an amount that does not split evenly.
+// who share it owe one more each, so that what is owed is what was paid.
+//
+//   SPLITTER_FAULT=yes node example/splitter.ts     the same, with one fault, on purpose
+//
+// Asked to, the splitter forgets those cents. Its answer is right, every share is right to the
+// cent, and the balances no longer sum to zero: the suite beside it (suite/) says they do, so a run
+// of it finds the fault, and only on an amount that does not split evenly. It is what shows what a
+// run finds. Without it the splitter does what its suite says, which is what shows what such a
+// system is.
 //
 // It lets any page call it, as a system that is called from an explorer opened as a file must.
 import { createServer } from 'node:http';
@@ -38,18 +43,26 @@ async function sentTo(request: IncomingMessage): Promise<Record<string, unknown>
 
 const isAmount = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 
-/** The splitter: started on the port given, or on one of its own, it tells its origin and how many times it was put back in a seed. */
-export async function splitter(port = 0): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
+/**
+ * The splitter: started on the port given, or on one of its own, it tells its origin and how many
+ * times it was put back in a seed. It does what its suite says, unless it is started `faulty`: it
+ * then has its one fault.
+ */
+export async function splitter(port = 0, { faulty = false }: { faulty?: boolean } = {}): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
   let expenses: Expense[] = [];
   let balances: Record<string, number> = {};
   let seeds = 0;
 
-  /** What an expense moves: the payer is owed the amount, and each who shares it owes their share. */
+  /**
+   * What an expense moves: the payer is owed the amount, and each who shares it owes their share.
+   * The cents an uneven split leaves over are owed by the first of those who share it, one each.
+   * The fault is to forget them: they are then owed by nobody.
+   */
   const spend = ({ amount, paidBy, sharedBy }: Expense, sign: 1 | -1): void => {
     const share = Math.floor(amount / sharedBy.length);
+    const over = faulty ? 0 : amount % sharedBy.length;
     balances[paidBy]! += sign * amount;
-    // The fault: the cents an uneven split leaves over are owed by nobody.
-    for (const who of sharedBy) balances[who]! -= sign * share;
+    sharedBy.forEach((who, nth) => (balances[who]! -= sign * (share + (nth < over ? 1 : 0))));
   };
   const kept = (expense: Omit<Expense, 'id'>): Expense => {
     const one = { id: expenses.reduce((last, e) => Math.max(last, e.id), 0) + 1, ...expense };
@@ -132,6 +145,7 @@ export async function splitter(port = 0): Promise<{ origin: string; seeded(): nu
 }
 
 if (import.meta.main) {
-  const running = await splitter(Number(process.argv[2] ?? 4000));
-  console.log(`The splitter is at ${running.origin}`);
+  const faulty = process.env.SPLITTER_FAULT === 'yes';
+  const running = await splitter(Number(process.argv[2] ?? 4000), { faulty });
+  console.log(`The splitter is at ${running.origin}${faulty ? '. It has its fault: the cents an uneven split leaves over are owed by nobody' : ''}`);
 }
