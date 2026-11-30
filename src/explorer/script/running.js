@@ -64,3 +64,66 @@ function bodyText(body) {
 
 /** The mode a run takes: the one asked when the server runs it, else the one it takes when none is asked. */
 const modeOfRun = (health, asked) => (health.modes && health.modes.includes(asked) ? asked : health.mode);
+
+/**
+ * The command that runs every case, of the suite or of one area: the area is asked by its
+ * directory, as the runner narrows a run, and the fast run when it was the last, or when there
+ * has been none.
+ */
+function runsCommand(area, runner, lastMode) {
+  const fast = lastMode === undefined || lastMode === null || lastMode === 'fast';
+  return [...(area ? [`O=${plainWord(`${area}/`)}`] : []), ...(fast ? ['FAST=yes'] : []), runner].join(' ');
+}
+
+/** What a run of many cases has told, before it told anything. */
+const runsStart = () => ({ mode: '', total: 0, done: 0, passed: 0, failed: 0, errors: 0, now: '', failures: [], ended: null, broken: '' });
+
+/**
+ * What a run of many cases has told, once it told one thing more: what is to be run, the case
+ * that is being run, a case that was, with what did not hold when something did not, and the end.
+ * What is no message of a run is the server saying it failed: the run is broken, and says so.
+ */
+function runsTold(told, message) {
+  if (!isRecord(message)) return told;
+  if (message.is === 'started') return { ...told, mode: String(message.mode || ''), total: Number(message.cases) || 0 };
+  if (message.is === 'running') return { ...told, now: String(message.ref || '') };
+  if (message.is === 'ran') {
+    const result = message.result === 'passed' ? 'passed' : message.result === 'failed' ? 'failed' : 'errors';
+    const failures = result === 'passed' ? told.failures : [...told.failures, { ref: String(message.ref || ''), result: message.result, failed: Array.isArray(message.failed) ? message.failed : [] }];
+    return { ...told, done: told.done + 1, [result]: told[result] + 1, now: '', failures };
+  }
+  if (message.is === 'ended') return { ...told, now: '', ended: message };
+  return typeof message.refused === 'string' ? { ...told, now: '', broken: message.refused } : told;
+}
+
+/**
+ * The messages a server sent, a line of JSON each, as they come in pieces that end anywhere: the
+ * lines that are whole, and what is kept for the piece that ends the last one. A line that is no
+ * JSON is not a message, and is left out.
+ */
+function runsLines(kept, piece) {
+  const lines = (kept + piece).split('\n');
+  const rest = lines.pop();
+  const messages = [];
+  for (const line of lines) {
+    try {
+      if (line.trim()) messages.push(JSON.parse(line));
+    } catch {
+      /* not a message */
+    }
+  }
+  return { messages, kept: rest };
+}
+
+/** How far a run of many cases is, in words: how many of how many, and how they went. */
+function runsWords(told) {
+  const went = [`${told.passed} passed`, `${told.failed} failed`, ...(told.errors ? [`${told.errors} could not be run`] : [])];
+  return `${told.done} of ${told.total} run · ${went.join(' · ')}`;
+}
+
+/** The result of a run of many cases, in a glyph and words: what failed first, since it is what is looked for. */
+function runsVerdict(told) {
+  const bad = told.failed + told.errors;
+  const words = [...(told.failed ? [`${told.failed} failed`] : []), ...(told.errors ? [`${told.errors} could not be run`] : []), `${told.passed} passed`].join(', ');
+  return { glyph: bad ? '✗' : '✓', words, cls: bad ? 'ko' : 'ok' };
+}

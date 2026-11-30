@@ -41,6 +41,7 @@ function route() {
   hidePeek();
   showNotes(page);
   addCall(page);
+  addRuns(page);
   if (named && named.matches('tr.has-fd')) toggleRow(named, true);
   if (page.id === 'review') renderReview();
   $('#pnote').hidden = formalButton.hidden = !page.dataset.kind;

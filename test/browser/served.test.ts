@@ -97,6 +97,84 @@ test('a case is run from its row of the tests too, in the mode chosen', async ()
   assert.match(await box.locator('.outcome').innerText(), /^✓ passed \d+(\.\d+)? s · complete mode\s+201\s+\{\s+"id": 2,\s+"name": "Suppliers"\s+\}/);
 });
 
+test('every case of the suite is run from the Tests page, and told as it is run: how far the run is, then its result, and each case that failed with the clause that did not hold', async () => {
+  await open('tests');
+  const panel = reader.page.locator('#tests .runs');
+  assert.match(await panel.innerText(), /^Every case of the suite is run, one after the other\. Each starts from its Background, whose seed replaces what the database of 127\.0\.0\.1:\d+ holds\./);
+  // What the panel said while the cases were run is written down, each time it said something else.
+  await reader.page.evaluate(() => {
+    const said: string[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => {
+      const progress = document.querySelector('#tests .runs .prog')?.textContent;
+      if (progress && said.at(-1) !== progress) said.push(progress);
+    }).observe(document.querySelector('#tests .runs .outcome')!, { childList: true, subtree: true });
+  });
+  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), panel.locator('[data-go]').click()]);
+  await panel.locator('.outcome .res').waitFor();
+  assert.deepEqual([asked.method(), asked.postDataJSON()], ['POST', { mode: 'fast' }]);
+  const said = await reader.page.evaluate(() => (window as unknown as { said: string[] }).said);
+  // The page says each state it is given time to show: they only go forward, to the last case.
+  assert.ok(said.length >= 2 && said.every((line) => /^\d+ of 10 run · \d+ passed · \d+ failed$/.test(line)), JSON.stringify(said));
+  assert.deepEqual(said.map((line) => Number(line.split(' ')[0])), [...said.map((line) => Number(line.split(' ')[0]))].sort((a, b) => a - b));
+  assert.match(await panel.locator('.outcome').innerText(), /^✗ 1 failed, 9 passed [\d.]+ s · fast mode\n/);
+  assert.deepEqual(await panel.locator('.failing > li > a').evaluateAll((all) => all.map((one) => [one.getAttribute('href'), one.textContent])), [['#case-RenameBoard-examples-1', 'RenameBoard · a member renames a board']]);
+  assert.deepEqual(await panel.locator('.failing ul a').evaluateAll((all) => all.map((one) => one.getAttribute('href'))), ['#clause-RenameBoard-DomPost-1']);
+  // No report was given to this server: the run is told, and nothing keeps it.
+  assert.match(await panel.locator('.outcome').innerText(), /Nothing keeps this run: serve the explorer with --report=/);
+  assert.equal(await panel.locator('[data-go]').isEnabled(), true);
+});
+
+test('the cases of one area are run from its page of tests; a run can be stopped, and says how far it went', async () => {
+  await open('test-area-boards');
+  const panel = reader.page.locator('#test-area-boards .runs');
+  assert.match(await panel.innerText(), /^Every case of this area is run, one after the other\./);
+  const [asked] = await Promise.all([reader.page.waitForRequest((request) => request.url().endsWith('/api/runs')), panel.locator('[data-go]').click()]);
+  await panel.locator('.outcome .res').waitFor();
+  assert.deepEqual([asked.postDataJSON(), /^✗ 1 failed, 9 passed/.test(await panel.locator('.outcome').innerText())], [{ area: 'area-boards', mode: 'fast' }, true]);
+  // Stopped as soon as it can be: the page says so, with how many were run, and another run may start.
+  await reader.page.evaluate(() => {
+    const outcome = document.querySelector('#test-area-boards .runs .outcome')!;
+    const stopping = new MutationObserver(() => outcome.querySelector<HTMLButtonElement>('[data-stop]')?.click());
+    stopping.observe(outcome, { childList: true, subtree: true });
+    Object.assign(window, { stopping });
+  });
+  await panel.locator('[data-go]').click();
+  await reader.page.waitForFunction(() => /^Stopped\. \d+ of 10 were run\./.test((document.querySelector('#test-area-boards .runs .outcome') as HTMLElement).innerText));
+  await reader.page.evaluate(() => (window as unknown as { stopping: MutationObserver }).stopping.disconnect());
+  // The server ends the case it had begun, and is then free: asked again until it is, the area is run to its end.
+  for (let tries = 0, done = false; !done; tries++) {
+    assert.ok(tries < 100, 'the server never took another run');
+    await panel.locator('[data-go]').click();
+    await panel.locator('.outcome :is(.res, .err)').first().waitFor();
+    done = (await panel.locator('.outcome .res').count()) > 0;
+    if (!done) await reader.page.waitForTimeout(50);
+  }
+  assert.match(await panel.locator('.outcome').innerText(), /^✗ 1 failed, 9 passed/);
+});
+
+test('a server that was given a report writes a run of every case there: the page offers to show it, and its pages then tell that run', async () => {
+  const report = join(root, 'last.json');
+  const options = optionsOf([root, '--name=boards', '--api', `--report=${report}`]);
+  const reporting = serverOf(options, { root, config: await configurationOf(root), name: 'boards', lastMode: () => null, report });
+  await new Promise<void>((listening) => reporting.listen(0, '127.0.0.1', listening));
+  const context = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(`http://127.0.0.1:${(reporting.address() as AddressInfo).port}/#tests`);
+    assert.match(await page.locator('#tests .lead').innerText(), /^No run of this specification is known\./);
+    await page.locator('#tests .runs [data-go]').click();
+    await page.locator('#tests .runs [data-show]').click();
+    await page.waitForFunction(() => /^Run /.test(document.querySelector('#tests .lead')?.textContent ?? ''));
+    assert.deepEqual(await page.locator('#tests .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['10cases run', '9passing', '1failing', '0not run']);
+    assert.equal(existsSync(report), true);
+  } finally {
+    await context.close();
+    reporting.close();
+    rmSync(report, { force: true });
+  }
+});
+
 test('a call goes through the server, as the actor chosen, whom the server signs in', async () => {
   await open('op-CreateBoard');
   await reader.page.locator('#op-CreateBoard details.try > summary').click();

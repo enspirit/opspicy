@@ -187,6 +187,7 @@ tr.note-row td,tr.run-row td{padding:0 0 12px;border-bottom:1px solid var(--rule
 /* Running a case, calling an operation */
 .runbox,.callout{background:var(--run);border-radius:10px;padding:12px 14px;font-size:14px;display:grid;gap:8px}
 .runbox .line{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.runs{margin:22px 0 0}.runs progress{width:100%;height:10px;accent-color:var(--link)}.runs .prog{font-variant-numeric:tabular-nums;font-weight:600}.runs .now{margin:0;min-height:1.5em}.runs p{margin:0}
 .runbox pre,.try pre.out{margin:0;padding:8px 12px;border-radius:8px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:320px;overflow:auto}
 .runbox .line pre{flex:1 1 20ch;min-width:0}.runbox ul{margin:0;padding-left:20px}.runbox details pre{margin-top:6px}
 .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:999px;background:var(--ink);color:var(--bg)}

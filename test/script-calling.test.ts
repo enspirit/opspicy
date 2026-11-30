@@ -187,9 +187,27 @@ interface Running {
   bodyText(body: unknown): string;
   modeOfRun(health: { modes?: string[]; mode: string }, asked: string): string;
   healthOf(answer: { status: number; data: unknown } | null, name: string): unknown;
+  runsCommand(area: string, runner: string, lastMode: string | null | undefined): string;
+  runsStart(): RunsTold;
+  runsTold(told: RunsTold, message: unknown): RunsTold;
+  runsLines(kept: string, piece: string): { messages: unknown[]; kept: string };
+  runsWords(told: RunsTold): string;
+  runsVerdict(told: RunsTold): { glyph: string; words: string; cls: string };
+}
+interface RunsTold {
+  mode: string;
+  total: number;
+  done: number;
+  passed: number;
+  failed: number;
+  errors: number;
+  now: string;
+  failures: { ref: string; result: string; failed: unknown[] }[];
+  ended: Record<string, unknown> | null;
+  broken: string;
 }
 
-const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun, healthOf };`)();
+const running: Running = new Function(`${part('base')}\n${part('calling')}\n${part('copying')}\n${part('running')}\nreturn { runCommand, whyNotServed, verdictOf, secondsText, bodyText, modeOfRun, healthOf, runsCommand, runsStart, runsTold, runsLines, runsWords, runsVerdict };`)();
 
 test('the command that runs one case narrows the runner to its operation, its when and its kind', () => {
   const runner = 'emb run test:operations';
@@ -223,4 +241,57 @@ test('a page is served by the explorer when /api/health says what the explorer s
   const others: [number, unknown][] = [[200, { status: 'ok' }], [200, { ...health, name: 'another' }], [200, { ...health, target: undefined }], [200, { ...health, modes: 'fast' }], [200, { ...health, modes: [1] }], [200, [health]], [200, 'ok'], [200, null], [503, health]];
   for (const [status, data] of others) assert.equal(running.healthOf({ status, data }, 'boards'), null, JSON.stringify(data));
   assert.equal(running.healthOf(null, 'boards'), null);
+});
+
+test('the command that runs every case is the runner, narrowed to the directory of an area when one is asked, in the fast run when it was the last or there was none', () => {
+  const runner = 'emb run test:operations';
+  assert.equal(running.runsCommand('', runner, 'complete'), 'emb run test:operations');
+  assert.equal(running.runsCommand('', runner, null), 'FAST=yes emb run test:operations');
+  assert.equal(running.runsCommand('boards', runner, 'fast'), "O='boards/' FAST=yes emb run test:operations");
+  assert.equal(running.runsCommand("it's", runner, 'complete'), "O='it'\\''s/' emb run test:operations");
+});
+
+test('what a run of many cases told so far is what each message adds: what is to be run, the case that is, each that was with what did not hold, and the end', () => {
+  const messages: unknown[] = [
+    { is: 'started', mode: 'fast', cases: 3, operations: [] },
+    { is: 'running', ref: 'case-A-examples-1' },
+    { is: 'ran', ref: 'case-A-examples-1', operation: 'A', result: 'passed', seconds: 0.1, failed: [] },
+    { is: 'running', ref: 'case-A-examples-2' },
+    { is: 'ran', ref: 'case-A-examples-2', operation: 'A', result: 'failed', seconds: 0.1, failed: [{ ref: 'clause-A-ReqPost-1', says: 'ReqPost "it holds" does not hold after the call' }] },
+    { is: 'running', ref: 'case-B-examples-1' },
+    { is: 'ran', ref: 'case-B-examples-1', operation: 'B', result: 'error', seconds: 0, failed: [{ says: 'the case could not be run' }] },
+    { is: 'ended', passed: 1, failed: 1, errors: 1, seconds: 0.2, stopped: false, report: null },
+  ];
+  const told = messages.reduce<RunsTold[]>((all, message) => [...all, running.runsTold(all.at(-1) ?? running.runsStart(), message)], []);
+  assert.deepEqual(told.map((one) => `${running.runsWords(one)}${one.now ? ` · now ${one.now}` : ''}`), [
+    '0 of 3 run · 0 passed · 0 failed',
+    '0 of 3 run · 0 passed · 0 failed · now case-A-examples-1',
+    '1 of 3 run · 1 passed · 0 failed',
+    '1 of 3 run · 1 passed · 0 failed · now case-A-examples-2',
+    '2 of 3 run · 1 passed · 1 failed',
+    '2 of 3 run · 1 passed · 1 failed · now case-B-examples-1',
+    '3 of 3 run · 1 passed · 1 failed · 1 could not be run',
+    '3 of 3 run · 1 passed · 1 failed · 1 could not be run',
+  ]);
+  const last = told.at(-1)!;
+  assert.deepEqual([last.mode, last.ended, last.failures.map((one) => [one.ref, one.result, one.failed.length])], ['fast', messages.at(-1), [['case-A-examples-2', 'failed', 1], ['case-B-examples-1', 'error', 1]]]);
+  assert.deepEqual(running.runsVerdict(last), { glyph: '✗', words: '1 failed, 1 could not be run, 1 passed', cls: 'ko' });
+  assert.deepEqual(running.runsVerdict(told[2]!), { glyph: '✓', words: '1 passed', cls: 'ok' });
+  // What is no message of a run changes nothing, but a server that says it failed: the run is broken, in its words.
+  assert.deepEqual([running.runsTold(last, 'ran'), running.runsTold(last, { is: 'unheard of' }), running.runsTold(last, null)], [last, last, last]);
+  assert.equal(running.runsTold(told[3]!, { refused: 'The server failed: see its log.' }).broken, 'The server failed: see its log.');
+});
+
+test('the messages of a run come a line of JSON each, in pieces that end anywhere: a line is read when it is whole, and what is no JSON is no message', () => {
+  const pieces = ['{"is":"started","ca', 'ses":2}\n{"is":"running","ref":"a"}\n', 'not json\n\n{"is":"ran"', ',"ref":"a"}\n{"refused":"it failed"}'];
+  const read: unknown[][] = [];
+  let kept = '';
+  for (const piece of pieces) {
+    const lines = running.runsLines(kept, piece);
+    read.push(lines.messages);
+    kept = lines.kept;
+  }
+  assert.deepEqual(read, [[], [{ is: 'started', cases: 2 }, { is: 'running', ref: 'a' }], [], [{ is: 'ran', ref: 'a' }]]);
+  // What the last piece leaves with no line to end it is read at the end, as a line.
+  assert.deepEqual([kept, running.runsLines(kept, '\n')], ['{"refused":"it failed"}', { messages: [{ refused: 'it failed' }], kept: '' }]);
 });

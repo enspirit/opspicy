@@ -25,10 +25,17 @@ export function resultOfAll(results: Result[]): Result {
   return results.includes('passed') ? 'passed' : 'notrun';
 }
 
+/**
+ * Where the script puts what runs every case, of the suite or of one area, and tells them as they
+ * are run: the anchor of the area, as the API is asked, and its name, as the command says it.
+ * Nothing without the script, which the page reads without.
+ */
+const runsPlace = (area?: string): string => `<div class="runs work" data-runs="${area === undefined ? '' : esc(idOf('area', area))}"${area === undefined ? '' : ` data-area="${esc(area)}"`}></div>`;
+
 function overviewPage(wiki: Wiki): Page {
   const run = wiki.run;
   if (!run) {
-    const body = `<h1>Tests</h1><p class="lead">No run of this specification is known. A run writes its report beside the console (<span class="mono">--report=</span>), and the explorer shows its results here.</p>`;
+    const body = `<h1>Tests</h1><p class="lead">No run of this specification is known. A run writes its report beside the console (<span class="mono">--report=</span>), and the explorer shows its results here.</p>${runsPlace()}`;
     return { id: 'tests', kind: 'Tests', title: 'Tests', body };
   }
   const failing = wiki.operations.filter((one) => one.cases.some((kase) => kase.result === 'failed'));
@@ -44,6 +51,7 @@ function overviewPage(wiki: Wiki): Page {
     <p class="lead">Run ${esc(new Date(run.when).toLocaleString('en-GB'))}${run.fast ? ', the fast run' : ''}${run.stopped ? ', stopped at the first failure' : ''}.</p>
     <div class="tiles">${tile(run.ran, 'cases run')}${tile(run.ran - run.failed, 'passing', 'ok')}${tile(run.failed, 'failing', run.failed ? 'ko' : 'ok')}${tile(run.notRun, 'not run')}</div>
     <p class="sub">${narrowed}</p>
+    ${runsPlace()}
     <h2>Failing</h2>${failures || '<p class="sub">Nothing fails.</p>'}
     <h2>By area</h2>${table(['Area', 'Passed', 'Failed', 'Not run', 'Result'], rows)}`;
   return { id: 'tests', kind: 'Tests', title: 'Tests', body };
@@ -80,6 +88,7 @@ function areaPage(area: { name: string; operations: OperationView[] }): Page {
     return [link(`#${idOf('test', one.name)}`, one.name), String(of.passed), String(of.failed), String(of.notRun), RESULT[one.result]];
   });
   const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(areaTitle(area.name))}</h1>
+    ${runsPlace(area.name)}
     ${table(['Operation', 'Passed', 'Failed', 'Not run', 'Result'], rows)}`;
   return { id: idOf('test-area', area.name), kind: 'Tests', title: `${areaTitle(area.name)} · tests`, nav: 'tests', body };
 }

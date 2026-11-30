@@ -15,7 +15,7 @@ import { wikiOf } from './wiki.ts';
 const here = (path: string): URL => new URL(path, import.meta.url);
 
 /** The parts of the page's script, in the order they are read: a part names what those before it declare. The buttons of a row are in the order of the parts that add them: ƒ (rows), ▶ (run), ✎ (notes). */
-const PARTS = ['base', 'formaldef', 'ranking', 'search', 'rows', 'filter', 'peeking', 'peek', 'markdown', 'noting', 'calling', 'copying', 'served', 'running', 'run', 'notes', 'review', 'connection', 'sending', 'call', 'main'];
+const PARTS = ['base', 'formaldef', 'ranking', 'search', 'rows', 'filter', 'peeking', 'peek', 'markdown', 'noting', 'calling', 'copying', 'served', 'running', 'run', 'runs', 'notes', 'review', 'connection', 'sending', 'call', 'main'];
 
 /** The style, with its one font inside it: the page fetches nothing. */
 const styleHere = (): string => {

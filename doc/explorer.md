@@ -95,6 +95,14 @@ A page that is not served (opened as a file) cannot run anything. The panel says
 
 A page that is served runs the case on the server, unless that server's database is not said to be one that may be emptied: the panel then says it runs no case, and gives the command instead. Before a run, the panel says which Background the run starts from, that the seed of that Background **replaces what the database holds**, and which mode runs. A system on another machine asks a second time, naming its host. The panel then tells the result (a glyph and a word: `✓ passed`, `✗ failed`, `✗ could not be run`) with its time and its mode, the status and the body of what the system answered, each clause that did not hold (a link to it, and what it says), and the whole log, folded. A refusal is shown as its sentence. One at a time, a run or a call: while one is under way, another ▶ says so.
 
+## Running every case
+
+The Tests page has a panel that runs every case of the suite, and the tests page of each area one that runs every case of that area. Not served, the panel gives the command that does it, to copy: the runner, narrowed to the directory of the area when it is one's, `O='<area>/' [FAST=yes] <runner>`.
+
+Served, the panel says what a run does to the database, as the panel of one case does, and asks the server, which tells each case as it is run ([the messages](#what-a-run-of-many-cases-tells)). While it does, the panel shows how far the run is, in a bar and in words (`7 of 24 run · 6 passed · 1 failed`), the case that is being run, and each case that did not pass as soon as it has not, leading to it and to the clause that did not hold. **Stop** leaves the run: the server ends the case it had begun, and runs no other. At the end the panel says the result (`✗ 1 failed, 23 passed`), the time and the mode.
+
+A run that ended is written as the report of the explorer, where it was served with `--report=`: the panel then offers to show it on every page, which reads the document again. A run that was stopped writes none, and where no report was given the run is told and nothing keeps it. What decides the words is in [`running.js`](../src/explorer/script/running.js), and the panel in [`runs.js`](../src/explorer/script/runs.js).
+
 ## Served with `--api`
 
 A file cannot run a suite. Served with `--api`, the explorer is also the runner, asked from its page: it meets the system as [`config.ts`](suite.md#the-configuration-configts) says, and reads the suite again whenever a file of it, its configuration or its report is no longer what it was ([`src/explorer/api.ts`](../src/explorer/api.ts), [`src/explorer/server.ts`](../src/explorer/server.ts)).

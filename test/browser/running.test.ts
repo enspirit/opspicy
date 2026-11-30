@@ -60,6 +60,18 @@ test('without a server, ▶ says why nothing is run and the command that runs th
   assert.deepEqual(use().errors, []);
 });
 
+test('without a server, the Tests page and the page of an area say the command that runs every case, of the suite and of that area', async () => {
+  await use().open('tests');
+  const all = use().page.locator('#tests .runs');
+  assert.match(await all.innerText(), /opened as a file: nothing can be run from it/);
+  assert.equal(await all.locator('pre.cmd').innerText(), runner());
+  await use().go('test-area-boards');
+  const area = use().page.locator('#test-area-boards .runs');
+  assert.equal(await area.locator('pre.cmd').innerText(), `O='boards/' ${runner()}`);
+  assert.deepEqual([await use().page.locator('.runs').count(), await use().page.locator('.runs [data-go]').count()], [2 + (await use().page.locator('[id^="test-area-"] .runs').count()) - 1, 0]);
+  assert.deepEqual(use().errors, []);
+});
+
 test('Copy copies the command, and ▶ again closes the panel', async () => {
   await use().open('op-CreateBoard');
   await use().page.evaluate(() => {
