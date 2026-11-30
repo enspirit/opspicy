@@ -7,7 +7,7 @@ output: Expense
 DomPre:
   - ( ) the expense is not kept yet
 DomPost:
-  - (x) the expense is kept: expense(output.id) != null
+  - (x) the expense is kept: kept(output.id)
 ReqPre:
   - (x) the requester is signed in
   - (x) it is shared among the group: count(input.sharedBy) > 0 && all(input.sharedBy, w ~> inTheGroup(w))
@@ -29,6 +29,13 @@ examples:
     given: test/base, as ann
     input: { label: Dinner, amount: 10000, sharedBy: [ann, bob, cy] }
     then: 201
+
+  - when: Cy pays the first expense of the group
+    given: test/empty, as cy
+    input: { label: Tickets, amount: 3000, sharedBy: [ann, bob, cy] }
+    then: 201
+    and:
+      - Cy is owed 20.00, by Ann and Bob, 10.00 each: owed('cy') == 2000 && owed('ann') == -1000 && owed('bob') == -1000
 
 counterexamples:
   # What is not an ExpenseGiven is refused, as every operation refuses what is not of its type:

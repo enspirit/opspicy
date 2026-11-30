@@ -1,0 +1,3 @@
+- name: signedIn
+  description: "Who looks is signed in: they have a session, which a visitor has not."
+  formaldef: session != null

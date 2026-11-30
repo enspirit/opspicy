@@ -11,13 +11,13 @@ agent: Member
 entry: DELETE /api/expenses/:id
 input: ExpenseId
 DomPre:
-  - (x) the expense is kept: expense(input.id) != null
+  - (x) the expense is kept: kept(input.id)
 DomPost:
-  - (x) the expense is kept no more: expense(input.id) == null
+  - (x) the expense is kept no more: "!kept(input.id)"
 ReqPre:
   - (x) the requester is signed in
   # Of an expense that is kept: of one that is not, the DomPre says it.
-  - (x) the requester paid it: expense(input.id) == null || expense(input.id).paidBy == me
+  - (x) the requester paid it: "!kept(input.id) || expense(input.id).paidBy == me"
 ReqPost:
   - (x) the balances still sum to zero: balanced
   - (x) each who shared it, the payer aside, owes their share less, to the cent: >-
@@ -83,15 +83,18 @@ AddExpense — Member · POST /api/expenses · expenses/operations/AddExpense.ym
   ✓ example: Bob pays a lunch for the three, which splits evenly
   ✗ example: Ann pays a dinner for the three, which leaves a cent over
       ReqPost "the balances still sum to zero" does not hold after the call
+  ✓ example: Cy pays the first expense of the group
   ✓ counterexample: the amount is nothing  — for its type, ExpenseGiven
   ✓ counterexample: it is shared with somebody out of the group  — for "it is shared among the group"
   ✓ counterexample: called as visitor  — for "the requester is signed in"  [from a condition]
 ```
 
-Its four specifications are small. Each operation says first the transition it makes, one `DomPre` and one `DomPost` (an expense is not kept, then it is), then what the rules demand of it, which is more than what one call changes: the balances of the group always sum to zero, a member pays back no more than they owe nor to somebody who is owed less, and only who paid an expense takes it back.
+Its six specifications are small. Each operation says first the transition it makes, one `DomPre` and one `DomPost` (an expense is not kept, then it is), then what the rules demand of it, which is more than what one call changes: the balances of the group always sum to zero, a member pays back no more than they owe nor to somebody who is owed less, and only who paid an expense takes it back.
 
 | | Its transition | What the rules demand of it |
 | --- | --- | --- |
+| [`SignIn`](example/suite/specification/members/operations/SignIn.yml) | The requester is not signed in; then they are. | The password is theirs, as the world knows it; no password at all is no `Credentials`, which a counterexample `for` the type shows refused. They are who they said they are, and are told the balances, which a visitor is not. |
+| [`SignOut`](example/suite/specification/members/operations/SignOut.yml) | The requester is signed in; then they are not. | Nothing more: a visitor who asks is refused, as a condition says of every operation a member performs. |
 | [`AddExpense`](example/suite/specification/expenses/operations/AddExpense.yml) | The expense is not kept yet; then it is. | Shared among the group; an amount above zero, which its type says, `Int(c \| c > 0)`, and a counterexample `for` the type shows refused. It is as given; each who shares it owes their share more, to the cent; another member sees it too. |
 | [`SettleUp`](example/suite/specification/expenses/operations/SettleUp.yml) | The requester has a debt; then a smaller one. | The requester owes at least the amount, and whom it is paid to is owed at least that much: constraints on the state, not on the input. Both balances move by exactly that much. |
 | [`RemoveExpense`](example/suite/specification/expenses/operations/RemoveExpense.yml) | The expense is kept; then it is not. | Only who paid it, and who shared it owes their share less. |

@@ -7,6 +7,8 @@ description: |
   of each member: what they are owed, or, below zero, what they owe. It never handles money
   itself.
 
+  - Anybody of the group [signs in](#op-SignIn) with their name and a password, and
+    [signs out](#op-SignOut) when they leave.
   - Whoever pays [adds an expense](#op-AddExpense): an amount, and who shares it.
   - Whoever owes [settles up](#op-SettleUp) with somebody they owe, by paying them back outside
     the Splitter and saying so here.

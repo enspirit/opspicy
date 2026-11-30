@@ -1,0 +1,4 @@
+# What somebody signs in with: who they say they are, and the password that shows it.
+Credentials = { name: Who, password: String }
+# Who is signed in.
+Session = { name: Who }

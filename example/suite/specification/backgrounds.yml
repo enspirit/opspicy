@@ -1,7 +1,12 @@
 description: |
-  One group, put back in the same state before each case: three members who already spent
-  together, so that a case starts with somebody owed and somebody who owes.
+  One group, put back in a state before each case. Most start from three members who already
+  spent together, so that somebody is owed and somebody owes; some from the group as the
+  Splitter starts with it, which spent nothing.
 backgrounds:
+  - name: test/empty
+    description: >-
+      Ann, Bob and Cy, as the Splitter starts with them: nothing was spent yet, and everybody
+      is square.
   - name: test/base
     description: >-
       Ann, Bob and Cy. Ann paid 90.00 of groceries for the three, Bob 12.00 of

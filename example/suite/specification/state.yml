@@ -1,6 +1,7 @@
 description: |
   What the Splitter keeps is its **expenses**: the balances follow from them, and from what was
   paid back. A repayment is no expense, and is not listed: it is seen in the balances alone.
+  Who is signed in has a **session**, where they call from: a visitor has none, and is told nothing.
 state:
   - name: expenses
     description: What the group spent, each expense as it was given.
@@ -13,3 +14,6 @@ state:
     description: What each of the group is owed, or owes when it is below zero.
     item: balance(who)
     web: GET /api/balances -> Balances
+  - name: session
+    description: Who is signed in, where the requester calls from. A visitor has none.
+    web: GET /api/me -> Session

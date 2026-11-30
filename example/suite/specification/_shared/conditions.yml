@@ -1,3 +1,5 @@
 - description: the requester is signed in
-  formaldef: balances != null
+  formaldef: signedIn
   violated: as visitor -> 401 auth.signedOut
+- description: the requester is not signed in
+  formaldef: "!signedIn"

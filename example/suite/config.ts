@@ -11,9 +11,10 @@ const configure: Configure = ({ env }) => ({
   // Setting a Background empties the splitter: nothing is run where this is not said.
   mayEmptyTheDatabase: process.env.SPLITTER_MAY_BE_EMPTIED === 'yes',
 
-  // The splitter puts itself back in a seed when asked to. A system with a database has dbagent do it.
+  // The splitter puts itself back in a seed when asked to, by the name of the Background. A system with a database has dbagent do it.
   background: async (seed) => {
-    await fetch(`${env('SPLITTER_API')}/seed?id=${encodeURIComponent(seed)}`, { method: 'POST' });
+    const answer = await fetch(`${env('SPLITTER_API')}/seed?id=${encodeURIComponent(seed)}`, { method: 'POST' });
+    if (!answer.ok) throw new Error(`the splitter has no seed "${seed}"`);
   },
 
   // What an actor signs in with is what world.yml says they have.

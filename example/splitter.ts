@@ -57,22 +57,42 @@ export async function splitter(port = 0): Promise<{ origin: string; seeded(): nu
     spend(one, 1);
     return one;
   };
-  const seed = (): void => {
+  /** The group as it is made: nothing spent, and everybody square, which is a balance of zero and not the lack of one. */
+  const empty = (): void => {
     expenses = [];
     balances = Object.fromEntries(GROUP.map((who) => [who, 0]));
-    kept({ label: 'Groceries', amount: 9000, paidBy: 'ann', sharedBy: ['ann', 'bob', 'cy'] });
-    kept({ label: 'Taxi', amount: 1200, paidBy: 'bob', sharedBy: ['ann', 'bob'] });
   };
+  /** The seeds, by the name of their Background: the group as the splitter starts with it, and once it spent together. */
+  const SEEDS: Record<string, () => void> = {
+    'test/empty': empty,
+    'test/base': () => {
+      empty();
+      kept({ label: 'Groceries', amount: 9000, paidBy: 'ann', sharedBy: ['ann', 'bob', 'cy'] });
+      kept({ label: 'Taxi', amount: 1200, paidBy: 'bob', sharedBy: ['ann', 'bob'] });
+    },
+  };
+  // It starts in a state, as it is put back in one: a group nobody asked anything of yet is a group all the same.
+  empty();
 
   const answer = async (request: IncomingMessage): Promise<Answer> => {
-    const { pathname } = new URL(request.url ?? '/', 'http://x');
+    const { pathname, searchParams } = new URL(request.url ?? '/', 'http://x');
     if (request.method === 'OPTIONS') return [204, null];
     const sent = request.method === 'GET' ? {} : await sentTo(request);
-    if (pathname === '/seed') return [200, { installed: (seed(), ++seeds) }];
-    if (pathname === '/login') return sent.password === PASSWORDS[String(sent.name)] ? [200, { name: sent.name }, { 'set-cookie': `who=${String(sent.name)}; Path=/` }] : [401, { code: 'auth.wrong' }];
+    if (pathname === '/seed') {
+      // The seed named, or the one of the example when none is.
+      const seed = SEEDS[searchParams.get('id') ?? 'test/base'];
+      return seed ? [200, { installed: (seed(), ++seeds) }] : [404, { code: 'seed.unknown' }];
+    }
+    if (pathname === '/login') {
+      // What is no name and a password is refused before anything is compared: nobody's password is none.
+      if (typeof sent.name !== 'string' || typeof sent.password !== 'string') return [400, { code: 'auth.notCredentials' }];
+      return sent.password === PASSWORDS[sent.name] ? [200, { name: sent.name }, { 'set-cookie': `who=${sent.name}; Path=/` }] : [401, { code: 'auth.wrong' }];
+    }
     const who = /who=(\w+)/.exec(request.headers.cookie ?? '')?.[1];
     if (!who || !GROUP.includes(who)) return [401, { code: 'auth.signedOut' }];
 
+    if (pathname === '/logout' && request.method === 'POST') return [204, null, { 'set-cookie': 'who=; Path=/; Max-Age=0' }];
+    if (pathname === '/api/me' && request.method === 'GET') return [200, { name: who }];
     if (pathname === '/api/balances' && request.method === 'GET') return [200, GROUP.map((one) => ({ who: one, balance: balances[one] }))];
     if (pathname === '/api/expenses' && request.method === 'GET') return [200, expenses];
     if (pathname === '/api/expenses' && request.method === 'POST') {

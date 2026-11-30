@@ -4,13 +4,13 @@ agent: Member
 entry: DELETE /api/expenses/:id
 input: ExpenseId
 DomPre:
-  - (x) the expense is kept: expense(input.id) != null
+  - (x) the expense is kept: kept(input.id)
 DomPost:
-  - (x) the expense is kept no more: expense(input.id) == null
+  - (x) the expense is kept no more: "!kept(input.id)"
 ReqPre:
   - (x) the requester is signed in
   # Of an expense that is kept: of one that is not, the DomPre says it.
-  - (x) the requester paid it: expense(input.id) == null || expense(input.id).paidBy == me
+  - (x) the requester paid it: "!kept(input.id) || expense(input.id).paidBy == me"
 ReqPost:
   - (x) the balances still sum to zero: balanced
   - (x) each who shared it, the payer aside, owes their share less, to the cent: >-

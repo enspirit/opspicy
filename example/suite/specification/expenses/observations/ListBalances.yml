@@ -14,3 +14,9 @@ examples:
     then: 200
     and:
       - Ann is owed 54.00, Bob owes 24.00 and Cy 30.00: owed('ann') == 5400 && owed('bob') == -2400 && owed('cy') == -3000
+
+  - when: Ann reads the balances of a group that spent nothing
+    given: test/empty, as ann
+    then: 200
+    and:
+      - each of the three is square: count(output) == 3 && all(output, b ~> b.balance == 0)

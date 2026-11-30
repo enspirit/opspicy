@@ -1,0 +1,42 @@
+name: SignIn
+description: A visitor says who they are, and is a member from then on.
+agent: Visitor
+entry: POST /login
+input: Credentials
+output: Session
+DomPre:
+  - (x) the requester is not signed in
+DomPost:
+  - (x) the requester is signed in
+ReqPre:
+  - (x) the password is theirs: passwordOf(input.name) == input.password
+ReqPost:
+  - (x) they are who they said they are: session.name == input.name && output.name == input.name
+examples:
+  - when: Bob signs in
+    given: test/base, as visitor
+    input: { name: bob, password: bob-s3cret }
+    then: 200
+    and:
+      - Bob is told the balances, which a visitor is not: "!old.seesBalances && seesBalances"
+
+counterexamples:
+  # No password is not a password that is wrong: what is given is no Credentials, and is refused
+  # as such, whoever it names. Of somebody the group does not have, nothing is theirs to compare.
+  - when: Dan signs in with no password at all
+    for: Credentials
+    given: test/base, as visitor
+    input: { name: dan }
+    then: 400 auth.notCredentials
+
+  - when: Bob's password is guessed
+    for: the password is theirs
+    given: test/base, as visitor
+    input: { name: bob, password: guess }
+    then: 401 auth.wrong
+
+  - when: Dan, whom the group does not have, signs in
+    for: the password is theirs
+    given: test/base, as visitor
+    input: { name: dan, password: dan-s3cret }
+    then: 401 auth.wrong

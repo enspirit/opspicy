@@ -1,0 +1,3 @@
+- name: passwordOf(who)
+  description: The password of somebody of the group, as the world knows it; of anybody else, none.
+  formaldef: fetch(world.actors, [who]).password

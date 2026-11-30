@@ -1,3 +1,9 @@
+- name: kept(id)
+  description: An expense of this number is kept.
+  formaldef: expense(id) != null
+- name: seesBalances
+  description: "Who looks is told the balances: a visitor is not."
+  formaldef: balances != null
 - name: inTheGroup(who)
   description: Somebody is of the group.
   formaldef: balance(who) != null

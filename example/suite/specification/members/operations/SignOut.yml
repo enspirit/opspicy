@@ -1,0 +1,14 @@
+name: SignOut
+description: A member leaves, and is a visitor again.
+agent: Member
+entry: POST /logout
+DomPre:
+  - (x) the requester is signed in
+DomPost:
+  - (x) the requester is not signed in
+examples:
+  - when: Bob signs out
+    given: test/base, as bob
+    then: 204
+    and:
+      - Bob is told the balances no more: "old.seesBalances && !seesBalances"
