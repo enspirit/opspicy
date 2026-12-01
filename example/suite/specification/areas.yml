@@ -1,8 +1,6 @@
 description: |
   Two areas: who of the group is there, and what the group spends, with who owes whom.
 areas:
-  - name: _shared
-    description: What every area says.
   - name: members
     description: Who is signed in, and so may do the rest.
   - name: expenses

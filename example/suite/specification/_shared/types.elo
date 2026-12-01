@@ -1,4 +1,0 @@
-# A member of the group, known by their name.
-Who = String
-# Why something is refused.
-Refusal = { code: String }

@@ -1,3 +1,5 @@
+# A member of the group, known by their name.
+Who = String
 # An amount of money: a whole number of cents, above zero. The Splitter knows no other currency,
 # and no fraction of a cent.
 Cents = Int(c | c > 0)
