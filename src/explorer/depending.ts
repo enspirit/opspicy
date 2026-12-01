@@ -49,6 +49,9 @@ export interface Between {
 }
 
 export interface Dependencies {
+  /** Every citizen that names, says, is made of or reads another, at home in the same module or elsewhere: where each is used. */
+  mentions: Use[];
+  /** Those of them that go from a module to another: what makes a module depend. */
   uses: Use[];
   reaches: Reach[];
   between: Between[];
@@ -149,7 +152,8 @@ export function dependenciesOf(model: Model, operations: Operation[], refs: Refs
   // A state is told as a type: the module that holds it depends on the one that declares the type.
   const told = model.state.flatMap((one) => [one.web?.type, one.web?.one?.type].flatMap((type): Use[] => (type && at.has(idOf('type', type)) ? [{ from: kept(one), to: citizen(idOf('type', type)), through: 'type' }] : [])));
   const elsewhere = (one: { from: Named; to: Named }): boolean => one.from.module !== one.to.module;
-  const uses = once([...[...words, ...conditions, ...own, ...types].flatMap(usedBy), ...exchanged, ...said, ...told].filter(elsewhere), (one) => `${one.from.anchor} ${one.to.anchor} ${one.through}`);
+  const mentions = once([...[...words, ...conditions, ...own, ...types].flatMap(usedBy), ...exchanged, ...said, ...told], (one) => `${one.from.anchor} ${one.to.anchor} ${one.through}`);
+  const uses = mentions.filter(elsewhere);
 
   const through = operations.flatMap((one) =>
     saidBy(one, model.conditions).flatMap((condition) => {
@@ -165,7 +169,7 @@ export function dependenciesOf(model: Model, operations: Operation[], refs: Refs
   const modules = [...new Set([...model.modules.map((one) => one.name), ...model.state.map((one) => one.module), ...citizens.map((one) => one.module), ...operations.map((one) => one.module)])].filter(Boolean);
   const order = orderOf(modules, between);
   const against = new Set(between.filter((one) => order.indexOf(one.from) > order.indexOf(one.to)).map((one) => `${one.from}>${one.to}`));
-  return { uses, reaches, between, order, against };
+  return { mentions, uses, reaches, between, order, against };
 }
 
 /**
@@ -177,5 +181,5 @@ export function aroundOf(all: Dependencies, module: string): Dependencies {
   const near = new Set([module, ...between.flatMap((one) => [one.from, one.to])]);
   const joined = new Set(between.map((one) => `${one.from}>${one.to}`));
   const ofIt = (one: { from: Named; to: Named }): boolean => one.from.module === module || one.to.module === module;
-  return { ...all, between, uses: all.uses.filter(ofIt), reaches: all.reaches.filter(ofIt), order: all.order.filter((one) => near.has(one)), against: new Set([...all.against].filter((one) => joined.has(one))) };
+  return { ...all, between, mentions: all.mentions.filter(ofIt), uses: all.uses.filter(ofIt), reaches: all.reaches.filter(ofIt), order: all.order.filter((one) => near.has(one)), against: new Set([...all.against].filter((one) => joined.has(one))) };
 }

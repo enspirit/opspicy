@@ -118,6 +118,38 @@ test('the card says kind, name, what is said and the formaldef as its row shows 
   assert.deepEqual(peeking.peekPlace({ left: -20, top: 10, bottom: 30 }, card, view), { left: 8, top: 38 });
 });
 
+const using: {
+  usageOf(anchor: string, uses: string[][]): { by: string[]; of: string[] };
+  usageHtml(anchor: string, entryOf: (anchor: string) => Entry | undefined, uses: string[][]): string;
+} = new Function(`${part('base')}\n${part('using')}\nreturn { usageOf, usageHtml };`)();
+
+test('the dialog of a citizen says who uses it and what it uses, by kind, and a condition with the operations that say it', () => {
+  const uses = [
+    ['op-CreateBoard', 'condition-c-1', 'condition'],
+    ['condition-c-1', 'predicate-seesBoard', 'name'],
+    ['op-ListBoards', 'predicate-seesBoard', 'name'],
+    ['predicate-seesBoard', 'state-boards', 'state'],
+    ['predicate-seesBoard', 'state-boards', 'name'],
+  ];
+  assert.deepEqual(using.usageOf('predicate-seesBoard', uses), { by: ['condition-c-1', 'op-ListBoards'], of: ['state-boards'] });
+  assert.deepEqual(using.usageOf('type-Nothing', uses), { by: [], of: [] });
+  const entries: Entry[] = [
+    { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', ctx: 'Boards' },
+    { h: 'condition-c-1', k: 'Condition', n: 'the board is <seen>', ctx: 'Shared' },
+    { h: 'op-ListBoards', k: 'Operation', n: 'ListBoards' },
+    { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard' },
+    { h: 'state-boards', k: 'State', n: 'boards', ctx: 'Boards' },
+  ];
+  const html = using.usageHtml('predicate-seesBoard', (anchor) => entries.find((one) => one.h === anchor), uses);
+  assert.match(html, /<h2 id="usage-t"><span class="k">Predicate<\/span><a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/h2>/);
+  // Who uses it: the operations first, then the condition, a sentence, with the operation that says it, which reaches the predicate through it.
+  assert.match(html, /<h3>Used by <span class="m">2<\/span><\/h3><h4>Operations <span class="m">1<\/span><\/h4><ul><li><a class="mono" href="#op-ListBoards">ListBoards<\/a>/);
+  assert.match(html, /<h4>Conditions <span class="m">1<\/span><\/h4><ul><li><a class="" href="#condition-c-1">the board is &lt;seen&gt;<\/a> <span class="m s">Shared<\/span><button type="button" class="rb us" data-usage="condition-c-1"[^>]*>⇄<\/button><span class="m s">said by <a class="mono" href="#op-CreateBoard">CreateBoard<\/a><\/span><\/li>/);
+  // What it uses, each once, whatever it goes through.
+  assert.match(html, /<h3>Uses <span class="m">1<\/span><\/h3><h4>States <span class="m">1<\/span><\/h4><ul><li><a class="mono" href="#state-boards">boards<\/a>/);
+  assert.match(using.usageHtml('state-boards', () => undefined, uses), /<h3>Uses <span class="m">0<\/span><\/h3><p class="m s">Nothing\.<\/p>/);
+});
+
 test('the script is one the page can hold: it parses, closes no tag, and is one function', () => {
   const { script, form } = dressHere();
   assert.doesNotThrow(() => new Function(script));

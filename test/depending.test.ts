@@ -71,6 +71,16 @@ test('a module depends on another by a name, a condition, a type or a state, and
   ].sort());
 });
 
+test('where a citizen is used is told within its module too, which makes no module depend', () => {
+  const said = ({ mentions }: Dependencies): string[] => mentions.map((one) => `${one.from.name} -> ${one.to.name} (${one.through})`);
+  // The predicate of boards reads the state of boards, and the operation of boards names it and exchanges its type: all at home in one module.
+  for (const one of ['seesBoard -> boards (state)', 'CreateBoard -> seesBoard (name)', 'CreateBoard -> Board (type)']) assert.ok(said(dependencies()).includes(one), one);
+  assert.ok(!told(dependencies()).some((one) => one.startsWith('seesBoard -> boards/boards')));
+  // Every dependency of a module on another is one of them.
+  const all = dependencies();
+  assert.deepEqual(all.uses.filter((one) => !all.mentions.includes(one)), []);
+});
+
 test('the cases of an operation make nothing depend: what an example alone also shows, and the input a case computes, are of its test', () => {
   const [created] = operations;
   assert.deepEqual([created?.cases[0]?.input, created?.cases[0]?.and.map((one) => one.formaldef)], ['{ id: count(membersTold) }', ['membersTold != null', 'emails == null']]);
@@ -164,6 +174,13 @@ test('a module in detail is every citizen that depends, joined to what it depend
   assert.match(svg, /<svg class="dep dep-detail"[^>]*aria-label="emails in detail: 2 citizens joined to the 2 citizens of another module they depend on\."/);
 });
 
+test('in detail and of no module, the drawing is of all the modules', () => {
+  const svg = detailDrawn(dependencies(), NAMING);
+  assert.match(svg, /aria-label="The modules in detail: \d+ citizens joined to the \d+ citizens of another module they depend on\."/);
+  assert.equal(wired(svg).length, dependencies().uses.length);
+  assert.doesNotMatch(svg, /dep-box here/);
+});
+
 test('in detail, a state read with no name in between is a row of the module that holds it, and its wire is dashed', () => {
   const svg = detailDrawn(aroundOf(dependencies(), 'members'), NAMING, 'members');
   assert.deepEqual(wired(svg).filter((one) => one.endsWith('(state)')), ['op-CountMembers state-boards (state)', 'op-CreateBoard state-members (state)']);
@@ -189,6 +206,10 @@ test('a box is in parts, as that of an object diagram: a line and a name over it
     '# boards', '- State', '    boards', '- Predicates', '    seesBoard(id)', '- Types', '    Board', '- Operations', '    CreateBoard',
     '# shared', '- Conditions', '    the requester is signed in',
   ]);
+  // A box is one group, and each of its parts one in it, which says its kind and holds its rows; the drawing says how it is placed, for who hides a kind and places the rest again.
+  assert.equal([...svg.matchAll(/<g class="dep-module">/g)].length, 4);
+  assert.match(svg, /<g class="dep-partition" data-kind="predicate"><line class="dep-rule"[^>]*><text class="dep-part"[^>]*>Predicates<\/text><a class="dep-row" href="#predicate-seesBoard"/);
+  assert.match(svg, /<svg class="dep dep-detail" data-places="[\d.]+ 320 21 32 24 14"/);
   // A line is over each part, as wide as its box.
   assert.equal([...svg.matchAll(/<line class="dep-rule"/g)].length, [...svg.matchAll(/<text class="dep-part"/g)].length);
   const [, from = '', to = ''] = /<line class="dep-rule" x1="([\d.]+)" y1="[\d.]+" x2="([\d.]+)"/.exec(svg) ?? [];

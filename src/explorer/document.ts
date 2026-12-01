@@ -156,6 +156,7 @@ ${REVIEW}
 ${CONNECTION}
 <script type="application/json" id="meta">${safeJson(metaOf(wiki, about))}</script>
 <script type="application/json" id="index">${safeJson(indexOf(wiki, pages))}</script>
+<script type="application/json" id="uses">${safeJson(wiki.dependencies.mentions.map((one) => [one.from.anchor, one.to.anchor, one.through]))}</script>
 <script type="application/json" id="calls">${safeJson(callsOf(wiki))}</script>${form ? `\n<script type="text/plain" id="elo-form">${form.script.replace(/<\/(script)/gi, '<\\/$1')}</script>` : ''}
 <script>${script}</script>
 </body>
