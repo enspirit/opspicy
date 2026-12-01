@@ -421,3 +421,28 @@ test('the Dependencies page draws what the areas depend on, and lists it under e
   assert.match(body, /<td><a class="mono" href="#state-boards">boards<\/a><\/td><td><span class="m">no area: read by Boards and Members<\/span><\/td><td><span class="m">none<\/span><\/td>/);
   assert.doesNotMatch(body, /class="citizen"/);
 });
+
+test('the page of an area draws what is around it: the area, what it depends on and what depends on it', () => {
+  const boards = page('area-boards');
+  assert.match(boards, /<h2 class="group"><span>Dependencies<\/span><span class="m s">depends on 1 area, 0 depend on it<\/span><\/h2>/);
+  assert.match(boards, /<svg class="dep dep-areas"[^>]*aria-label="Boards and the areas it is joined to, those that depend on others first: 1 dependency, none against the order\."/);
+  assert.deepEqual([...boards.matchAll(/<a class="dep-node[^"]*" href="#(area-[^"]*)"/g)].map((match) => match[1]), ['area-boards', 'area-_shared']);
+  assert.match(boards, /The same is told for every area on <a href="#dependencies">Dependencies<\/a>\./);
+  // It is before what the area holds: the drawing says where the area stands, and the tables what it says.
+  assert.ok(boards.indexOf('dep-areas') < boards.indexOf('<span>Operations'));
+  // An area nothing joins to another says so, and draws nothing.
+  assert.match(page('area-members'), /<p class="sub">It depends on no other area, and none depends on it: <a href="#dependencies">Dependencies<\/a>\.<\/p>/);
+  assert.doesNotMatch(page('area-members'), /<svg/);
+});
+
+test('the drawing of an area has one switch, which shows it in detail, and both are in the page', () => {
+  const boards = page('area-boards');
+  assert.match(boards, /<div class="dep-mode"><label class="dep-switch"><input type="checkbox" role="switch" class="dep-detail-on"><span class="dep-knob" aria-hidden="true"><\/span>In detail<\/label>/);
+  assert.equal([...boards.matchAll(/class="dep-detail-on"/g)].length, 1);
+  assert.match(boards, /<div class="dep-plain"><div class="scroll dep-scroll"><svg class="dep dep-areas"/);
+  assert.match(boards, /<div class="dep-detailed"><div class="scroll dep-scroll"><svg class="dep dep-detail"[^>]*aria-label="Boards in detail: 1 citizen joined to the 1 citizen of another area they depend on\."/);
+  // In detail, the one arc of the area is the one reason it has: the operation says a condition of what every area says.
+  assert.match(boards, /<g class="dep-wire" data-from="op-CreateBoard" data-to="condition-_shared-conditions-1">/);
+  // The page of all the areas has both drawings already, and no switch.
+  assert.doesNotMatch(page('dependencies'), /dep-switch/);
+});

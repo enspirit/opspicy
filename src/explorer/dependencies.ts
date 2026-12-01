@@ -1,8 +1,9 @@
 // The page of what the areas depend on: two drawings (diagrams.ts), and under each the same as a
 // table, where every name leads to its citizen. What is shown is derived (depending.ts): no file
 // of a suite says it. Pure: the wiki is given, markup is what comes out.
+import { aroundOf } from './depending.ts';
 import type { Between, Named, Use } from './depending.ts';
-import { areasDrawn, namesDrawn } from './diagrams.ts';
+import { areasDrawn, detailDrawn, namesDrawn } from './diagrams.ts';
 import type { AreaDrawn, Naming } from './diagrams.ts';
 import { esc, link, plural, table } from './html.ts';
 import { areaTitle } from './operation.ts';
@@ -52,8 +53,31 @@ function namingOf(wiki: Wiki): Naming {
   return { title: areaTitle, written };
 }
 
+/** The one switch of the drawing of an area: off, the areas; on, every citizen that depends. It needs no script, and with it the choice is that of every area, and is remembered. */
+const SWITCH = '<label class="dep-switch"><input type="checkbox" role="switch" class="dep-detail-on"><span class="dep-knob" aria-hidden="true"></span>In detail</label>';
+const LEGEND_DETAIL = '<p class="legend dep-legend"><span><i class="dep-key"></i> names it, says it, or is made of it, from the one above</span><span><i class="dep-key state"></i> reads the state, with no name in between</span><span><i class="dep-key against"></i> against the order: a cycle</span><span><b>7</b> citizens that depend on it</span></p>';
+
 /** The areas, as the drawing shows each: its title, how many operations it has, and the states it holds. */
 const areasOf = (wiki: Wiki): AreaDrawn[] => wiki.areas.map((area) => ({ name: area.name, title: areaTitle(area.name), operations: area.operations.length, holds: wiki.state.filter((one) => wiki.dependencies.holders.get(one.name) === area.name).map((one) => one.name) }));
+
+/**
+ * What is around one area, for its own page: the drawing of the areas, of this one and of those it
+ * is joined to alone, in the order all of them are in; and, at one switch, the same in detail:
+ * every citizen that depends, joined to what it depends on.
+ */
+export function aroundShown(wiki: Wiki, area: string): string {
+  const around = aroundOf(wiki.dependencies, area);
+  const all = link('#dependencies', 'Dependencies');
+  if (!around.between.length) return `<p class="sub">It depends on no other area, and none depends on it: ${all}.</p>`;
+  const [on, by] = [around.between.filter((one) => one.from === area).length, around.between.filter((one) => one.to === area).length];
+  const note = `depends on ${plural(on, 'area')}, ${by} ${by === 1 ? 'depends' : 'depend'} on it`;
+  return `<h2 class="group"><span>Dependencies</span><span class="m s">${esc(note)}</span></h2>
+    <p class="sub">This area, those that depend on it above it, and those it depends on under it; in detail, every citizen that depends, joined to what it depends on. The same is told for every area on ${all}.</p>
+    <div class="dep-mode">${SWITCH}
+      <div class="dep-plain"><div class="scroll dep-scroll">${areasDrawn(areasOf(wiki), around, area)}</div>${LEGEND_AREAS}</div>
+      <div class="dep-detailed"><div class="scroll dep-scroll">${detailDrawn(around, namingOf(wiki), area)}</div>${LEGEND_DETAIL}</div>
+    </div>`;
+}
 
 function betweenShown(wiki: Wiki): string {
   const { dependencies } = wiki;
