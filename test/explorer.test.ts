@@ -405,3 +405,19 @@ test('the Tests page holds every case as a row under its operation and its area,
   assert.match(unrun, /No run of this specification is known/);
   assert.deepEqual(rows(unrun).map((row) => row.split(' | ')[1]), ['Boards 1 operation · 3 cases · its page 3 cases, not run', 'CreateBoard Member · POST /api/boards · its page 3 cases, not run', 'example a member makes one ○ not run', 'counterexample the name is blank for: the name is not blank ○ not run', 'from a condition called as visitor for: the requester is signed in ○ not run']);
 });
+
+test('the Dependencies page draws what the areas depend on, and lists it under each drawing in rows that are no citizens', () => {
+  const html = documentOf(wikiOf(suite, null), BARE, ABOUT);
+  assert.match(html, /<a href="#types">Types<\/a>\s*<a href="#dependencies">Dependencies<\/a>/);
+  const body = page('dependencies');
+  // The one operation says a condition of what every area says: boards depends on it, and nothing depends on boards.
+  assert.match(body, /<svg class="dep dep-areas"[^>]*aria-label="The areas, those that depend on others first: 1 dependency, none against the order\."/);
+  assert.match(body, /<g class="dep-arc" data-from="boards" data-to="_shared"><title>boards depends on _shared: 1 citizen<\/title>/);
+  assert.match(body, /<td><a href="#area-boards">Boards<\/a><\/td><td><a href="#area-_shared">Shared<\/a><\/td><td>1 operation says <a href="#condition-_shared-conditions-1">the requester is signed in<\/a><\/td>/);
+  // No operation names the word of another area: there is no drawing of names, and the table says none.
+  assert.doesNotMatch(body, /dep-names/);
+  assert.match(body, /<h3 class="group"><span>Each name<\/span><span class="m s">0 names<\/span><\/h3><p class="sub">None\.<\/p>/);
+  // The words of two areas read the one state: the suite does not decide who holds it.
+  assert.match(body, /<td><a class="mono" href="#state-boards">boards<\/a><\/td><td><span class="m">no area: read by Boards and Members<\/span><\/td><td><span class="m">none<\/span><\/td>/);
+  assert.doesNotMatch(body, /class="citizen"/);
+});

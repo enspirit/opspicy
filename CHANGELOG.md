@@ -2,6 +2,12 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## Not released yet
+
+### Added
+
+- **The explorer draws what the areas depend on.** A Dependencies page, under Index, with two drawings and the same as tables. Between areas: the areas in a row, those that depend on others first, each with the states it holds and an arc to each area it depends on; an arc is dashed where the area only reads a state of the other with no name in between, and is set apart where it closes a cycle. By name: each operation joined to the predicates and the functions of another area that its own formaldefs name. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-an-area-depends-on), and a suite has nothing to change.
+
 ## 0.5.0, 2026-11-30: the suite is run from the explorer
 
 Served with `--api`, the explorer ran one case at a time. It now **runs the suite**: all of it, an area, an operation or one case, each case told as it is run. Its Tests page is one table of every case, under its operation and its area, where a run shows on the rows themselves and a case opens on its log.
