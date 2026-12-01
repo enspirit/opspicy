@@ -2,7 +2,7 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased: the dependencies of a specification of some size
+## 0.7.2, 2026-12-01: the dependencies of a specification of some size
 
 On a specification of some size, a drawing of every citizen that depends is too much to read whole, and the question most asked of it is a narrower one: where is this type, this predicate, this function used?
 
