@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import type { AddressInfo } from 'node:net';
 import { configurationOf } from '../src/configuration.ts';
 import { call, health, isStreamed, ran, reportAfter, review, run, runs } from '../src/explorer/api.ts';
 import type { Bench } from '../src/explorer/api.ts';
@@ -469,6 +470,26 @@ test('over HTTP, the API answers the page its server gave and nobody else, a run
   } finally {
     server.close();
     reading.close();
+  }
+});
+
+test('from a container, with --allow-api-on-any-host, a case is run by the API asked through the port the host reaches, and a page of another site is still refused', async () => {
+  const server = serverOf(optionsOf([root, '--name=boards', '--api', '--host=0.0.0.0', '--allow-api-on-any-host']), bench);
+  await new Promise<void>((started) => server.listen(0, '0.0.0.0', started));
+  const port = (server.address() as AddressInfo).port;
+  const json = { 'content-type': 'application/json' };
+  try {
+    const ran = await over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}');
+    assert.deepEqual([ran.status, ran.body.result], [200, 'passed']);
+    everything.push(JSON.stringify(ran.body));
+    const foreign = { origin: 'http://evil.example' };
+    const rebinding = { host: `evil.example:${port}`, origin: `http://evil.example:${port}` };
+    for (const headers of [foreign, rebinding]) {
+      const refused = await over(port, 'POST', '/api/run', { ...json, ...headers }, '{"case":"case-CreateBoard-examples-1"}');
+      assert.deepEqual([refused.status, refused.body], [403, { refused: 'The API answers the page this server gave, on this machine, and nobody else.' }], JSON.stringify(headers));
+    }
+  } finally {
+    server.close();
   }
 });
 

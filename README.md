@@ -163,6 +163,7 @@ opspicy explorer [<suite>] [--report=<file>] [--out=explorer.html] [--name=<name
 opspicy serve [<suite>] [--report=<file>] [--name=<name>] [--version=<version>] [--runner=<command>] [--host=127.0.0.1] [--port=8080]
                                      # the same wiki, served read-only, re-read when the suite changes
 opspicy serve [<suite>] --api …      # the same, and it runs what its page asks: on this machine only
+  … --allow-api-on-any-host          # with --api, on any address too: for a container, whose database is meant to be emptied
 opspicy upgrade [<suite>]            # rewrites a suite of an earlier opspicy, in place: CHANGELOG.md says what changed
 opspicy --version                    # the version, and so does -v
 ```

@@ -43,6 +43,28 @@ test('a request is the page\'s own when it names this machine and comes from the
   for (const [host, origin, own] of cases) assert.equal(ownPage(host, origin), own, `${host} from ${origin}`);
 });
 
+test('with --allow-api-on-any-host, a request is the page\'s own when it names an address, or this machine, and comes from that very host; a name of another site is never its own', () => {
+  const cases: [string | undefined, string | undefined, boolean][] = [
+    ['127.0.0.1:8080', 'http://127.0.0.1:8080', true],
+    ['0.0.0.0:8080', undefined, true],
+    ['0.0.0.0:8080', 'http://0.0.0.0:8080', true],
+    ['192.168.1.10:7280', 'http://192.168.1.10:7280', true],
+    ['[::]:7280', 'http://[::]:7280', true],
+    ['[2001:db8::1]:7280', 'http://[2001:db8::1]:7280', true],
+    ['192.168.1.10:7280', 'http://evil.example', false],
+    ['192.168.1.10:7280', 'http://192.168.1.10:8080', false],
+    ['192.168.1.10:7280', 'null', false],
+    ['evil.example:7280', undefined, false],
+    ['evil.example:7280', 'http://evil.example:7280', false],
+    ['saras.internal:7280', 'http://saras.internal:7280', false],
+    ['127.0.0.1.evil.example:7280', 'http://127.0.0.1.evil.example:7280', false],
+    ['localhost:7280', 'http://localhost:7280', true],
+    [undefined, undefined, false],
+  ];
+  for (const [host, origin, own] of cases) assert.equal(ownPage(host, origin, true), own, `${host} from ${origin}`);
+  assert.equal(ownPage('0.0.0.0:8080', undefined), false, 'without the flag, no address but this machine');
+});
+
 test('where a server is, is said as a reader types it', () => {
   assert.deepEqual([urlOf('127.0.0.1', 8080), urlOf('localhost', 80), urlOf('::1', 7280)], ['http://127.0.0.1:8080/', 'http://localhost:80/', 'http://[::1]:7280/']);
 });

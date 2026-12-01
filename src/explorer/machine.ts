@@ -24,12 +24,22 @@ export function isLoopback(host: string): boolean {
 }
 
 /**
+ * An address said as such, IPv4 or IPv6, and no name: what a container's port is reached by. A
+ * name is not one, since a name of another site can be made to lead to any address (DNS rebinding).
+ */
+function isAddress(name: string): boolean {
+  return name.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(name);
+}
+
+/**
  * Whether a request is the page's own: it names this machine, and comes from nowhere else. A
  * browser says the origin of whatever is more than a reading, so a request that says none is no
- * page of another site.
+ * page of another site. With `anyHost` (the operator's word that the server is reached through a
+ * published port, as in a container), a host is also any address, but still not a name: the origin
+ * must be the very host the request names, and a page of another site cannot make that so.
  */
-export function ownPage(host: string | undefined, origin: string | undefined): boolean {
-  if (host === undefined || !isLoopback(host)) return false;
+export function ownPage(host: string | undefined, origin: string | undefined, anyHost = false): boolean {
+  if (host === undefined || !(isLoopback(host) || (anyHost && isAddress(named(host))))) return false;
   return origin === undefined || origin.toLowerCase() === `http://${host.toLowerCase()}`;
 }
 

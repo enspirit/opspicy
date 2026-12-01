@@ -84,6 +84,11 @@ Options:
                        operation, of a module or of the suite, or a call as an actor.
                        It meets the system through the suite's config.ts, and running
                        a case empties its database: offered on this machine only.
+  --allow-api-on-any-host
+                       with --api, offer it on any address, as a container does when
+                       its port is published: a run still empties the database that
+                       the suite's config.ts points at. Only for a stack that is
+                       meant to be emptied.
 ${ABOUT_THE_SUITE}
   -h, --help           show this help
 

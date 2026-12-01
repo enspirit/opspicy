@@ -7,6 +7,8 @@
 // the page this server gave: a request that names another host, or comes from another origin, is
 // refused, and so is a body that is not what the page sends (machine.ts). The page itself is
 // refused to a host that is not this machine, wherever the server is offered on this machine only.
+// With --allow-api-on-any-host (a container, behind a published port) the host may be any address,
+// never a name, and the origin is still held to the page's own.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { call, health, isStreamed, ran, review, run, runs } from './api.ts';
@@ -85,10 +87,10 @@ function oneAtATime(): (work: () => Promise<Told | Streamed>) => Promise<Told | 
 }
 
 /** What the API answers a request: a refusal for what is not the page's own, not understood, or asked while a case runs or an operation is called. */
-function apiOf(bench: Bench): (request: IncomingMessage, path: string) => Promise<Told | Streamed> {
+function apiOf(bench: Bench, anyHost: boolean): (request: IncomingMessage, path: string) => Promise<Told | Streamed> {
   const alone = oneAtATime();
   return async (request, path) => {
-    if (!ownPage(request.headers.host, request.headers.origin)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
+    if (!ownPage(request.headers.host, request.headers.origin, anyHost)) return refused(403, 'The API answers the page this server gave, on this machine, and nobody else.');
     const asked = `${request.method} ${path}`;
     if (asked === 'GET /api/health') return health(bench);
     if (asked === 'GET /api/ran') return ran(bench, new URL(request.url ?? '/', 'http://x').searchParams.get('case'));
@@ -138,7 +140,7 @@ function failing(response: ServerResponse, type: string, said: string): (error: 
 
 /** The server of an explorer: of its page, and of the API when a bench is given to run on. */
 export function serverOf(options: Options, bench: Bench | null): Server {
-  const api = bench ? apiOf(bench) : READ_ONLY;
+  const api = bench ? apiOf(bench, options.anyHost) : READ_ONLY;
   // Offered on this machine, it is read by a name of this machine: a name of another site that
   // was made to lead here (DNS rebinding) would let a page of that site read the specification.
   const here = isLoopback(options.host);

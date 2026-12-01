@@ -59,9 +59,11 @@ export interface Options {
   port: number;
   /** Whether the server also runs what its page asks. */
   api: boolean;
+  /** Whether the API is offered on any address, not on this machine only: the operator's word for a container, which publishes its port. */
+  anyHost: boolean;
 }
 
-/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--runner=`, `--host=`, `--port=`, `--api`. */
+/** The options of the command line: `<suite>`, `--report=`, `--out=`, `--name=`, `--version=`, `--runner=`, `--host=`, `--port=`, `--api`, `--allow-api-on-any-host`. */
 export function optionsOf(args: string[]): Options {
   const value = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
   return {
@@ -74,6 +76,7 @@ export function optionsOf(args: string[]): Options {
     host: value('host') ?? '127.0.0.1',
     port: Number(value('port') ?? 8080),
     api: args.includes('--api'),
+    anyHost: args.includes('--allow-api-on-any-host'),
   };
 }
 
