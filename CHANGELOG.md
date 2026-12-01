@@ -2,11 +2,21 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Not released yet
+## 0.6.0, 2026-12-01: what the areas depend on
+
+The explorer **draws what each area depends on**, of the others: the names it says that are at home elsewhere, the conditions, the types, and the states it reads with no name in between. It is drawn for all the areas on a Dependencies page, and for each area on its own page. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-an-area-depends-on).
+
+A suite written for 0.5 has nothing to change, and neither has who runs it: install 0.6.0 as you installed the one before. The runner, the suite it reads and the report it writes are what they were.
 
 ### Added
 
-- **The explorer draws what the areas depend on.** A Dependencies page, under Index, with two drawings and the same as tables. Between areas: the areas in a row, those that depend on others first, each with the states it holds and an arc to each area it depends on; an arc is dashed where the area only reads a state of the other with no name in between, and is set apart where it closes a cycle. By name: each operation joined to the predicates and the functions of another area that its own formaldefs name. The page of an area draws the same of that area alone: the areas that depend on it, and those it depends on; one switch shows it in detail, every citizen that depends joined to what it depends on. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-an-area-depends-on), and a suite has nothing to change.
+- **A Dependencies page, under Index**, with two drawings and the same as tables. Between areas: the areas in a row, those that depend on others first, each with the states it holds and an arc to each area it depends on; an arc is dashed where the area only reads a state of the other with no name in between, and is set apart where it closes a cycle. By name: each operation joined to the predicates and the functions of another area that its own formaldefs name. Then who holds each state, and who reads it from elsewhere. The page reads without its script; with it, what is pointed at shows what it is joined to.
+- **The page of an area draws what is around it**, before what the area holds: the areas that depend on it, above it, and those it depends on, under it. One switch, "In detail", shows in its place every citizen that depends, joined to what it depends on, whatever the dependency goes through. The switch needs no script; with it, the choice is that of every area, and is remembered.
+- **An area is one box**, by name and in detail, in parts as that of an object diagram: State, Predicates, Functions, Conditions, Types, Operations, those it has.
+
+### Changed, and breaking nothing
+
+- **The example has two areas, and no `_shared`.** The conditions on who is signed in are at home in `members`, and `Who` in `expenses`: the types of an area are read after those of the areas before it by name. The two areas depend on each other, and the Dependencies page of the example says so.
 
 ## 0.5.0, 2026-11-30: the suite is run from the explorer
 
