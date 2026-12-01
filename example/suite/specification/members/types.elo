@@ -2,3 +2,5 @@
 Credentials = { name: Who, password: String }
 # Who is signed in.
 Session = { name: Who }
+# Why something is refused.
+Refusal = { code: String }
