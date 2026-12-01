@@ -15,6 +15,8 @@ export function over(port: number, method: string, path: string, headers: Record
   return new Promise((done, failed) => {
     const sent = httpRequest({ host: '127.0.0.1', port, method, path, headers }, (response) => {
       let text = '';
+      // As one text: a chunk ends anywhere, and a character that two chunks share would be read as two that are none.
+      response.setEncoding('utf8');
       response.on('data', (chunk) => (text += chunk));
       response.on('end', () => done({ status: response.statusCode ?? 0, body: (response.headers['content-type'] ?? '').includes('json') ? JSON.parse(text) : { text }, headers: response.headers }));
     });
