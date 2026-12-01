@@ -177,7 +177,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
   An area depends on another when one of its citizens does. What the formaldef of a condition names, the condition depends on: an operation that says the condition **reaches** it, which is told apart and makes no dependency of its own. `_shared` is an area as any other.
 - **Shown:** the page of each area, which draws the area with those it is joined to, in the order of all of them, and in detail every citizen that depends with what it depends on; and the Dependencies page: an arc between two areas, with how many citizens of the one depend on the other, dashed when all do by a state; "Each dependency", which says who and on what; the drawing of names, which joins an operation to each predicate and function of another area that its own formaldefs name; "Each name", which also tells who reaches it through a condition.
-- **Code:** `dependenciesOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts).
+- **Code:** `dependenciesOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts), drawn by [`src/explorer/diagrams.ts`](../src/explorer/diagrams.ts).
 
 ### The order of the areas
 
