@@ -9,7 +9,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 | [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what a formaldef reads](#what-a-formaldef-reads), [what a case reads](#what-a-case-reads), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
 | [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [who looks on](#who-looks-on), [what a case observes](#what-a-case-observes), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
 | [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input) | the findings of a case |
-| [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
+| [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [who holds a state](#who-holds-a-state), [what an area depends on](#what-an-area-depends-on), [the order of the areas](#the-order-of-the-areas), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
 
 ## Reading the suite
 
@@ -155,6 +155,36 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
   A type that is both a state type and what an operation answers is a state type. No file says a type's kind: a message type no operation uses yet is other data.
 - **Shown:** the three tables of the Types index.
 - **Code:** `typeKindsOf` in [`src/explorer/wiki.ts`](../src/explorer/wiki.ts).
+
+### Who holds a state
+
+- **From:** the formaldefs of the predicates and the functions, and where no predicate or function reads a state, those of the operations and the conditions. `state.yml` says of no state whose it is.
+- **Rule:** a state is held by the area whose predicates and functions name it (the state or its item, as the front door tells it or as the database shows it), when those of one area alone do. Where no predicate or function names it, it is held by the area whose operations and conditions do, when one alone does. Otherwise nobody holds it: the suite does not decide, and the page says which areas read it.
+- **Shown:** the Dependencies page: under each area in the drawing, and in "Who holds a state".
+- **Code:** `holdersOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts).
+
+### What an area depends on
+
+- **From:** every formaldef, as Elo's parser reads its names ([`src/explorer/elo-refs.ts`](../src/explorer/elo-refs.ts)), where each citizen is at home, and [who holds each state](#who-holds-a-state). No file says that an area depends on another.
+- **Rule:** a citizen depends on one that is at home in another area, in one of four ways:
+
+  | Through | When |
+  | --- | --- |
+  | a name | its formaldef names a predicate or a function of the other area. An operation says its own formaldefs: those of its clauses and of what its examples also show, where no condition gives them, and the inputs a case computes. |
+  | a condition | it is an operation, and a condition of the other area gives one of its clauses its formaldef. |
+  | a type | it is an operation that exchanges a type the other area declares, a type made of one, or a state told as one, which is its holder's. |
+  | a state | its formaldef names a state the other area holds, with no name in between. A state nobody holds makes nobody depend. |
+
+  An area depends on another when one of its citizens does. What the formaldef of a condition names, the condition depends on: an operation that says the condition **reaches** it, which is told apart and makes no dependency of its own. `_shared` is an area as any other.
+- **Shown:** the page of each area, which draws the area with those it is joined to, in the order of all of them, and in detail every citizen that depends with what it depends on; and the Dependencies page: an arc between two areas, with how many citizens of the one depend on the other, dashed when all do by a state; "Each dependency", which says who and on what; the drawing of names, which joins an operation to each predicate and function of another area that its own formaldefs name; "Each name", which also tells who reaches it through a condition.
+- **Code:** `dependenciesOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts).
+
+### The order of the areas
+
+- **From:** [what each area depends on](#what-an-area-depends-on).
+- **Rule:** the areas are in a row, an area above those it depends on: the further from one that depends on nothing, the higher, and by name among those as far. Areas that depend on each other in a circle are kept together, in the order that leaves the fewest citizens depending upwards: every order is tried for seven areas or fewer; more are put where most depends downwards, then each is moved wherever that leaves fewer, until no move does. A dependency that still goes up **closes a cycle**. Where two orders leave as few, the first tried stands: which dependency of a cycle is told as closing it is then one of several that could be.
+- **Shown:** the order of the areas on the Dependencies page and on the page of each area, and which arcs are drawn at the left.
+- **Code:** `orderOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts).
 
 ### The result of a case and of an operation
 

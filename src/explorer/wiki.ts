@@ -8,6 +8,8 @@ import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
 import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
+import { dependenciesOf } from './depending.ts';
+import type { Dependencies } from './depending.ts';
 import { refsOf } from './elo.ts';
 import type { Refs } from './elo.ts';
 
@@ -74,6 +76,8 @@ export interface Wiki {
   run: RunView | null;
   /** What each type is to the system, as what is written says: what a state tells, what an operation exchanges, or other data. */
   typeKinds: Map<string, TypeKind>;
+  /** What each area depends on, of the others: the names it says, the conditions, the types, and the states it reads. */
+  dependencies: Dependencies;
 }
 
 /** A name, made safe for an anchor, as the suite is read to have no two at one (addresses.ts); and the anchor of a citizen of a kind: `predicate-seesBoard`. */
@@ -146,6 +150,7 @@ function typeKindsOf(model: Model, operations: Operation[]): Map<string, TypeKin
 export function wikiOf(suite: Suite, report: Report | null): Wiki {
   const { model } = suite;
   const operations = suite.operations.map((operation) => operationView(operation, suite, report)).sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+  const refs = refsOf(model);
   return {
     system: model.system,
     descriptions: model.descriptions,
@@ -158,9 +163,10 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
     state: model.state,
     types: model.types,
     worldKeys: Object.keys(model.world),
-    refs: refsOf(model),
+    refs,
     run: report ? runOf(report, operations) : null,
     typeKinds: typeKindsOf(model, suite.operations),
+    dependencies: dependenciesOf(model, suite.operations, refs),
   };
 }
 

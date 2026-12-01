@@ -104,3 +104,20 @@ export function eloHtml(text: string, refs?: Refs, about: About = {}): string {
     })
     .join('');
 }
+
+/**
+ * The citizens a text of Elo names, by their anchors, each once: what `eloHtml` would make a link
+ * of, and nothing else. A function of Elo's own, called, names no citizen.
+ */
+export function namedIn(text: string, refs: Refs, about: About = {}): string[] {
+  const tokens = tokensOf(text);
+  const links = refsIn(text, wordsOf(tokens), refs, about);
+  const found = new Set<string>();
+  let at = 0;
+  for (const token of tokens) {
+    const end = at + token.text.length;
+    for (const ref of token.kind === 'fn' ? links.filter((one) => !one.called) : links) if (ref.at >= at && ref.at + ref.length <= end) found.add(ref.anchor);
+    at = end;
+  }
+  return [...found];
+}
