@@ -6,19 +6,20 @@ What changed from one version of opspicy to the next, and what a suite written f
 
 What a specification is divided in is the **modules** of the system, no longer areas: `system.yml` lists them, and **they are read in the order it lists them**, which is the suite's to choose. Each says **the state it keeps**, in a `state.yml` of its own, as it says its predicates, its functions, its conditions and its types. There is no `areas.yml`, no `state.yml` at the root, and no `_shared`: nothing a suite says is said outside a module, and no module has a standing of its own.
 
-A suite of 0.6 is not read as it is, and is rewritten by `opspicy upgrade`. Who runs a suite has nothing to change; who calls the explorer's API, or keeps addresses of it, has: a module is called a module there too.
+The explorer follows: its menu has **five chapters**, a page is titled and addressed as the menu names it, and says where it is down to itself.
 
-### Changed, and breaking
+A suite of 0.6 is not read as it is, and is rewritten by `opspicy upgrade`: [how to upgrade](#how-to-upgrade) is below. Who runs a suite has nothing else to change: the runner and the report it writes are what they were, but for the order the operations are run in. Who calls the explorer's API, or keeps addresses of it, has: a module is called a module there too, and five pages have another address.
+
+### Changed, and breaking: the suite
 
 - **`system.yml` lists the modules, as its `modules`**: each a name, that of its directory, and a description, as `areas.yml` said its areas. Every directory of the specification is a module it lists, and nothing else is one. `areas.yml` is no longer read, and a suite that still has one is told so. What it said as its `description` has no page any more: the Overview says what the system does of itself. [`doc/suite.md`](doc/suite.md#the-files-at-the-root-one-file-one-section).
 - **The modules are read in the order `system.yml` lists them**, no longer by name. A type is declared before it is used, so a type is at home in the module it belongs to, which is listed before those that use it, wherever its name falls: in the example, `Who` is back in `members`, listed before `expenses`. The operations are run, and the modules shown, in that order too.
 - **A state is said by the module that keeps it, in `<module>/state.yml`**: a list of state variables, each written as it was. Every module still reads every state by its name; where a state is said is where it is at home, in the explorer and in what depends on what. A state is said once in the suite. The `state.yml` of the root is no longer read, and its `description` has no page: the States page is an index, as Types is. [`doc/suite.md`](doc/suite.md#state-variables).
 - **`_shared` is a module as any other.** It is listed where it is to be read, is not read first unless it is listed first, and is shown under its own name. What many modules say is at home in the module it belongs to, or in one the suite names as it likes.
-- **Who holds a state is no longer derived**: it is the module that says it. A formaldef of another module that reads it with no name in between depends on that module, always: a state that the words of two modules read made neither depend, and now makes the one that does not hold it depend on the one that does. [`doc/derived.md`](doc/derived.md#what-a-module-depends-on).
-- **The cases of an operation make nothing depend.** What an example alone also shows (`and`), and the input a case computes, are of a test of the operation, and no part of what it is said to be: the dependency analysis reads the clauses of an operation, and the conditions they say. In the example, `SignIn` and `SignOut` no longer depend on `seesBalances`, which only an example of each named.
-- **The explorer says module where it said area**, in its pages, in its addresses (`#module-boards` was `#area-boards`) and in its API: `POST /api/runs` takes `{module, mode}` where it took `{area, mode}`. A note a reader took on the page of an area is told, in a review, at an address that is no more.
-- **A state is at home on the page of its module**, under State, before its operations; the States page lists the states of every module, each leading there. The search tells a state by its module.
 
+### Changed, and breaking: the explorer
+
+- **The explorer says module where it said area**, in its pages, in its addresses (`#module-boards` was `#area-boards`) and in its API: `POST /api/runs` takes `{module, mode}` where it took `{area, mode}`. A note a reader took on the page of an area is told, in a review, at an address that is no more.
 - **The menu of the explorer has five chapters**, and a page is titled, and addressed, as the menu names it. The system: Overview, Agents. The specification: its modules. The tests: Connection, World, Backgrounds, Runs. The process: Dependency analysis, Review comments. The reference: States, Types, Formal mapping. The connection and the review are in the chapter they belong to, no longer under "Your work", and are still not offered without the script. An address kept from 0.6 leads nowhere where its page was renamed:
 
   | Page | Was | Is |
@@ -30,9 +31,15 @@ A suite of 0.6 is not read as it is, and is rewritten by `opspicy upgrade`. Who 
   | Review comments | Review, `#review` | `#review-comments` |
 
   The address of a citizen is what it was but for a row of an index, which begins with that of its page: `#formal-mapping-predicate-seesBoard`.
+- **A state is at home on the page of its module**, under State, before its operations; the States page lists the states of every module, each leading there. The search tells a state by its module.
+
+### Changed, and breaking nothing
+
+- **Who holds a state is no longer derived**: it is the module that says it. A formaldef of another module that reads it with no name in between depends on that module, always: a state that the words of two modules read made neither depend, and now makes the one that does not hold it depend on the one that does. [`doc/derived.md`](doc/derived.md#what-a-module-depends-on).
+- **The cases of an operation make nothing depend.** What an example alone also shows (`and`), and the input a case computes, are of a test of the operation, and no part of what it is said to be: the dependency analysis reads the clauses of an operation, and the conditions they say. In the example, `SignIn` and `SignOut` no longer depend on `seesBalances`, which only an example of each named.
+- **Every page says where it is, above its title**: its chapter of the menu, the pages above it, each a link, and the page itself, last. `The specification › Members › SignIn`, `The tests › Runs › Members › SignIn`. The first of them was "Specification", a link to the Overview, and the page was not among them.
 - **The name of a citizen is a link in every table**, to its own address: a state, a predicate, a function, a condition and a type on the page of their module, an actor, a Background, as an operation already was. A click on it leads to the row and opens its formaldef; a click beside it still folds the row.
 - **The page of a module sets its types apart** as the Types index does: state types, message types, other data.
-- **Every page says where it is, above its title**: its chapter of the menu, the pages above it, each a link, and the page itself, last. `The specification › Members › SignIn`, `The tests › Runs › Members › SignIn`. The first of them was "Specification", a link to the Overview, and the page was not among them.
 
 ### How to upgrade
 

@@ -26,6 +26,7 @@ const UNSEEN = [
   'The modules are read in the order system.yml lists them, no longer by name: a type is declared in a module listed before those that use it, and may now be at home where it belongs.',
   '`_shared` is a module as any other: it is listed where it is to be read, and may be called otherwise.',
   'The explorer calls a module what it called an area, in its addresses too: `#module-boards` was `#area-boards`, and `POST /api/runs` takes `{module}` where it took `{area}`. A note a reader took on the page of an area is told at an address that is no more.',
+  'Five pages of the explorer are titled and addressed as its menu names them: States, Formal mapping, Dependency analysis, Runs, Review comments. An address kept of one of them leads nowhere.',
 ];
 
 type Item = YAMLMap<unknown, unknown>;
