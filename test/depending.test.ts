@@ -39,8 +39,9 @@ const operations = [
     input: 'Board',
     output: 'Board',
     ReqPre: ['(x) the requester is signed in'],
-    ReqPost: [{ '(x) it is listed': 'seesBoard(output.id)' }],
-    examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { id: 1 }, then: 201, and: [{ 'the members stay': 'members == old.members' }, { 'no email comes': 'emails == null' }] }],
+    ReqPost: [{ '(x) it is listed': 'seesBoard(output.id)' }, { '(x) the members stay': 'members == old.members' }],
+    // What its example alone also shows, and the input it computes, name a function of `members`: they are of the test, and make nothing depend.
+    examples: [{ when: 'a member makes one', given: 'test/base, as member', input: '{ id: count(membersTold) }', then: 201, and: [{ 'the members are told': 'membersTold != null' }, { 'no email comes': 'emails == null' }] }],
   }),
   specified('members/observations/ListMembers.yml', { name: 'ListMembers', entry: 'GET /api/members', output: 'Member', ReqPost: [{ '(x) they see their board': 'seesBoard(1)' }] }),
   specified('members/observations/CountMembers.yml', { name: 'CountMembers', entry: 'GET /api/members/count', input: 'Board', ReqPre: ['(x) the board is seen'], ReqPost: [{ '(x) there are boards': 'count(boards) > 0' }] }),
@@ -68,6 +69,12 @@ test('a module depends on another by a name, a condition, a type or a state, and
     'CountMembers -> boards/Board (type)',
     'the board is seen -> boards/seesBoard (name)',
   ].sort());
+});
+
+test('the cases of an operation make nothing depend: what an example alone also shows, and the input a case computes, are of its test', () => {
+  const [created] = operations;
+  assert.deepEqual([created?.cases[0]?.input, created?.cases[0]?.and.map((one) => one.formaldef)], ['{ id: count(membersTold) }', ['membersTold != null', 'emails == null']]);
+  assert.deepEqual(told(dependencies()).filter((one) => one.startsWith('CreateBoard ')), ['CreateBoard -> members/members (state)', 'CreateBoard -> shared/the requester is signed in (condition)']);
 });
 
 test('what an operation reaches through a condition is told apart: the condition names it', () => {

@@ -163,8 +163,8 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
   | Through | When |
   | --- | --- |
-  | a name | its formaldef names a predicate or a function of the other module. An operation says its own formaldefs: those of its clauses and of what its examples also show, where no condition gives them, and the inputs a case computes. |
-  | a condition | it is an operation, and a condition of the other module gives one of its clauses its formaldef. |
+  | a name | its formaldef names a predicate or a function of the other module. An operation says its own formaldefs: those of its clauses, where no condition gives them. Its cases say none of them: what an example alone also shows, and the input a case computes, are of a test of the operation, and make nothing depend. |
+  | a condition | it is an operation, and a condition of the other module gives one of its clauses its formaldef. One that only an example says, as what it also shows, does not. |
   | a type | it is an operation that exchanges a type the other module declares, a type made of one, or a state told as one, which is of the module that holds it. |
   | a state | its formaldef names a state the other module holds, with no name in between. |
 

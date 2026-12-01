@@ -11,7 +11,7 @@
 // is told apart, as what it reaches through the condition: the condition depends on it, and the
 // operation on the condition.
 import { sameSentence } from '../suite.ts';
-import type { Clause, Condition, Model, Operation } from '../suite.ts';
+import type { Condition, Model, Operation } from '../suite.ts';
 import { namedIn } from './elo.ts';
 import type { Refs } from './elo.ts';
 import { idOf } from './wiki.ts';
@@ -62,17 +62,16 @@ type Formal = { who: Named; formaldef: string; given?: string[] };
 
 const once = <T>(all: T[], key: (one: T) => string): T[] => [...new Map(all.map((one) => [key(one), one])).values()];
 
-/** The formaldefs an operation says itself: those of its clauses and of what its examples also show, where no condition gives them, and the inputs a case computes. */
-function ownOf(operation: Operation): string[] {
-  const clauses: Clause[] = [...operation.clauses, ...operation.cases.flatMap((kase) => kase.and)];
-  const computed = operation.cases.flatMap((kase) => (typeof kase.input === 'string' ? [kase.input] : []));
-  return [...clauses.filter((clause) => clause.formaldef && clause.from !== 'shared').map((clause) => clause.formaldef ?? ''), ...computed];
-}
+/**
+ * The formaldefs an operation says itself: those of its clauses, where no condition gives them.
+ * Nothing of its cases: what an example alone also shows, and the input a case computes, are of a
+ * test of the operation, and no part of what the operation is said to be.
+ */
+const ownOf = (operation: Operation): string[] => operation.clauses.filter((clause) => clause.formaldef && clause.from !== 'shared').map((clause) => clause.formaldef ?? '');
 
-/** The conditions an operation says: those that give one of its clauses its formaldef. */
+/** The conditions an operation says: those that give one of its clauses its formaldef. A condition that only an example says is of that test, as above. */
 function saidBy(operation: Operation, conditions: Condition[]): Condition[] {
-  const clauses: Clause[] = [...operation.clauses, ...operation.cases.flatMap((kase) => kase.and)];
-  const found = clauses.filter((clause) => clause.from === 'shared').flatMap((clause) => conditions.filter((one) => sameSentence(one.description, clause.description)));
+  const found = operation.clauses.filter((clause) => clause.from === 'shared').flatMap((clause) => conditions.filter((one) => sameSentence(one.description, clause.description)));
   return once(found, (one) => one.name);
 }
 
