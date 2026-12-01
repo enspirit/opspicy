@@ -6,7 +6,7 @@ What changed from one version of opspicy to the next, and what a suite written f
 
 ### Added
 
-- **The explorer draws what the areas depend on.** A Dependencies page, under Index, with two drawings and the same as tables. Between areas: the areas in a row, those that depend on others first, each with the states it holds and an arc to each area it depends on; an arc is dashed where the area only reads a state of the other with no name in between, and is set apart where it closes a cycle. By name: each operation joined to the predicates and the functions of another area that its own formaldefs name. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-an-area-depends-on), and a suite has nothing to change.
+- **The explorer draws what the areas depend on.** A Dependencies page, under Index, with two drawings and the same as tables. Between areas: the areas in a row, those that depend on others first, each with the states it holds and an arc to each area it depends on; an arc is dashed where the area only reads a state of the other with no name in between, and is set apart where it closes a cycle. By name: each operation joined to the predicates and the functions of another area that its own formaldefs name. The page of an area draws the same of that area alone: the areas that depend on it, and those it depends on; one switch shows it in detail, every citizen that depends joined to what it depends on. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-an-area-depends-on), and a suite has nothing to change.
 
 ## 0.5.0, 2026-11-30: the suite is run from the explorer
 

@@ -3,7 +3,7 @@
 // nothing of a run: that is in tests.ts. Pure: the wiki is given, markup is what comes out.
 import { isA } from '../suite.ts';
 import type { Agent, Condition, Definition, Home, StateVariable, Type } from '../suite.ts';
-import { dependenciesPage } from './dependencies.ts';
+import { aroundShown, dependenciesPage } from './dependencies.ts';
 import type { Refs } from './elo.ts';
 import { citizens, described, elo, esc, link, list, mono, plural, said } from './html.ts';
 import type { Shown } from './html.ts';
@@ -90,12 +90,14 @@ const typeShown = (one: Type, refs: Refs): Shown => {
   return { id, source: one.source, name: mono(one.name), description: said(one.description), formaldef: elo(`${one.name} = ${one.formaldef}`, refs, { self: id }) };
 };
 
-function areaPage(area: AreaView, refs: Refs): Page {
+function areaPage(area: AreaView, wiki: Wiki): Page {
+  const { refs } = wiki;
   const id = idOf('area', area.name);
   const operations = area.operations.map((one) => operationListed(id, one, [mono(`${one.entry.method} ${one.entry.path}`), esc(one.observes ? 'Observation' : 'Operation'), link(`#${idOf('agent', one.agent)}`, one.agent)]));
   const body = `${crumbs(link('#home', 'Specification'))}<h1>${esc(areaTitle(area.name))}</h1>
     <p class="lead">${said(area.description)}</p>
     <p class="sub">${esc(plural(area.operations.length, 'operation'))}, from ${mono(`${area.name}/`)}.</p>
+    ${aroundShown(wiki, area.name)}
     ${citizens('Operations', operations, { columns: ['Operation', '', 'Route', 'Kind', 'Performed by'], widths: ['20%', '40%', '22%', '9%', '9%'] })}
     ${citizens('Predicates', area.predicates.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
     ${citizens('Functions', area.functions.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
@@ -182,5 +184,5 @@ function backgroundsPage(wiki: Wiki): Page {
 /** The pages of the specification, in the order the navigation shows them. */
 export function specPagesOf(wiki: Wiki): Page[] {
   const around = { types: new Map(wiki.areas.flatMap((area) => area.types).map((one) => [one.name, one])), conditions: wiki.areas.flatMap((area) => area.conditions), state: wiki.state, refs: wiki.refs };
-  return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki.refs)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), dependenciesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
+  return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), dependenciesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
 }

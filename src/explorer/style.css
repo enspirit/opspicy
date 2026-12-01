@@ -326,3 +326,12 @@ svg.dep{display:block;max-width:none;height:auto}
 .dep-word.condition{font-family:var(--sans);font-variation-settings:var(--opsz);font-size:13px}
 .dep-word.type{fill:var(--t-type)}
 .dep-word.state{fill:var(--t-key)}
+/* The one switch of the drawing of an area: which of the two is shown is decided here, with no script. */
+.dep-switch{display:inline-flex;align-items:center;gap:10px;margin:14px 0 0;font-size:14px;cursor:pointer;user-select:none}
+.dep-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.dep-knob{flex:none;position:relative;width:34px;height:20px;border-radius:999px;background:var(--rule)}
+.dep-knob::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--panel);box-shadow:0 0 0 1px var(--rule)}
+.dep-switch input:checked+.dep-knob{background:var(--ink)}
+.dep-switch input:checked+.dep-knob::after{transform:translateX(14px)}
+.dep-switch input:focus-visible+.dep-knob{outline:2px solid var(--link);outline-offset:2px}
+.dep-mode:has(.dep-detail-on:checked) .dep-plain,.dep-mode:not(:has(.dep-detail-on:checked)) .dep-detailed{display:none}

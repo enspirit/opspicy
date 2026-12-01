@@ -40,3 +40,31 @@ test('with no script, every arc is drawn and every area leads to its page', asyn
   assert.equal(await drawing.locator('.dep-arc.against').count(), 1);
   assert.deepEqual(await drawing.locator('a.dep-node').evaluateAll((all) => all.map((one) => one.getAttribute('href'))), ['#area-members', '#area-_shared', '#area-boards']);
 });
+
+/** Which of the two drawings of an area are shown: the areas, in detail. */
+const drawings = (reader: ReturnType<typeof use>, area: string): Promise<boolean[]> => Promise.all(['.dep-plain', '.dep-detailed'].map((part) => reader.page.locator(`#area-${area} ${part}`).isVisible()));
+
+test('the switch of an area shows its drawing in detail, on every area, and it is remembered', async () => {
+  await use().open('area-boards');
+  assert.deepEqual(await drawings(use(), 'boards'), [true, false]);
+  await use().page.locator('#area-boards .dep-switch').click();
+  assert.deepEqual(await drawings(use(), 'boards'), [false, true]);
+  // What it joins is lit as on any drawing.
+  await use().page.locator('#area-boards svg.dep-detail [data-dep="op-CreateBoard"]').hover();
+  assert.ok((await use().page.locator('#area-boards svg.dep-detail .dep-wire.lit').count()) > 0);
+  await use().go('area-members');
+  assert.deepEqual(await drawings(use(), 'members'), [false, true]);
+  await use().page.reload();
+  await use().page.waitForSelector('html.js');
+  assert.deepEqual(await drawings(use(), 'members'), [false, true]);
+  await use().page.locator('#area-members .dep-switch').click();
+  await use().go('area-boards');
+  assert.deepEqual(await drawings(use(), 'boards'), [true, false]);
+});
+
+test('with no script, the switch shows the drawing in detail all the same', async () => {
+  await bare().open('area-boards');
+  assert.deepEqual(await drawings(bare(), 'boards'), [true, false]);
+  await bare().page.locator('#area-boards .dep-switch').click();
+  assert.deepEqual(await drawings(bare(), 'boards'), [false, true]);
+});
