@@ -82,6 +82,7 @@ body.searching .tools{display:none}body.searching main{padding-top:40px}
 .tb[disabled]{opacity:.45;cursor:not-allowed}
 
 .crumb{font-size:13px;color:var(--muted);margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px}
+.crumb [aria-current=page]{color:var(--ink)}
 h1{font:700 38px/1.1 var(--sans);font-variation-settings:var(--opsz);letter-spacing:-.03em;margin:0;overflow-wrap:anywhere;text-wrap:balance}
 .lead{font-size:18px;line-height:1.5;margin:14px 0 0;max-width:66ch}
 h2{font:650 24px/1.2 var(--sans);font-variation-settings:var(--opsz);letter-spacing:-.02em;margin:44px 0 12px}

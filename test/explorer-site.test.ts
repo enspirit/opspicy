@@ -60,7 +60,7 @@ test('every row of a citizen says where the citizen is written: its file and its
   assert.deepEqual(rows.filter((row) => !/ data-source="[\w/.-]+\.(?:yml|elo):\d+"/.test(row)), []);
   const expected: [string, string][] = [
     ['id="function-board"', 'boards/functions.yml:1'],
-    ['id="definitions-function-board"', 'boards/functions.yml:1'],
+    ['id="formal-mapping-function-board"', 'boards/functions.yml:1'],
     ['id="condition-shared-conditions-1"', 'shared/conditions.yml:1'],
     ['id="type-Boards"', 'boards/types.elo:4'],
     ['id="clause-CreateBoard-ReqPre-2"', 'boards/operations/CreateBoard.yml:9'],
@@ -71,7 +71,7 @@ test('every row of a citizen says where the citizen is written: its file and its
     ['id="actor-member"', 'world.yml:2'],
     ['id="state-boards"', 'boards/state.yml:1'],
     ['id="state-rows"', 'boards/state.yml:4'],
-    ['id="state-state-rows"', 'boards/state.yml:4'],
+    ['id="states-state-rows"', 'boards/state.yml:4'],
     ['id="background-test-base"', 'backgrounds.yml:2'],
     ['id="agents-agent-Member"', 'agents.yml:2'],
   ];

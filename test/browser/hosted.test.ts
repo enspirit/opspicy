@@ -49,7 +49,7 @@ test('the review of a reader is downloaded, and nothing of it is sent to the hos
   await reader.open('op-CreateBoard');
   await reader.page.click('#clause-CreateBoard-ReqPre-2 .rb.nt');
   await reader.page.keyboard.type('A note that is nobody else\'s.');
-  await reader.go('review');
+  await reader.go('review-comments');
   const download = reader.page.waitForEvent('download');
   await reader.page.click('#save-md');
   assert.equal((await download).suggestedFilename(), 'review.md');

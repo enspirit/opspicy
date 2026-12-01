@@ -1,4 +1,4 @@
-// The drawings of what the modules depend on, on the Dependencies page and on the page of each module:
+// The drawings of what the modules depend on, on the Dependency analysis page and on the page of each module:
 // a module, an operation or a name that is pointed at, or reached by the keyboard, shows what it is
 // joined to, and the rest steps back. The drawings read without this: every arc is there.
 

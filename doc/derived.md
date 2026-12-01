@@ -153,7 +153,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
   3. **other data**.
 
   A type that is both a state type and what an operation answers is a state type. No file says a type's kind: a message type no operation uses yet is other data.
-- **Shown:** the three tables of the Types index.
+- **Shown:** the three tables of the Types index, and of the page of each module, for its own types.
 - **Code:** `typeKindsOf` in [`src/explorer/wiki.ts`](../src/explorer/wiki.ts).
 
 ### What a module depends on
@@ -169,14 +169,14 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
   | a state | its formaldef names a state the other module holds, with no name in between. |
 
   A module depends on another when one of its citizens does. What the formaldef of a condition names, the condition depends on: an operation that says the condition **reaches** it, which is told apart and makes no dependency of its own.
-- **Shown:** the page of each module, which draws the module with those it is joined to, in the order of all of them, and in detail every citizen that depends with what it depends on; and the Dependencies page: an arc between two modules, with how many citizens of the one depend on the other, dashed when all do by a state; "Each dependency", which says who and on what; the drawing of names, which joins an operation to each predicate and function of another module that its own formaldefs name; "Each name", which also tells who reaches it through a condition; "Who holds a state", which says of each state the module that says it, and who reads it from another.
+- **Shown:** the page of each module, which draws the module with those it is joined to, in the order of all of them, and in detail every citizen that depends with what it depends on; and the Dependency analysis page: an arc between two modules, with how many citizens of the one depend on the other, dashed when all do by a state; "Each dependency", which says who and on what; the drawing of names, which joins an operation to each predicate and function of another module that its own formaldefs name; "Each name", which also tells who reaches it through a condition; "Who holds a state", which says of each state the module that says it, and who reads it from another.
 - **Code:** `dependenciesOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts), drawn by [`src/explorer/diagrams.ts`](../src/explorer/diagrams.ts).
 
 ### The order of the modules
 
 - **From:** [what each module depends on](#what-a-module-depends-on).
 - **Rule:** the modules are in a row, a module above those it depends on: the further from one that depends on nothing, the higher, and by name among those as far. Modules that depend on each other in a circle are kept together, in the order that leaves the fewest citizens depending upwards: every order is tried for seven modules or fewer; more are put where most depends downwards, then each is moved wherever that leaves fewer, until no move does. A dependency that still goes up **closes a cycle**. It is not the order `system.yml` lists the modules in, which is the suite's, and the one they are read in: this one is drawn, from what depends on what. Where two orders leave as few, the first tried stands: which dependency of a cycle is told as closing it is then one of several that could be.
-- **Shown:** the order of the modules on the Dependencies page and on the page of each module, and which arcs are drawn at the left.
+- **Shown:** the order of the modules on the Dependency analysis page and on the page of each module, and which arcs are drawn at the left.
 - **Code:** `orderOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts).
 
 ### The result of a case and of an operation

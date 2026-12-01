@@ -25,14 +25,14 @@ test('▶ is on the rows of the cases, on an operation\'s page and on a tests pa
   assert.equal(await here.count(), 3);
   for (const row of [EXAMPLE, COUNTER, GENERATED]) assert.equal(await use().page.locator(`#${row} .rb.run`).count(), 1);
   assert.equal(await use().page.locator('#clause-CreateBoard-ReqPre-2 .rb.run').count(), 0);
-  await use().go('test-CreateBoard');
-  assert.equal(await use().page.locator(`#test-CreateBoard tr[data-case] .rb.run`).count(), 3);
-  assert.equal(await use().page.locator('#test-CreateBoard tr.citizen:not([data-case]) .rb.run').count(), 0);
-  for (const id of ['types', 'definitions', 'module-boards']) {
+  await use().go('runs-CreateBoard');
+  assert.equal(await use().page.locator(`#runs-CreateBoard tr[data-case] .rb.run`).count(), 3);
+  assert.equal(await use().page.locator('#runs-CreateBoard tr.citizen:not([data-case]) .rb.run').count(), 0);
+  for (const id of ['types', 'formal-mapping', 'module-boards']) {
     await use().go(id);
     assert.equal(await use().page.locator(`#${id} .rb.run`).count(), 0);
   }
-  const label = await use().page.locator('#test-CreateBoard .rb.run').first().getAttribute('aria-label');
+  const label = await use().page.locator('#runs-CreateBoard .rb.run').first().getAttribute('aria-label');
   assert.equal(label, 'Run this case');
 });
 
@@ -40,8 +40,8 @@ test('the buttons of a row are ƒ, ▶, ✎, in that order', async () => {
   await use().open('op-CreateBoard');
   const buttons = await use().page.locator(`#${EXAMPLE} td.rt button`).allInnerTexts();
   assert.deepEqual(buttons, ['ƒ', '▶', '✎']);
-  await use().go('test-CreateBoard');
-  assert.deepEqual(await use().page.locator('#test-CreateBoard tr[data-case] td.rt').first().locator('button').allInnerTexts(), ['▶', '✎']);
+  await use().go('runs-CreateBoard');
+  assert.deepEqual(await use().page.locator('#runs-CreateBoard tr[data-case] td.rt').first().locator('button').allInnerTexts(), ['▶', '✎']);
 });
 
 test('without a server, ▶ says why nothing is run and the command that runs the case: for an example, a counterexample and a generated one', async () => {
@@ -61,8 +61,8 @@ test('without a server, ▶ says why nothing is run and the command that runs th
 });
 
 test('without a server, the Tests page and the page of a module say the command that runs every case, of the suite and of that module; their table folds and opens all the same, with no ▶ on its rows', async () => {
-  await use().open('tests');
-  const all = use().page.locator('#tests .runner');
+  await use().open('runs');
+  const all = use().page.locator('#runs .runner');
   await all.locator('pre.cmd').waitFor();
   assert.match(await all.locator('.rn-bar').innerText(), /opened as a file: nothing can be run from it/);
   assert.equal(await all.locator('pre.cmd').innerText(), runner());
@@ -79,8 +79,8 @@ test('without a server, the Tests page and the page of a module say the command 
   assert.match(await all.locator('tr.rn-more:not([hidden]) pre.cmd').innerText(), new RegExp(`^O='\\w+' CASE='.*' ROBUST=\\w+ .*${runner().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
   await all.locator('[data-unfold]').click();
   assert.equal(await visible(), await all.locator('tr.rn-case').count());
-  await use().go('test-module-boards');
-  const module = use().page.locator('#test-module-boards .runner');
+  await use().go('runs-module-boards');
+  const module = use().page.locator('#runs-module-boards .runner');
   await module.locator('pre.cmd').waitFor();
   assert.equal(await module.locator('.rn-bar pre.cmd').innerText(), `O='boards/' ${runner()}`);
   assert.deepEqual(use().errors, []);
@@ -122,8 +122,8 @@ test('a run panel open on a narrow screen does not make the page scroll sideways
   for (const row of [EXAMPLE, COUNTER, GENERATED]) await use().page.locator(`#${row} .rb.run`).click();
   const sideways = (): Promise<number> => use().page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.equal(await sideways(), 0);
-  await use().go('test-CreateBoard');
-  await use().page.locator('#test-CreateBoard .rb.run').first().click();
+  await use().go('runs-CreateBoard');
+  await use().page.locator('#runs-CreateBoard .rb.run').first().click();
   assert.equal(await sideways(), 0);
   assert.deepEqual(use().errors, []);
 });

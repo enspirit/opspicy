@@ -46,7 +46,7 @@ test('every formaldef is shown, with no click to open it', async () => {
   assert.ok(seen > 10);
 });
 
-test('what needs the script is not offered: the search, the bar of tools, the theme, "Your work"', async () => {
+test('what needs the script is not offered: the search, the bar of tools, the theme, the connection and the review', async () => {
   await use().open('module-boards');
   for (const selector of ['#q', '#tools', '#filter', '#formal', '#pnote', '#thm', '.work', '.fd-toggle', '.fold-all']) {
     for (const element of await use().page.locator(selector).all()) assert.equal(await element.isVisible(), false, selector);

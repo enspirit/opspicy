@@ -6,7 +6,7 @@ import type { Between, Named, Use } from './depending.ts';
 import { modulesDrawn, detailDrawn, namesDrawn } from './diagrams.ts';
 import type { ModuleDrawn, Naming } from './diagrams.ts';
 import { esc, link, plural, table } from './html.ts';
-import { moduleTitle } from './operation.ts';
+import { crumbs, moduleTitle } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
 import type { Wiki } from './wiki.ts';
@@ -67,7 +67,7 @@ const modulesOf = (wiki: Wiki): ModuleDrawn[] => wiki.modules.map((module) => ({
  */
 export function aroundShown(wiki: Wiki, module: string): string {
   const around = aroundOf(wiki.dependencies, module);
-  const all = link('#dependencies', 'Dependencies');
+  const all = link('#dependency-analysis', 'Dependency analysis');
   if (!around.between.length) return `<p class="sub">It depends on no other module, and none depends on it: ${all}.</p>`;
   const [on, by] = [around.between.filter((one) => one.from === module).length, around.between.filter((one) => one.to === module).length];
   const note = `depends on ${plural(on, 'module')}, ${by} ${by === 1 ? 'depends' : 'depend'} on it`;
@@ -123,11 +123,11 @@ function statesShown(wiki: Wiki): string {
 
 /** The page of what the modules depend on. */
 export function dependenciesPage(wiki: Wiki): Page {
-  const body = `<h1>Dependencies</h1>
+  const body = `${crumbs('process', [], 'Dependency analysis')}<h1>Dependency analysis</h1>
     <p class="lead">${esc(LEAD)}</p>
     <p class="sub how">${esc(HOW)}</p>
     ${betweenShown(wiki)}
     ${namesShown(wiki)}
     ${statesShown(wiki)}`;
-  return { id: 'dependencies', kind: 'Dependencies', title: 'Dependencies', said: LEAD, body };
+  return { id: 'dependency-analysis', kind: 'Dependency analysis', title: 'Dependency analysis', said: LEAD, body };
 }

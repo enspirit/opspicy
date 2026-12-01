@@ -43,7 +43,7 @@ function route() {
   addCall(page);
   addRunner(page);
   if (named && named.matches('tr.has-fd')) toggleRow(named, true);
-  if (page.id === 'review') renderReview();
+  if (page.id === 'review-comments') renderReview();
   $('#pnote').hidden = formalButton.hidden = !page.dataset.kind;
   sayWhere(page);
 }

@@ -120,7 +120,7 @@ node example/training.ts                                        # http://127.0.0
 | --- | --- |
 | `/` | Leads to the page that explains, `/app/about`, which leads to the three below. |
 | `/app/` | The splitter and its page: the app as a user has it, and `/app/#analyst` with what an analyst reads beside it. Each operation there leads to its page of the specification. |
-| `/spec/` | The explorer of the suite, served with its API. Its Tests page runs every case, of the suite or of one module, and tells each as it is run. |
+| `/spec/` | The explorer of the suite, served with its API. Its Runs page runs every case, of the suite or of one module, and tells each as it is run. |
 
 The cases are run against a splitter of their own, which nothing else reaches: a run begins by putting the system back in a seed, and whoever is learning in the app would lose what they did at the first case. That splitter has its fault, since a run is there to find something; `SPLITTER_FAULT=no` starts it without. What is at the address only passes each request on to the server its path names ([`example/training.ts`](example/training.ts)): the splitter and the explorer are what they are alone.
 

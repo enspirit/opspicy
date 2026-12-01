@@ -2,7 +2,7 @@
 // sections. The specification itself is in pages.ts; a test page says only what happened.
 // Pure: the wiki is given, markup is what comes out.
 //
-// The Tests page and the page of each module hold the runner: every case, by module and operation, a
+// The Runs page and the page of each module hold the runner: every case, by module and operation, a
 // row each, as the last run left it. It reads as it is; the script folds it, runs from it, tells a
 // run on its rows as it goes, and opens a case that was run on its log (script/runner.js).
 import type { Refs } from './elo.ts';
@@ -63,10 +63,10 @@ function caseRow(kase: CaseView, within: string): string {
 function runner(modules: { name: string; operations: OperationView[] }[], scope?: string): string {
   const rows = modules.map((module) => {
     const within = idOf('module', module.name);
-    const head = scope === undefined ? groupRow('rn-module', within, undefined, esc(moduleTitle(module.name)), `${plural(module.operations.length, 'operation')} · ${plural(module.operations.flatMap((one) => one.cases).length, 'case')} · ${link(`#${idOf('test-module', module.name)}`, 'its page')}`, module.operations.flatMap((one) => one.cases)) : '';
+    const head = scope === undefined ? groupRow('rn-module', within, undefined, esc(moduleTitle(module.name)), `${plural(module.operations.length, 'operation')} · ${plural(module.operations.flatMap((one) => one.cases).length, 'case')} · ${link(`#${idOf('runs-module', module.name)}`, 'its page')}`, module.operations.flatMap((one) => one.cases)) : '';
     const operations = module.operations.map((operation) => {
       const ref = idOf('op', operation.name);
-      const sub = `${esc(operation.agent)} · ${esc(`${operation.entry.method} ${operation.entry.path}`)}${operation.observes ? ' · an observation' : ''} · ${link(`#${idOf('test', operation.name)}`, 'its page')}`;
+      const sub = `${esc(operation.agent)} · ${esc(`${operation.entry.method} ${operation.entry.path}`)}${operation.observes ? ' · an observation' : ''} · ${link(`#${idOf('runs', operation.name)}`, 'its page')}`;
       return groupRow('rn-op', ref, scope === undefined ? within : undefined, `<span class="mono">${esc(operation.name)}</span>`, sub, operation.cases) + operation.cases.map((kase) => caseRow(kase, ref)).join('');
     });
     return head + operations.join('');
@@ -82,16 +82,16 @@ function overviewPage(wiki: Wiki): Page {
   const tiles = `<div class="tiles">${tile(of.ran, 'cases run', 'ran')}${tile(of.passed, 'passing', 'passed', 'ok')}${tile(of.failed, 'failing', 'failed', of.failed ? 'ko' : 'ok')}${tile(of.notRun, 'not run', 'notrun')}</div>`;
   const table = runner(performing(wiki));
   if (!run) {
-    const body = `<h1>Tests</h1><p class="lead">No run of this specification is known. A run writes its report beside the console (<span class="mono">--report=</span>), and the explorer shows its results here.</p>${tiles}${table}`;
-    return { id: 'tests', kind: 'Tests', title: 'Tests', body };
+    const body = `${crumbs('tests', [], 'Runs')}<h1>Runs</h1><p class="lead">No run of this specification is known. A run writes its report beside the console (<span class="mono">--report=</span>), and the explorer shows its results here.</p>${tiles}${table}`;
+    return { id: 'runs', kind: 'Runs', title: 'Runs', body };
   }
   const narrowed = run.narrowed.length ? `Asked: <span class="mono">${esc(run.narrowed.join(' '))}</span>. The rest was not run.` : 'The whole suite.';
-  const body = `<h1>Tests</h1>
+  const body = `${crumbs('tests', [], 'Runs')}<h1>Runs</h1>
     <p class="lead">Run ${esc(new Date(run.when).toLocaleString('en-GB'))}${run.fast ? ', the fast run' : ''}${run.stopped ? ', stopped at the first failure' : ''}.</p>
     ${tiles}
     <p class="sub">${narrowed}</p>
     ${table}`;
-  return { id: 'tests', kind: 'Tests', title: 'Tests', body };
+  return { id: 'runs', kind: 'Runs', title: 'Runs', body };
 }
 
 /**
@@ -111,18 +111,18 @@ function casesOf(cases: CaseView[], refs: Refs): string {
 function operationPage(operation: OperationView, refs: Refs): Page {
   const of = ledger(operation.cases);
   const summary = operation.result === 'notrun' ? 'Not run.' : `${plural(of.passed, 'case')} passed${of.failed ? `, ${of.failed} failed` : ''}${of.notRun ? `, ${of.notRun} not run` : ''}.`;
-  const body = `${crumbs(link('#tests', 'Tests'), link(`#${idOf('test-module', operation.module)}`, moduleTitle(operation.module)))}
+  const body = `${crumbs('tests', [link('#runs', 'Runs'), link(`#${idOf('runs-module', operation.module)}`, moduleTitle(operation.module))], operation.name)}
     <h1 class="code">${esc(operation.name)}</h1>
     <p class="lead">${esc(summary)} ${RESULT[operation.result]}</p>
     <p class="sub">${link(`#${idOf('op', operation.name)}`, 'Specification of this operation')}</p>
     ${casesOf(operation.cases, refs)}`;
-  return { id: idOf('test', operation.name), kind: 'Tests', title: `${operation.name} · tests`, nav: 'tests', body };
+  return { id: idOf('runs', operation.name), kind: 'Runs', title: `${operation.name} · runs`, nav: 'runs', body };
 }
 
 function modulePage(module: { name: string; operations: OperationView[] }): Page {
-  const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(moduleTitle(module.name))}</h1>
+  const body = `${crumbs('tests', [link('#runs', 'Runs')], moduleTitle(module.name))}<h1>${esc(moduleTitle(module.name))}</h1>
     ${runner([module], module.name)}`;
-  return { id: idOf('test-module', module.name), kind: 'Tests', title: `${moduleTitle(module.name)} · tests`, nav: 'tests', body };
+  return { id: idOf('runs-module', module.name), kind: 'Runs', title: `${moduleTitle(module.name)} · runs`, nav: 'runs', body };
 }
 
 /** The modules that have something to run: one that holds words only has no test. */

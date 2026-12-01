@@ -15,6 +15,8 @@ export const compact = (value: unknown): string => (value === undefined ? '' : J
 
 export const link = (href: string, text: string): string => `<a href="${esc(href)}">${esc(text)}</a>`;
 export const mono = (text: string): string => `<span class="mono">${esc(text)}</span>`;
+/** The name of a citizen, in its row: a link to its own address, as every name of a citizen is one wherever it is said. */
+export const named = (id: string, text: string): string => `<a class="mono" href="#${esc(id)}">${esc(text)}</a>`;
 
 /** Elo code, highlighted, as a block: a name of the suite leads to its citizen, when what the suite names is given. */
 export const elo = (text: string, refs?: Refs, about?: About): string => `<pre class="elo">${eloHtml(text, refs, about)}</pre>`;

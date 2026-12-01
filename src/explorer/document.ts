@@ -4,7 +4,7 @@
 import { callsOf } from './calls.ts';
 import { LEGEND, esc, link, plural } from './html.ts';
 import { indexOf } from './index.ts';
-import { moduleTitle } from './operation.ts';
+import { crumbs, moduleTitle } from './operation.ts';
 import type { Page } from './operation.ts';
 import { specPagesOf } from './pages.ts';
 import { testPagesOf } from './tests.ts';
@@ -41,26 +41,29 @@ const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-labe
   <div class="nav">
     ${link('#home', 'Overview')}
     ${link('#agents', 'Agents')}
-    ${link('#state', 'State')}
   </div>
   <p class="chap">The specification</p>
   <div class="nav">${wiki.modules
     .map((module) => `<a href="#${esc(idOf('module', module.name))}">${esc(moduleTitle(module.name))}<span>${module.operations.length}</span></a>`)
     .join('')}</div>
-  <p class="chap">Index</p>
+  <p class="chap">The tests</p>
   <div class="nav">
-    ${link('#definitions', 'Formal definitions')}
-    ${link('#types', 'Types')}
-    ${link('#dependencies', 'Dependencies')}
-  </div>
-  <p class="chap">Testing</p>
-  <div class="nav">
+    <button type="button" class="work" data-conf>Connection <span id="conf-state"></span></button>
     ${link('#world', 'World')}
     ${link('#backgrounds', 'Backgrounds')}
-    <a href="#tests">Last run${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
+    <a href="#runs">Runs${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
   </div>
-  <p class="chap work">Your work</p>
-  <div class="nav work"><a href="#review">Review <span class="count" id="note-count"></span></a><button type="button" data-conf>Connection <span id="conf-state"></span></button></div>
+  <p class="chap">The process</p>
+  <div class="nav">
+    ${link('#dependency-analysis', 'Dependency analysis')}
+    <a class="work" href="#review-comments">Review comments <span class="count" id="note-count"></span></a>
+  </div>
+  <p class="chap">The reference</p>
+  <div class="nav">
+    ${link('#states', 'States')}
+    ${link('#types', 'Types')}
+    ${link('#formal-mapping', 'Formal mapping')}
+  </div>
   <footer class="foot">${LEGEND}
   ${THEMES}
   <p class="by">A specification read by <a href="https://github.com/enspirit/opspicy">opspicy</a></p></footer>
@@ -77,7 +80,7 @@ const TOOLS = `<div class="tools" id="tools">
 <section id="results" aria-live="polite"></section>`;
 
 /** The page of the reader's notes, and of the review file made of them: the script fills it from what the browser keeps. */
-const REVIEW = `<section class="page" id="review"><h1>Review</h1>
+const REVIEW = `<section class="page" id="review-comments">${crumbs('process', [], 'Review comments')}<h1>Review comments</h1>
   <p class="lead">Your notes, in the order of the specification. They stay in this browser until you delete them. The file below is written for a person and for an AI agent alike: each note names its item by its anchor, by the file and the line that declare it, and by its own words.</p>
   <p class="empty" id="review-empty">No note yet. On any page, the ✎ at the end of a row writes a note on that row, and “Note” in the bar writes one on the page. Press <kbd>n</kbd> for the same.</p>
   <div id="review-list"></div>

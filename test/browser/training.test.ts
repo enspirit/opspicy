@@ -68,8 +68,8 @@ test('from an operation of the app, its page of the specification; from the Test
   await page.click('.operation.active .in-spec a');
   await page.waitForSelector('html.js');
   assert.deepEqual([at(), await page.title()], ['/spec/#op-AddExpense', 'AddExpense · opspicy explorer']);
-  await page.evaluate(() => (location.hash = '#tests'));
-  const table = page.locator('#tests .runner');
+  await page.evaluate(() => (location.hash = '#runs'));
+  const table = page.locator('#runs .runner');
   await table.locator('[data-go]').waitFor();
   const [asked] = await Promise.all([page.waitForRequest((request) => request.method() === 'POST'), table.locator('[data-go]').click()]);
   assert.equal(new URL(asked.url()).pathname, '/spec/api/runs');
@@ -84,9 +84,9 @@ test('from an operation of the app, its page of the specification; from the Test
   assert.deepEqual([await table.locator('.rn-more .fail li').innerText(), await table.locator('.rn-more p.mono').allTextContents()], ['AddExpense · ReqPost 2: ReqPost "the balances still sum to zero" does not hold after the call', ['POST /api/expenses as ann', '201']]);
   // The run is in the report of the explorer: shown on every page, the Tests page tells it.
   await Promise.all([page.waitForEvent('load'), table.locator('[data-show]').click()]);
-  await page.waitForSelector('#tests .runner.runs');
-  assert.match(await page.locator('#tests .lead').innerText(), /^Run /);
-  assert.deepEqual(await page.locator('#tests .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['24cases run', '23passing', '1failing', '0not run']);
+  await page.waitForSelector('#runs .runner.runs');
+  assert.match(await page.locator('#runs .lead').innerText(), /^Run /);
+  assert.deepEqual(await page.locator('#runs .tile').evaluateAll((all) => all.map((one) => one.textContent)), ['24cases run', '23passing', '1failing', '0not run']);
 });
 
 test('back in the app, nothing was lost to the run: who was signed in is, the expense is there, and so are the transitions', async () => {

@@ -1,4 +1,4 @@
-// The Review page: the notes in the order of the specification, each still editable and leading
+// The Review comments page: the notes in the order of the specification, each still editable and leading
 // to its item, then the review file made of them (markdown.js), to copy or to save. A note whose
 // item the specification no longer has is listed last, as it was when the note was taken.
 
@@ -24,7 +24,7 @@ function notesInOrder() {
 /** The review file, as it would be written now. */
 const reviewText = () => reviewOf({ meta: META, exported: new Date(), notes: notesInOrder() });
 
-/** What the Review page says of a note whose item changed: what stands there now, and the button that says the note is about that. */
+/** What the Review comments page says of a note whose item changed: what stands there now, and the button that says the note is about that. */
 function changedHtml(note) {
   if (!note.changed.length) return '';
   const says = note.changed.includes('quote') ? `The specification now says “${esc(note.now.quote)}” there.` : 'Its formaldef is no longer the one the note was taken on.';
@@ -44,18 +44,18 @@ function reviewItem(note) {
 }
 
 /**
- * The focus, when the Review page was written again from under it: on the note that now stands
+ * The focus, when the Review comments page was written again from under it: on the note that now stands
  * at that place, on the last one when none does, and on the title of the page when no note is
  * left. What had it (a button of a note, "Delete every note") is no longer there to have it.
  */
 function focusInReview(place) {
   const fields = $$('#review-list textarea');
-  const to = fields[Math.min(place, fields.length - 1)] || $('#review h1');
+  const to = fields[Math.min(place, fields.length - 1)] || $('#review-comments h1');
   if (!fields.length) to.tabIndex = -1;
   to.focus();
 }
 
-/** Writes the Review page from the notes as they are now; `place` is given by who had the focus in it, and says where it goes. */
+/** Writes the Review comments page from the notes as they are now; `place` is given by who had the focus in it, and says where it goes. */
 function renderReview(place = -1) {
   const all = notesInOrder();
   $('#review-empty').hidden = all.length > 0;

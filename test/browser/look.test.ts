@@ -26,7 +26,7 @@ const reader = async (options: Parameters<typeof readerOf>[2]): Promise<Reader> 
 };
 
 /** The pages of every kind, the overview and the Review page among them. */
-const KINDS = ['home', 'module-boards', 'op-CreateBoard', 'agents', 'agent-Member', 'definitions', 'types', 'dependencies', 'state', 'tests', 'test-module-boards', 'test-CreateBoard', 'review'];
+const KINDS = ['home', 'module-boards', 'op-CreateBoard', 'agents', 'agent-Member', 'formal-mapping', 'types', 'dependency-analysis', 'states', 'runs', 'runs-module-boards', 'runs-CreateBoard', 'review-comments'];
 const sideways = (r: Reader): Promise<number> => r.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -53,7 +53,7 @@ test('no page raises an error in the console or in the page, whichever is visite
   const r = await reader({});
   await r.open();
   for (const id of pagesOf(built)) await r.go(id);
-  await r.go('review');
+  await r.go('review-comments');
   await r.go('type-Board');
   assert.deepEqual(r.errors, []);
 });

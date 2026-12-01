@@ -46,7 +46,7 @@ const INDEX: Entry[] = [
   { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'The requester sees the board of this number.', c: 'any(boards, b ~> b.id == id)', ctx: 'Boards' },
   { h: 'clause-CreateBoard-ReqPre-2', k: 'Clause', n: 'it has a name', x: '', c: "!isBlank(input.name | '')", ctx: 'CreateBoard' },
   { h: 'case-EditBoard-counterexamples-1', k: 'Case', n: 'a member asks for a shared board', x: 'member · test/base', ctx: 'EditBoard' },
-  { h: 'tests', k: 'Tests', n: 'Tests' },
+  { h: 'runs', k: 'Runs', n: 'Runs' },
 ];
 const entries = ranking.searchable(INDEX);
 const find = (text: string, inFormaldefs = true): Found[] => ranking.found(entries, ranking.wordsOf(text), inFormaldefs);
@@ -76,14 +76,14 @@ test('a scope keeps the kinds it names, and the results are by kind, in a fixed 
   assert.deepEqual(ranking.scoped(hits, 'Types').map((hit) => hit.entry.h), ['type-Board', 'type-Boards']);
   assert.deepEqual(ranking.scoped(hits, 'Definitions').map((hit) => hit.entry.h), ['predicate-seesBoard']);
   assert.equal(ranking.scoped(hits, 'All').length, 5);
-  assert.deepEqual(ranking.scoped(find('tests'), 'Tests').map((hit) => hit.entry.h), ['tests']);
+  assert.deepEqual(ranking.scoped(find('runs'), 'Runs').map((hit) => hit.entry.h), ['runs']);
   assert.deepEqual(ranking.grouped(hits).map((group) => [group.kind, group.hits.map((hit) => hit.entry.h)]), [
     ['Operation', ['op-EditBoard']],
     ['Type', ['type-Board', 'type-Boards']],
     ['Predicate', ['predicate-seesBoard']],
     ['Case', ['case-EditBoard-counterexamples-1']],
   ]);
-  assert.deepEqual(ranking.grouped([{ entry: { h: 'x', k: 'Unheard', n: 'x' }, score: 1, code: false }, ...find('tests')]).map((group) => group.kind), ['Tests', 'Unheard']);
+  assert.deepEqual(ranking.grouped([{ entry: { h: 'x', k: 'Unheard', n: 'x' }, score: 1, code: false }, ...find('runs')]).map((group) => group.kind), ['Runs', 'Unheard']);
 });
 
 test('what is found is marked in a text made safe, and a long formaldef is shown from near the match', () => {

@@ -51,8 +51,8 @@ test('what the browser kept is read for what it should be: a store that holds so
     const said = JSON.stringify(kept);
     assert.deepEqual([(await reading()).js, (await reading()).title, (await reading()).formaldefs], [true, 'CreateBoard · opspicy explorer', 0], said);
     assert.ok((await reading()).buttons > 5, said);
-    await use().go('review');
-    assert.equal(await use().page.locator('#review h1').isVisible(), true, said);
+    await use().go('review-comments');
+    assert.equal(await use().page.locator('#review-comments h1').isVisible(), true, said);
   }
   assert.equal(await use().page.locator('#note-count').innerText(), '1');
   assert.match(await use().page.locator('#review-md').inputValue(), /## 1\. issue · CreateBoard · ReqPre 2\n[\s\S]*\nStill here\.\n$/);
@@ -105,7 +105,7 @@ for (const [refusal, refuse] of Object.entries(REFUSALS)) {
       await toast.evaluate((said) => (said.textContent = 'said, and read'));
       await reader.page.keyboard.type(' note that is typed all the same.');
       assert.equal(await toast.innerText(), 'said, and read');
-      await reader.page.evaluate(() => (location.hash = '#review'));
+      await reader.page.evaluate(() => (location.hash = '#review-comments'));
       assert.match(await reader.page.locator('#review-md').inputValue(), /\nA note that is typed all the same\.\n$/);
       assert.deepEqual(reader.errors, []);
     } finally {

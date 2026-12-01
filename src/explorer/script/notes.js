@@ -154,7 +154,7 @@ function deleteNote(box) {
     if (noteRow) sayNoted(openerOf(other), false);
     (noteRow || other.closest('.pagenote, .review-item') || other).remove();
   }
-  if (currentPage().id === 'review') renderReview(place);
+  if (currentPage().id === 'review-comments') renderReview(place);
   else if (opener) opener.focus();
 }
 
@@ -170,7 +170,7 @@ document.addEventListener('input', (event) => {
     $('select', other).value = $('select', box).value;
     $('textarea', other).value = $('textarea', box).value;
   }
-  if (box.closest('#review')) $('#review-md').value = reviewText();
+  if (box.closest('#review-comments')) $('#review-md').value = reviewText();
 });
 
 document.addEventListener('click', (event) => {

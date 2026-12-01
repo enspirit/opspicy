@@ -51,8 +51,8 @@ test('"n" writes a note on the page', async () => {
 test('a note on a row of a listing belongs to the citizen, and one on a row of the tests, to the case', async () => {
   await use().open('types');
   await noteOnRow('types-type-Board', 'Say what shared is.', 'comment', 'type-Board');
-  await use().go('test-CreateBoard');
-  await use().page.locator(`#test-CreateBoard tr[data-case="${CASE}"] .rb.nt`).click();
+  await use().go('runs-CreateBoard');
+  await use().page.locator(`#runs-CreateBoard tr[data-case="${CASE}"] .rb.nt`).click();
   await use().page.keyboard.type('Is 400 right?');
   assert.deepEqual(Object.keys(await kept()).sort(), [CASE, 'type-Board']);
   assert.equal((await kept())['type-Board']!.item!.kind, 'type');

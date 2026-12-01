@@ -41,7 +41,15 @@ const GROUP: Record<ClauseKind, string> = {
   and: 'What one example alone also shows',
 };
 
-export const crumbs = (...parts: string[]): string => `<p class="crumb">${parts.join('<span aria-hidden="true">›</span>')}</p>`;
+/** The chapters of the menu, as a page says the one it is under. */
+export const CHAPTERS = { system: 'The system', specification: 'The specification', tests: 'The tests', process: 'The process', reference: 'The reference' };
+
+/**
+ * Where a page is, above its title: its chapter of the menu, the pages above it, each a link, and
+ * the page itself, last, which is where the reader is and leads nowhere.
+ */
+export const crumbs = (chapter: keyof typeof CHAPTERS, above: string[], here: string): string =>
+  `<p class="crumb">${[`<span class="crumb-chap">${esc(CHAPTERS[chapter])}</span>`, ...above, `<span aria-current="page">${esc(here)}</span>`].join('<span aria-hidden="true">›</span>')}</p>`;
 export const moduleTitle = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
 const row = (label: string, value: string): string => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
 const typeLink = (name: string | undefined): string => (name ? link(`#${idOf('type', name)}`, name) : '<span class="m">nothing</span>');
@@ -124,9 +132,9 @@ export interface Around {
 export function operationPage(operation: OperationView, around: Around): Page {
   const gaps = operation.gaps.length ? fold('Gaps', `<p class="sub">The transition the operation does not say, what no case shows, or no counterexample violates.</p>${list(operation.gaps.map((gap) => `<span class="m">· ${esc(gap)}</span>`))}`) : '';
   const kind = operation.observes ? 'Observation: it only reads, so it is checked to change nothing' : 'Operation';
-  const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Specification', mono(operation.file)), row('Tests', link(`#${idOf('test', operation.name)}`, 'Results of the last run'))];
+  const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Specification', mono(operation.file)), row('Runs', link(`#${idOf('runs', operation.name)}`, 'Results of the last run'))];
   const io = `<div class="io">${typeSide('Input', operation.input, around)}<span class="arrow" aria-hidden="true">→</span>${typeSide('Output', operation.output, around)}</div>`;
-  const body = `<div class="page-top">${crumbs(link('#home', 'Specification'), link(`#${idOf('module', operation.module)}`, moduleTitle(operation.module)))}<button type="button" class="fold-all" aria-expanded="true">Collapse all</button></div>
+  const body = `<div class="page-top">${crumbs('specification', [link(`#${idOf('module', operation.module)}`, moduleTitle(operation.module))], operation.name)}<button type="button" class="fold-all" aria-expanded="true">Collapse all</button></div>
     <h1 class="code">${esc(operation.name)}</h1>
     <p class="lead">${said(operation.description)}</p>
     <dl class="meta">${meta.join('')}</dl>

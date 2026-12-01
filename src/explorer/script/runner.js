@@ -1,4 +1,4 @@
-// The runner: the table of the Tests page and of the tests page of each module, every case a row
+// The runner: the table of the Runs page and of the runs page of each module, every case a row
 // under its operation, and every operation under its module. The document holds the rows as the last
 // run left them; this part folds them (an operation is folded unless a case of it failed), counts
 // each row that holds others, and opens a case on what its run told. Served, every row has a ▶
@@ -16,7 +16,7 @@ let stopsRun = null;
 /** How a case stands, as its row says it: where a run is with it, or what the last one decided. */
 const standingOf = (row) => row.dataset.state || row.dataset.result || 'notrun';
 
-/** The rows of a case, wherever the document has it: on the Tests page and on the page of its module. */
+/** The rows of a case, wherever the document has it: on the Runs page and on the page of its module. */
 const caseRows = (ref) => $$('tr.rn-case').filter((row) => row.dataset.ref === ref);
 
 /** The runners that were made ready: those of the pages that were shown. */
@@ -254,9 +254,9 @@ function endedHtml(told) {
 /** What the bar says of a run that did not get to its end: it was stopped from the page, or its server stopped telling. */
 const cutHtml = (told, why) => `<span class="${why ? 'err' : 'm'}">${esc(why || 'Stopped.')} ${told.done} of ${told.total} were run.</span>`;
 
-/** The Tests page says when the cases were last run, once a run from the page ended: what it said before was of the report it was written from. */
+/** The Runs page says when the cases were last run, once a run from the page ended: what it said before was of the report it was written from. */
 function sayLastRun(told) {
-  const lead = $('#tests > .lead');
+  const lead = $('#runs > .lead');
   if (lead && told.ended && !told.ended.stopped) lead.textContent = `Run ${new Date().toLocaleString('en-GB')}${told.mode === 'fast' ? ', the fast run' : ''}.`;
 }
 
