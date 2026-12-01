@@ -18,3 +18,8 @@ description: |
   What one owes, somebody else is owed: whatever happens, **the balances sum to zero**. Amounts are
   in cents, and a share is one too: the cents an amount leaves over when it does not split evenly
   are owed by the first of those who share it, one each.
+modules:
+  - name: members
+    description: Who is of the group, and who is signed in, and so may do the rest.
+  - name: expenses
+    description: What the group spends, and who owes whom.

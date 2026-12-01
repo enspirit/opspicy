@@ -1,0 +1,5 @@
+modules:
+  - name: shared
+    description: What every module says.
+  - name: boards
+    description: The boards.

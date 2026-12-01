@@ -46,5 +46,5 @@ test('a path that leads nowhere has no line, and neither has a text that does no
 test('where a thing is written is its file and its line, or its file alone', () => {
   assert.equal(placeOf('boards/conditions.yml', linesOf(TEXT))('ReqPre', 1), 'boards/conditions.yml:5');
   assert.equal(placeOf('boards/conditions.yml', linesOf(TEXT))('missing'), 'boards/conditions.yml');
-  assert.equal(placeOf('areas.yml')(0), 'areas.yml');
+  assert.equal(placeOf('system.yml')(0), 'system.yml');
 });

@@ -19,14 +19,14 @@ export interface Page {
   /** What kind of page, for the search. */
   kind: string;
   title: string;
-  /** The entry of the sidebar it is under, when it has none of its own: the page of its area, of the tests. */
+  /** The entry of the sidebar it is under, when it has none of its own: the page of its module, of the tests. */
   nav?: string;
   /** Where the citizen it is the page of is written. */
   source?: string;
   /** What it says of itself, as text: what the search reads beside its title. */
   said?: string;
-  /** Of the page of a citizen: its area, and its description as written. */
-  area?: string;
+  /** Of the page of a citizen: its module, and its description as written. */
+  module?: string;
   quote?: string;
   body: string;
 }
@@ -42,7 +42,7 @@ const GROUP: Record<ClauseKind, string> = {
 };
 
 export const crumbs = (...parts: string[]): string => `<p class="crumb">${parts.join('<span aria-hidden="true">›</span>')}</p>`;
-export const areaTitle = (name: string): string => (name === '_shared' ? 'Shared' : name.charAt(0).toUpperCase() + name.slice(1));
+export const moduleTitle = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
 const row = (label: string, value: string): string => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
 const typeLink = (name: string | undefined): string => (name ? link(`#${idOf('type', name)}`, name) : '<span class="m">nothing</span>');
 
@@ -126,7 +126,7 @@ export function operationPage(operation: OperationView, around: Around): Page {
   const kind = operation.observes ? 'Observation: it only reads, so it is checked to change nothing' : 'Operation';
   const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Specification', mono(operation.file)), row('Tests', link(`#${idOf('test', operation.name)}`, 'Results of the last run'))];
   const io = `<div class="io">${typeSide('Input', operation.input, around)}<span class="arrow" aria-hidden="true">→</span>${typeSide('Output', operation.output, around)}</div>`;
-  const body = `<div class="page-top">${crumbs(link('#home', 'Specification'), link(`#${idOf('area', operation.area)}`, areaTitle(operation.area)))}<button type="button" class="fold-all" aria-expanded="true">Collapse all</button></div>
+  const body = `<div class="page-top">${crumbs(link('#home', 'Specification'), link(`#${idOf('module', operation.module)}`, moduleTitle(operation.module)))}<button type="button" class="fold-all" aria-expanded="true">Collapse all</button></div>
     <h1 class="code">${esc(operation.name)}</h1>
     <p class="lead">${said(operation.description)}</p>
     <dl class="meta">${meta.join('')}</dl>
@@ -134,5 +134,5 @@ export function operationPage(operation: OperationView, around: Around): Page {
     ${fold('Clauses', SAID.map((group) => clauseGroup(operation, group, around)).join(''))}
     ${fold('Cases', `${casesShown(operation, 'example', around.refs)}${casesShown(operation, 'counterexample', around.refs)}`)}
     ${gaps}`;
-  return { id: idOf('op', operation.name), kind: operation.observes ? 'Observation' : 'Operation', title: operation.name, nav: idOf('area', operation.area), source: operation.source, said: `${operation.description} ${operation.entry.method} ${operation.entry.path}`, area: operation.area, quote: operation.description, body };
+  return { id: idOf('op', operation.name), kind: operation.observes ? 'Observation' : 'Operation', title: operation.name, nav: idOf('module', operation.module), source: operation.source, said: `${operation.description} ${operation.entry.method} ${operation.entry.path}`, module: operation.module, quote: operation.description, body };
 }

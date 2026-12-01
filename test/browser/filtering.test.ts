@@ -36,12 +36,12 @@ test('a word found only in a formaldef keeps its row', async () => {
 });
 
 test('a group left with no row is hidden', async () => {
-  await typeInFilter('area-boards', 'emails');
-  const total = await use().page.locator('#area-boards tr.citizen').count();
+  await typeInFilter('module-boards', 'emails');
+  const total = await use().page.locator('#module-boards tr.citizen').count();
   assert.equal(await count(), `1 of ${total}`);
-  assert.deepEqual(await visibleRows('area-boards'), ['type-Count']);
-  assert.equal(await use().page.locator('#area-boards section.citizens:visible').count(), 1);
-  assert.ok((await use().page.locator('#area-boards section.citizens').count()) > 1);
+  assert.deepEqual(await visibleRows('module-boards'), ['type-Count']);
+  assert.equal(await use().page.locator('#module-boards section.citizens:visible').count(), 1);
+  assert.ok((await use().page.locator('#module-boards section.citizens').count()) > 1);
 });
 
 test('Esc clears the filter, shows every row again, and leaves the field', async () => {
@@ -55,7 +55,7 @@ test('Esc clears the filter, shows every row again, and leaves the field', async
 
 test('it begins again when the page changes', async () => {
   await typeInFilter('types', 'emails');
-  await use().go('area-boards');
+  await use().go('module-boards');
   assert.equal(await use().page.locator('#filter').inputValue(), '');
   assert.equal(await count(), '');
   await use().go('types');
@@ -65,7 +65,7 @@ test('it begins again when the page changes', async () => {
 test('it is offered on a page with six rows or more, and on no page with fewer', async () => {
   await use().open('types');
   assert.equal(await use().page.locator('#filter').isVisible(), true);
-  await use().go('area-members');
+  await use().go('module-members');
   assert.equal(await use().page.locator('#filter').isVisible(), false);
   await use().press('f');
   assert.notEqual(await focused(), 'filter');

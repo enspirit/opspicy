@@ -47,7 +47,7 @@ export interface Reader {
   /** Presses a key as the reader would, on what has the focus. */
   press(key: string): Promise<void>;
   /** What the browser keeps under a key, as text. */
-  stored(key: string, area?: 'localStorage' | 'sessionStorage'): Promise<string | null>;
+  stored(key: string, module?: 'localStorage' | 'sessionStorage'): Promise<string | null>;
   close(): Promise<void>;
 }
 
@@ -94,7 +94,7 @@ export async function readerOf(browser: Browser, built: Built, options: Options 
       );
     },
     press: (key) => page.keyboard.press(key),
-    stored: (key, area = 'localStorage') => page.evaluate(([where, name]) => window[where as 'localStorage'].getItem(name as string), [area, key]),
+    stored: (key, module = 'localStorage') => page.evaluate(([where, name]) => window[where as 'localStorage'].getItem(name as string), [module, key]),
     close: () => context.close(),
   };
 }

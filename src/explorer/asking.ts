@@ -80,10 +80,10 @@ export function callAsked(suite: Suite, asked: unknown): CallAsked | Told {
   return { operation, actor, held: held[actor] ?? null, input };
 }
 
-/** What a run of many cases is of: every case of the suite, of one area, of one operation, or one case. */
-export type Scope = { of: 'suite' } | { of: 'area'; area: string } | { of: 'operation'; operation: string } | { of: 'case'; operation: string; kase: string };
+/** What a run of many cases is of: every case of the suite, of one module, of one operation, or one case. */
+export type Scope = { of: 'suite' } | { of: 'module'; module: string } | { of: 'operation'; operation: string } | { of: 'case'; operation: string; kase: string };
 
-/** The cases that are asked to be run, in a mode: all of the suite, of one area or of one operation, or one alone. */
+/** The cases that are asked to be run, in a mode: all of the suite, of one module or of one operation, or one alone. */
 export interface RunsAsked {
   mode: Mode;
   scope: Scope;
@@ -91,18 +91,18 @@ export interface RunsAsked {
   plan: { operation: Operation; cases: Case[]; all: Case[] }[];
 }
 
-const HOW_RUNS = 'Runs are asked as { area, mode }, { operation, mode } or { case, mode }: the anchor of an area, of an operation or of a case, or none of them for the whole suite, and "fast" or "complete".';
+const HOW_RUNS = 'Runs are asked as { module, mode }, { operation, mode } or { case, mode }: the anchor of a module, of an operation or of a case, or none of them for the whole suite, and "fast" or "complete".';
 
 /**
- * The runs a page asks for, or why none is made: every case of the area an anchor names,
- * `area-expenses`, of the operation one names, `op-AddExpense`, the case one names alone, or every
+ * The runs a page asks for, or why none is made: every case of the module an anchor names,
+ * `module-expenses`, of the operation one names, `op-AddExpense`, the case one names alone, or every
  * case of the suite when nothing is named. Nothing of a suite that cannot be read is run, as the
  * runner runs nothing of it.
  */
 export function runsAsked(suite: Suite, asked: unknown, lastMode: Mode | null): RunsAsked | Told {
-  const { area, operation, case: kase, mode: wanted } = record(asked);
+  const { module, operation, case: kase, mode: wanted } = record(asked);
   const mode = wanted ?? lastMode ?? 'fast';
-  const named = [area, operation, kase].filter((one) => one !== undefined);
+  const named = [module, operation, kase].filter((one) => one !== undefined);
   if (named.length > 1 || named.some((one) => typeof one !== 'string') || (mode !== 'fast' && mode !== 'complete')) return refused(400, HOW_RUNS);
   const unread = suite.problems;
   const cannot = (): Told => refused(400, `The specification cannot be read, and nothing of it is run until it is: ${unread[0]}${unread.length > 1 ? ` (and ${unread.length - 1} more)` : ''}`);
@@ -127,10 +127,10 @@ export function runsAsked(suite: Suite, asked: unknown, lastMode: Mode | null): 
     if (!plan[0]!.cases.length) return refused(404, `The operation "${found.name}" has no case to run.`);
     return { mode, scope: { of: 'operation', operation: found.name }, plan };
   }
-  const within = typeof area === 'string' ? suite.model.areas.find((one) => idOf('area', one.name) === area)?.name : undefined;
-  if (typeof area === 'string' && within === undefined) return refused(404, `The specification has no area at "${area}".`);
+  const within = typeof module === 'string' ? suite.model.modules.find((one) => idOf('module', one.name) === module)?.name : undefined;
+  if (typeof module === 'string' && within === undefined) return refused(404, `The specification has no module at "${module}".`);
   if (unread.length) return cannot();
-  const plan = planned(checked.filter((one) => within === undefined || one.area === within));
-  if (!plan.some((one) => one.cases.length)) return refused(404, within === undefined ? 'The specification has no case to run.' : `The area "${within}" has no case to run.`);
-  return { mode, scope: within === undefined ? { of: 'suite' } : { of: 'area', area: within }, plan };
+  const plan = planned(checked.filter((one) => within === undefined || one.module === within));
+  if (!plan.some((one) => one.cases.length)) return refused(404, within === undefined ? 'The specification has no case to run.' : `The module "${within}" has no case to run.`);
+  return { mode, scope: within === undefined ? { of: 'suite' } : { of: 'module', module: within }, plan };
 }

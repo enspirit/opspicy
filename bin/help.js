@@ -81,7 +81,7 @@ Options:
   --host=<host>        where it listens (127.0.0.1; 0.0.0.0 in a container)
   --port=<port>        the port (8080; 0 for any free one)
   --api                also run what the page asks: one case, every case of an
-                       operation, of an area or of the suite, or a call as an actor.
+                       operation, of a module or of the suite, or a call as an actor.
                        It meets the system through the suite's config.ts, and running
                        a case empties its database: offered on this machine only.
 ${ABOUT_THE_SUITE}
@@ -100,12 +100,16 @@ and cannot decide (a counterexample whose input is not of its operation's type),
 time, what changed that no file shows. Run again, it finds nothing to rewrite. The suite is the
 current directory when none is named. Commit before, and read the difference after.
 
-From 0.1 and 0.2: areas.yml, agents.yml and backgrounds.yml, a list each, become a map of their
-description and their list.
+From 0.1 and 0.2: agents.yml and backgrounds.yml, a list each, become a map of their description
+and their list.
 
 From 0.3: state.yml said the routes of the state and, apart, the relations of the database. It
 becomes one list of state variables, each with what observes it (web, db); a function that reads
 one item of a collection by its key becomes the item of that state.
+
+From 0.6: the areas of areas.yml become the modules of system.yml, in the order they were read,
+and areas.yml is removed. Each state of state.yml is said by the module that keeps it, in its own
+state.yml: the one module whose words read it, where there is one.
 
 Documentation: ${DOCUMENTATION}/blob/main/CHANGELOG.md`;
 

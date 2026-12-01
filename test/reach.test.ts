@@ -13,10 +13,10 @@ import { SAID, state, word } from './said.ts';
 
 const { model, problems } = modelOf({
   ...SAID,
-  areas: { areas: [{ name: 'expenses', description: 'The expenses.' }] },
-  state: { state: [state('expenses', 'GET /api/expenses', { item: 'expense(id)' }), { ...state('balances', 'GET /api/balances', { item: 'balance(who)' }), db: { table: 'balances', attributes: ['balance'] } }, state('me', 'GET /api/me')] },
+  system: { modules: [{ name: 'expenses', description: 'The expenses.' }] },
   words: [{
-    area: 'expenses',
+    module: 'expenses',
+    state: [state('expenses', 'GET /api/expenses', { item: 'expense(id)' }), { ...state('balances', 'GET /api/balances', { item: 'balance(who)' }), db: { table: 'balances', attributes: ['balance'] } }, state('me', 'GET /api/me')],
     functions: [word('owed(who)', 'balance(who).balance'), word('caller', 'world.requester.name'), word('ids(things)', 'map(things, thing ~> thing.id)'), word('withId(things, id)', 'find(things, thing ~> thing.id == id)'), word('twice(n)', 'n * 2')],
     predicates: [word('balanced', 'sum(map(balances, b ~> b.balance)) == 0'), word('inTheGroup(who)', 'balance(who) != null')],
   }],

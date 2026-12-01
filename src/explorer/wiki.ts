@@ -7,7 +7,7 @@ import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
 import type { Report, ReportCase } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Area, Background, Case, Citizen, Condition, Definition, Operation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
+import type { Agent, Module, Background, Case, Citizen, Condition, Definition, Operation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
 import { dependenciesOf } from './depending.ts';
 import type { Dependencies } from './depending.ts';
 import { refsOf } from './elo.ts';
@@ -29,9 +29,10 @@ export interface OperationView extends Omit<Operation, 'cases'> {
   result: Result;
 }
 
-/** An area, and the citizens that are at home in it. */
-export interface AreaView extends Area {
+/** A module, and the citizens that are at home in it. */
+export interface ModuleView extends Module {
   operations: OperationView[];
+  state: StateVariable[];
   predicates: Definition[];
   functions: Definition[];
   conditions: Condition[];
@@ -61,13 +62,13 @@ export interface Wiki {
   /** What each file at the root says of its section, in Markdown. */
   descriptions: Model['descriptions'];
   problems: string[];
-  areas: AreaView[];
+  modules: ModuleView[];
   operations: OperationView[];
   agents: Agent[];
   actors: ActorView[];
   backgrounds: Background[];
   state: StateVariable[];
-  /** The types of every area, in the order they are read: one is declared before it is used. */
+  /** The types of every module, in the order they are read: one is declared before it is used. */
   types: Type[];
   /** What the world holds, by name: never its values, which can be tokens. */
   worldKeys: string[];
@@ -76,7 +77,7 @@ export interface Wiki {
   run: RunView | null;
   /** What each type is to the system, as what is written says: what a state tells, what an operation exchanges, or other data. */
   typeKinds: Map<string, TypeKind>;
-  /** What each area depends on, of the others: the names it says, the conditions, the types, and the states it reads. */
+  /** What each module depends on, of the others: the names it says, the conditions, the types, and the states it reads. */
   dependencies: Dependencies;
 }
 
@@ -113,17 +114,18 @@ function runOf(report: Report, operations: OperationView[]): RunView {
   return { when: report.when, narrowed: report.narrowed, fast: report.fast, stopped: report.stopped, ran: ran.length, failed: ran.filter((one) => one.result === 'failed').length, notRun: cases.length - ran.length };
 }
 
-/** The areas the suite describes, then those it only has: each with what is at home in it. */
-function areasOf(suite: Suite, operations: OperationView[]): AreaView[] {
+/** The modules the system lists, in its order, then those the suite only has: each with what is at home in it. */
+function modulesOf(suite: Suite, operations: OperationView[]): ModuleView[] {
   const { model } = suite;
-  const homes = [...operations, ...model.definitions, ...model.conditions, ...model.types].map((one) => one.area);
-  const names = [...new Set([...model.areas.map((one) => one.name), ...homes])];
-  const of = <T extends { area: string }>(all: T[], area: string): T[] => all.filter((one) => one.area === area);
+  const homes = [...model.state, ...operations, ...model.definitions, ...model.conditions, ...model.types].map((one) => one.module);
+  const names = [...new Set([...model.modules.map((one) => one.name), ...homes])];
+  const of = <T extends { module: string }>(all: T[], module: string): T[] => all.filter((one) => one.module === module);
   return names.map((name) => ({
     name,
-    description: named(model.areas, name)?.description ?? '',
-    source: named(model.areas, name)?.source,
+    description: named(model.modules, name)?.description ?? '',
+    source: named(model.modules, name)?.source,
     operations: of(operations, name),
+    state: of(model.state, name),
     predicates: of(model.definitions, name).filter((one) => one.kind === 'predicate'),
     functions: of(model.definitions, name).filter((one) => one.kind === 'function'),
     conditions: of(model.conditions, name),
@@ -135,7 +137,7 @@ function areasOf(suite: Suite, operations: OperationView[]): AreaView[] {
 export type TypeKind = 'state' | 'message' | 'data';
 
 /**
- * The kind of each type, from what is written and nothing else: a type `state.yml` says a state
+ * The kind of each type, from what is written and nothing else: a type a `state.yml` says a state
  * tells, or the items of one that is a list (`Expense` of `Expenses = [Expense]`), is a state
  * type; a type an operation names as its input or its output, and no state tells, is a message.
  */
@@ -149,13 +151,16 @@ function typeKindsOf(model: Model, operations: Operation[]): Map<string, TypeKin
 /** The wiki of a suite, and of its last run when there is one. */
 export function wikiOf(suite: Suite, report: Report | null): Wiki {
   const { model } = suite;
-  const operations = suite.operations.map((operation) => operationView(operation, suite, report)).sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+  const listed = model.modules.map((one) => one.name);
+  /** Where a module stands: as the system lists it, and after those it lists when it does not. */
+  const at = (module: string): number => (listed.includes(module) ? listed.indexOf(module) : listed.length);
+  const operations = suite.operations.map((operation) => operationView(operation, suite, report)).sort((a, b) => at(a.module) - at(b.module) || a.module.localeCompare(b.module) || a.name.localeCompare(b.name));
   const refs = refsOf(model);
   return {
     system: model.system,
     descriptions: model.descriptions,
     problems: suite.problems,
-    areas: areasOf(suite, operations),
+    modules: modulesOf(suite, operations),
     operations,
     agents: model.agents,
     actors: model.actors.map(({ name, description, source, is, with: held }) => ({ name, description, source, is, signsIn: held !== null })),

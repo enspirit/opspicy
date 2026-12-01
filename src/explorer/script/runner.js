@@ -1,5 +1,5 @@
-// The runner: the table of the Tests page and of the tests page of each area, every case a row
-// under its operation, and every operation under its area. The document holds the rows as the last
+// The runner: the table of the Tests page and of the tests page of each module, every case a row
+// under its operation, and every operation under its module. The document holds the rows as the last
 // run left them; this part folds them (an operation is folded unless a case of it failed), counts
 // each row that holds others, and opens a case on what its run told. Served, every row has a ▶
 // that runs what it names, the bar above the table runs all of it, and the server tells each case
@@ -16,22 +16,22 @@ let stopsRun = null;
 /** How a case stands, as its row says it: where a run is with it, or what the last one decided. */
 const standingOf = (row) => row.dataset.state || row.dataset.result || 'notrun';
 
-/** The rows of a case, wherever the document has it: on the Tests page and on the page of its area. */
+/** The rows of a case, wherever the document has it: on the Tests page and on the page of its module. */
 const caseRows = (ref) => $$('tr.rn-case').filter((row) => row.dataset.ref === ref);
 
 /** The runners that were made ready: those of the pages that were shown. */
 const runnersReady = () => $$('.runner[data-filled]');
 
-/** The cases under a row that holds others: those of an operation, or of the operations of an area. */
+/** The cases under a row that holds others: those of an operation, or of the operations of a module. */
 function casesUnder(box, row) {
   const within = (ref) => $$('tr.rn-case', box).filter((one) => one.dataset.in === ref);
   if (row.matches('.rn-op')) return within(row.dataset.ref);
   return $$('tr.rn-op', box).filter((one) => one.dataset.in === row.dataset.ref).flatMap((one) => within(one.dataset.ref));
 }
 
-/** The rows that hold a case: its operation, and the area of that operation where the table has areas. */
+/** The rows that hold a case: its operation, and the module of that operation where the table has modules. */
 function holding(box, ref) {
-  const groups = $$('tr.rn-area, tr.rn-op', box);
+  const groups = $$('tr.rn-module, tr.rn-op', box);
   const kase = $$('tr.rn-case', box).find((row) => row.dataset.ref === ref);
   const found = [];
   for (let within = kase && kase.dataset.in; within; within = found.at(-1).dataset.in) {
@@ -83,7 +83,7 @@ function paintWhole(box) {
 /** Every row of a runner says how it stands. */
 function paintRunner(box) {
   for (const row of $$('tr.rn-case', box)) paintCase(row);
-  for (const row of $$('tr.rn-area, tr.rn-op', box)) paintGroup(box, row);
+  for (const row of $$('tr.rn-module, tr.rn-op', box)) paintGroup(box, row);
   paintWhole(box);
 }
 
@@ -95,24 +95,24 @@ function setOpen(row, open) {
 }
 
 /**
- * Shows the rows that are to be seen: an operation when its area is open, a case when its
+ * Shows the rows that are to be seen: an operation when its module is open, a case when its
  * operation is, what a case told when the case is open. With the failures alone, a case that did
  * not fail is hidden, and so is a row that holds none that did.
  */
 function showRunner(box) {
   const only = box.classList.contains('only-bad');
   const failed = (row) => ['failed', 'error'].includes(standingOf(row));
-  let [area, operation, kase] = [true, true, true];
+  let [module, operation, kase] = [true, true, true];
   let shown = 0;
   for (const row of $$('tbody > tr', box)) {
-    if (row.matches('.rn-area')) {
+    if (row.matches('.rn-module')) {
       row.hidden = only && !row.classList.contains('bad');
-      area = !row.hidden && row.classList.contains('open');
+      module = !row.hidden && row.classList.contains('open');
     } else if (row.matches('.rn-op')) {
-      row.hidden = !area || (only && !row.classList.contains('bad'));
+      row.hidden = !module || (only && !row.classList.contains('bad'));
       operation = !row.hidden && row.classList.contains('open');
     } else if (row.matches('.rn-case')) {
-      row.hidden = !area || !operation || (only && !failed(row));
+      row.hidden = !module || !operation || (only && !failed(row));
       kase = !row.hidden && row.classList.contains('open');
       if (!row.hidden || (only && failed(row))) shown += 1;
     } else if (row.matches('.rn-more')) row.hidden = !kase;
@@ -215,7 +215,7 @@ function tellRows(message) {
     });
   }
   for (const box of touched) {
-    for (const row of $$('tr.rn-area, tr.rn-op', box)) paintGroup(box, row);
+    for (const row of $$('tr.rn-module, tr.rn-op', box)) paintGroup(box, row);
     // A case that failed is seen at once: what holds it is opened.
     if (message.is === 'ran' && message.result !== 'passed') for (const row of holding(box, String(message.ref))) setOpen(row, true);
     paintWhole(box);
@@ -331,12 +331,12 @@ const VIEW = '<label class="rn-only"><input type="checkbox" data-bad> Failures o
 /** The bar of a runner whose page cannot run: why, and the command of a terminal, with its button to copy. */
 function barWithCommand(box, why) {
   const { runner, run } = runMeta();
-  return `<div class="line"><span>${esc(why)}</span><span class="sp"></span>${VIEW}</div><div class="line"><pre class="cmd">${esc(runsCommand(box.dataset.area || '', runner, run && run.mode))}</pre><button type="button" class="tb sm" data-copy-run>Copy</button></div>`;
+  return `<div class="line"><span>${esc(why)}</span><span class="sp"></span>${VIEW}</div><div class="line"><pre class="cmd">${esc(runsCommand(box.dataset.module || '', runner, run && run.mode))}</pre><button type="button" class="tb sm" data-copy-run>Copy</button></div>`;
 }
 
 /** The bar of a runner whose page is served: the mode, what runs every case and what stops it, how all the cases stand, and what a run does to the database. */
 function barThatRuns(box, health) {
-  return `<div class="line">${modeHtml(health)}<button type="button" class="tb primary" data-go>${box.dataset.area ? 'Run this area' : 'Run every case'}</button><button type="button" class="tb" data-stop hidden>Stop</button><span class="rn-whole"></span><span class="prog" aria-live="polite"></span><span class="sp"></span>${VIEW}</div>
+  return `<div class="line">${modeHtml(health)}<button type="button" class="tb primary" data-go>${box.dataset.module ? 'Run this module' : 'Run every case'}</button><button type="button" class="tb" data-stop hidden>Stop</button><span class="rn-whole"></span><span class="prog" aria-live="polite"></span><span class="sp"></span>${VIEW}</div>
     <p class="m s">Each case starts from its Background, whose seed replaces what the database of <b class="mono">${esc(servedHost())}</b> holds. A ▶ runs the cases of its row alone.</p>
     <p class="err s" role="alert"></p>
     <div class="line outcome" aria-live="polite"></div>`;
@@ -360,7 +360,7 @@ async function fillBar(box) {
 /** A cell for what runs a row: its ▶, named after what it runs. A row that holds no case has nothing to run, and no ▶. */
 function runCell(box, row) {
   if (!row.matches('.rn-case') && !casesUnder(box, row).length) return '<td class="rn-run"></td>';
-  const what = row.matches('.rn-area') ? 'this area' : row.matches('.rn-op') ? 'this operation' : 'this case';
+  const what = row.matches('.rn-module') ? 'this module' : row.matches('.rn-op') ? 'this operation' : 'this case';
   return `<td class="rn-run"><button type="button" class="rn-go" title="Run ${what}" aria-label="Run ${what}: ${esc(txt($('.rn-what', row)))}">${PLAY}</button></td>`;
 }
 
@@ -378,8 +378,8 @@ function fillRunner(box) {
   }
   $('tbody', box).insertAdjacentHTML('beforeend', '<tr class="rn-none" hidden><td colspan="4" class="m">No case failed.</td></tr>');
   paintRunner(box);
-  // An area shows its operations; an operation is folded, unless a case of it failed.
-  for (const row of $$('tr.rn-area', box)) setOpen(row, true);
+  // A module shows its operations; an operation is folded, unless a case of it failed.
+  for (const row of $$('tr.rn-module', box)) setOpen(row, true);
   for (const row of $$('tr.rn-op', box)) setOpen(row, row.classList.contains('bad'));
   showRunner(box);
   fillBar(box);
@@ -393,7 +393,7 @@ function addRunner(page) {
 document.addEventListener('click', (event) => {
   const box = event.target.closest('.runner');
   if (!box) return;
-  const row = event.target.closest('tr.rn-area, tr.rn-op, tr.rn-case');
+  const row = event.target.closest('tr.rn-module, tr.rn-op, tr.rn-case');
   const button = event.target.closest('button');
   if (button && button.matches('.rn-go')) goRuns(box, row.dataset.ref, button);
   else if (button && button.matches('[data-go]')) goRuns(box, box.dataset.scope || '', button);
@@ -401,7 +401,7 @@ document.addEventListener('click', (event) => {
   else if (button && button.matches('[data-show]')) location.reload();
   else if (button && button.matches('[data-copy-run]')) copy($('pre.cmd', button.closest('.rn-bar, .rn-detail')).textContent, 'Command copied');
   else if (button && button.matches('[data-unfold], [data-fold]')) {
-    for (const one of $$('tr.rn-area, tr.rn-op', box)) setOpen(one, button.matches('[data-unfold]'));
+    for (const one of $$('tr.rn-module, tr.rn-op', box)) setOpen(one, button.matches('[data-unfold]'));
     showRunner(box);
   } else if (row && (!button || button.matches('.rn-tw')) && !event.target.closest('a, input, select, label')) {
     if (row.matches('.rn-case')) toggleTold(box, row);

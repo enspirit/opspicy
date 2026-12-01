@@ -25,7 +25,7 @@ test('an address that cannot be read (#%) shows the overview, with its script: n
   assert.deepEqual(await use().page.locator('section.page:visible').evaluateAll((pages) => pages.map((page) => page.id)), ['home']);
   assert.equal((await reading()).title, 'Specification · opspicy explorer');
   await use().go('%E0%A4%A');
-  await use().go('area-boards');
+  await use().go('module-boards');
   assert.ok((await reading()).buttons > 5);
   assert.deepEqual(use().errors, []);
 });
@@ -44,7 +44,7 @@ test('what the browser kept is read for what it should be: a store that holds so
     { 'opspicy.notes:boards': '[1]', 'opspicy.theme': '{"a":1}', 'opspicy.formal': '"no"' },
     { 'opspicy.target:boards': '5' },
     { 'opspicy.notes:boards': 'not JSON' },
-    { 'opspicy.notes:boards': JSON.stringify({ 'op-CreateBoard': { kind: 'comment' }, 'area-boards': 5, 'clause-CreateBoard-ReqPre-2': { kind: 'issue', text: 'Still here.' } }) },
+    { 'opspicy.notes:boards': JSON.stringify({ 'op-CreateBoard': { kind: 'comment' }, 'module-boards': 5, 'clause-CreateBoard-ReqPre-2': { kind: 'issue', text: 'Still here.' } }) },
   ];
   for (const kept of shapes) {
     await openWith('op-CreateBoard', kept);
@@ -66,12 +66,12 @@ test('a script that throws while the page loads leaves a page that reads as with
   const browser = await launch();
   try {
     const reader = await readerOf(browser, { file, url: pathToFileURL(file).href, html: '' });
-    await reader.page.goto(`${pathToFileURL(file).href}#area-boards`);
+    await reader.page.goto(`${pathToFileURL(file).href}#module-boards`);
     await reader.page.waitForLoadState('load');
     assert.equal(await reader.page.evaluate(() => document.documentElement.classList.contains('js')), false);
-    const all = await reader.page.locator('#area-boards .formaldef').count();
+    const all = await reader.page.locator('#module-boards .formaldef').count();
     assert.ok(all > 5);
-    assert.equal(await reader.page.locator('#area-boards .formaldef:visible').count(), all);
+    assert.equal(await reader.page.locator('#module-boards .formaldef:visible').count(), all);
     for (const selector of ['#q', '#tools', '#thm', '.work', '.fd-toggle']) assert.equal(await reader.page.locator(selector).first().isVisible(), false, selector);
     assert.equal(reader.errors.length, 1, 'what was thrown is told, once');
   } finally {

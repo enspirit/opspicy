@@ -1,7 +1,0 @@
-description: |
-  Two areas: who of the group is there, and what the group spends, with who owes whom.
-areas:
-  - name: members
-    description: Who is signed in, and so may do the rest.
-  - name: expenses
-    description: What the group spends, and who owes whom.

@@ -7,10 +7,10 @@ import { aroundShown, dependenciesPage } from './dependencies.ts';
 import type { Refs } from './elo.ts';
 import { citizens, described, elo, esc, link, list, mono, plural, said } from './html.ts';
 import type { Shown } from './html.ts';
-import { areaTitle, crumbs, operationPage } from './operation.ts';
+import { moduleTitle, crumbs, operationPage } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
-import type { AreaView, OperationView, TypeKind, Wiki } from './wiki.ts';
+import type { ModuleView, OperationView, TypeKind, Wiki } from './wiki.ts';
 
 /**
  * What a section says first: what its file says of it, in the words of the domain, when it says
@@ -35,17 +35,17 @@ const count = (operations: OperationView[]): { clauses: number; examples: number
 function overviewPage(wiki: Wiki): Page {
   const all = count(wiki.operations);
   const tiles = [tile(wiki.operations.length, 'operations'), tile(all.clauses, 'clauses'), tile(all.examples, 'examples'), tile(all.counterexamples, 'counterexamples')];
-  const areas = wiki.areas.map((area): Shown => {
-    const of = count(area.operations);
-    return listed('home', idOf('area', area.name), { source: area.source, name: '', description: said(area.description) }, link(`#${idOf('area', area.name)}`, areaTitle(area.name)), [String(area.operations.length), String(of.clauses), String(of.examples), String(of.counterexamples)]);
+  const modules = wiki.modules.map((module): Shown => {
+    const of = count(module.operations);
+    return listed('home', idOf('module', module.name), { source: module.source, name: '', description: said(module.description) }, link(`#${idOf('module', module.name)}`, moduleTitle(module.name)), [String(module.operations.length), String(of.clauses), String(of.examples), String(of.counterexamples)]);
   });
   const { system, descriptions } = wiki;
-  const how = 'What each operation of the system promises, area by area. Every name is a page or leads to one: follow the links. The results of the last run are under Testing.';
+  const how = 'What each operation of the system promises, module by module, in the order the system lists its modules. Every name is a page or leads to one: follow the links. The results of the last run are under Testing.';
   const body = `<h1>${esc(system.name ?? 'Specification')}</h1>
     ${introOf(descriptions.system, how)}
     ${problemsOf(wiki)}
     <div class="tiles">${tiles.join('')}</div>
-    ${citizens('Areas', areas, { columns: ['Area', '', 'Operations', 'Clauses', 'Examples', 'Counterexamples'], widths: ['14%', '46%', '10%', '10%', '10%', '10%'], intro: descriptions.areas ? `<div class="prose intro">${described(descriptions.areas)}</div>` : '' })}`;
+    ${citizens('Modules', modules, { columns: ['Module', '', 'Operations', 'Clauses', 'Examples', 'Counterexamples'], widths: ['14%', '46%', '10%', '10%', '10%', '10%'] })}`;
   return { id: 'home', kind: 'Specification', title: system.name ?? 'Specification', said: firstOf(descriptions.system) ?? how, source: 'system.yml', body };
 }
 
@@ -90,20 +90,30 @@ const typeShown = (one: Type, refs: Refs): Shown => {
   return { id, source: one.source, name: mono(one.name), description: said(one.description), formaldef: elo(`${one.name} = ${one.formaldef}`, refs, { self: id }) };
 };
 
-function areaPage(area: AreaView, wiki: Wiki): Page {
+/** A state variable, as a citizen: its name and that of its item, its description, and what observes it. */
+function stateShown(one: StateVariable): Shown {
+  const typed = (type?: string): string => (type ? ` → ${link(`#${idOf('type', type)}`, type)}` : '');
+  const told = ({ web }: StateVariable): string[] => (web ? [`${mono(`GET ${web.path}`)}${typed(web.type)}${web.member ? mono(`.${web.member.join('.')}`) : ''}`, ...(web.one ? [`${mono(`GET ${web.one.path}`)}${typed(web.one.type)}`] : [])] : []);
+  const kept = ({ db }: StateVariable): string[] => (db ? [`<span class="m">db</span> ${mono(db.table)} <span class="m">by</span> ${esc(db.key.join(', '))}${db.attributes.length ? `<span class="m">:</span> ${esc(db.attributes.map((column) => (db.named?.[column] ? `${column} as ${db.named[column]}` : column)).join(', '))}` : ''}`] : []);
+  const named = `${mono(one.name)}${one.item ? `<br>${mono(`${one.item.name}(${one.item.key.join(', ')})`)}` : ''}`;
+  return { id: idOf('state', one.name), source: one.source, name: named, description: said(one.description), more: [[...told(one), ...kept(one)].join('<br>')] };
+}
+
+function modulePage(module: ModuleView, wiki: Wiki): Page {
   const { refs } = wiki;
-  const id = idOf('area', area.name);
-  const operations = area.operations.map((one) => operationListed(id, one, [mono(`${one.entry.method} ${one.entry.path}`), esc(one.observes ? 'Observation' : 'Operation'), link(`#${idOf('agent', one.agent)}`, one.agent)]));
-  const body = `${crumbs(link('#home', 'Specification'))}<h1>${esc(areaTitle(area.name))}</h1>
-    <p class="lead">${said(area.description)}</p>
-    <p class="sub">${esc(plural(area.operations.length, 'operation'))}, from ${mono(`${area.name}/`)}.</p>
-    ${aroundShown(wiki, area.name)}
+  const id = idOf('module', module.name);
+  const operations = module.operations.map((one) => operationListed(id, one, [mono(`${one.entry.method} ${one.entry.path}`), esc(one.observes ? 'Observation' : 'Operation'), link(`#${idOf('agent', one.agent)}`, one.agent)]));
+  const body = `${crumbs(link('#home', 'Specification'))}<h1>${esc(moduleTitle(module.name))}</h1>
+    <p class="lead">${said(module.description)}</p>
+    <p class="sub">${esc(plural(module.operations.length, 'operation'))}, from ${mono(`${module.name}/`)}.</p>
+    ${aroundShown(wiki, module.name)}
+    ${citizens('State', module.state.map(stateShown), { columns: ['State', '', 'Observed by'], widths: ['14%', '30%', '56%'] })}
     ${citizens('Operations', operations, { columns: ['Operation', '', 'Route', 'Kind', 'Performed by'], widths: ['20%', '40%', '22%', '9%', '9%'] })}
-    ${citizens('Predicates', area.predicates.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
-    ${citizens('Functions', area.functions.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
-    ${citizens('Conditions', area.conditions.map((one) => conditionShown(one, refs)), { widths: WIDTHS })}
-    ${citizens('Types', area.types.map((one) => typeShown(one, refs)), { widths: WIDTHS })}`;
-  return { id, kind: 'Area', title: areaTitle(area.name), source: area.source, said: area.description, area: area.name, quote: area.description, body };
+    ${citizens('Predicates', module.predicates.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
+    ${citizens('Functions', module.functions.map((one) => definitionShown(one, refs)), { widths: WIDTHS })}
+    ${citizens('Conditions', module.conditions.map((one) => conditionShown(one, refs)), { widths: WIDTHS })}
+    ${citizens('Types', module.types.map((one) => typeShown(one, refs)), { widths: WIDTHS })}`;
+  return { id, kind: 'Module', title: moduleTitle(module.name), source: module.source, said: module.description, module: module.name, quote: module.description, body };
 }
 
 const operationsLinked = (all: OperationView[]): string => all.map((one) => link(`#${idOf('op', one.name)}`, one.name)).join(', ') || '<span class="m">none</span>';
@@ -117,11 +127,11 @@ function agentPage(agent: Agent, wiki: Wiki): Page {
   const actors = wiki.actors.filter((one) => isA(wiki.agents, one.is, agent.name)).map((one) => link(`#${idOf('actor', one.name)}`, one.name));
   const id = idOf('agent', agent.name);
   const as = (one: OperationView): string => (one.agent === agent.name ? '' : link(`#${idOf('agent', one.agent)}`, one.agent));
-  const performed = performedBy(agent, wiki).map((one) => operationListed(id, one, [link(`#${idOf('area', one.area)}`, areaTitle(one.area)), as(one)]));
+  const performed = performedBy(agent, wiki).map((one) => operationListed(id, one, [link(`#${idOf('module', one.module)}`, moduleTitle(one.module)), as(one)]));
   const body = `${crumbs(link('#home', 'Specification'), link('#agents', 'Agents'))}<h1>${esc(agent.name)}</h1>
     <p class="lead">${said(agent.description)}</p>
     <dl class="meta"><dt>Is also</dt><dd>${agent.is ? link(`#${idOf('agent', agent.is)}`, agent.is) : '<span class="m">nothing else</span>'}</dd><dt>Actors</dt><dd>${actors.join(', ') || '<span class="m">none</span>'}</dd></dl>
-    ${citizens('Performs', performed, { columns: ['Operation', '', 'Area', 'As'], widths: ['22%', '52%', '13%', '13%'] })}`;
+    ${citizens('Performs', performed, { columns: ['Operation', '', 'Module', 'As'], widths: ['22%', '52%', '13%', '13%'] })}`;
   return { id, kind: 'Agent', title: agent.name, nav: 'agents', source: agent.source, said: agent.description, quote: agent.description, body };
 }
 
@@ -131,27 +141,27 @@ function agentsPage(wiki: Wiki): Page {
   return homePage(wiki, 'agents', 'agents', 'Agents', how, citizens('Agents', agents, { columns: ['Agent', '', 'Is also', 'Operations'], widths: ['16%', '60%', '12%', '12%'] }));
 }
 
-/** A word or a type, where an index names it: its name leads to where it is at home, in its area, and its formaldef is here too. */
-const indexed = (page: string, shown: Shown, one: { name: string; area: string }): Shown =>
-  listed(page, shown.id ?? '', shown, `<a class="mono" href="#${esc(shown.id ?? '')}">${esc(one.name)}</a>`, [link(`#${idOf('area', one.area)}`, areaTitle(one.area))]);
-const INDEX = { columns: ['', '', 'Area'], widths: ['28%', '58%', '14%'] };
+/** A word or a type, where an index names it: its name leads to where it is at home, in its module, and its formaldef is here too. */
+const indexed = (page: string, shown: Shown, one: { name: string; module: string }): Shown =>
+  listed(page, shown.id ?? '', shown, `<a class="mono" href="#${esc(shown.id ?? '')}">${esc(one.name)}</a>`, [link(`#${idOf('module', one.module)}`, moduleTitle(one.module))]);
+const INDEX = { columns: ['', '', 'Module'], widths: ['28%', '58%', '14%'] };
 
 function definitionsPage(wiki: Wiki): Page {
-  const of = <T>(pick: (area: AreaView) => T[]): T[] => wiki.areas.flatMap(pick);
+  const of = <T>(pick: (module: ModuleView) => T[]): T[] => wiki.modules.flatMap(pick);
   const definitions = (all: Definition[]): Shown[] => all.map((one) => indexed('definitions', definitionShown(one, wiki.refs), one));
-  const lead = 'An index of what the sentences are written with: the predicates, true or false of the state, the functions, which give something of it, and the conditions, which several operations say in the same words. Each is at home in its area: its name leads there.';
+  const lead = 'An index of what the sentences are written with: the predicates, true or false of the state, the functions, which give something of it, and the conditions, which several operations say in the same words. Each is at home in its module: its name leads there.';
   const body = `<h1>Formal definitions</h1>
     <p class="lead">${esc(lead)}</p>
-    ${citizens('Predicates', definitions(of((area) => area.predicates)), INDEX)}
-    ${citizens('Functions', definitions(of((area) => area.functions)), INDEX)}
-    ${citizens('Conditions', of((area) => area.conditions).map((one) => indexed('definitions', conditionShown(one, wiki.refs), one)), INDEX)}`;
+    ${citizens('Predicates', definitions(of((module) => module.predicates)), INDEX)}
+    ${citizens('Functions', definitions(of((module) => module.functions)), INDEX)}
+    ${citizens('Conditions', of((module) => module.conditions).map((one) => indexed('definitions', conditionShown(one, wiki.refs), one)), INDEX)}`;
   return { id: 'definitions', kind: 'Formal definitions', title: 'Formal definitions', said: lead, body };
 }
 
 function typesPage(wiki: Wiki): Page {
-  const types = wiki.areas.flatMap((area) => area.types).sort((a, b) => a.name.localeCompare(b.name));
+  const types = wiki.modules.flatMap((module) => module.types).sort((a, b) => a.name.localeCompare(b.name));
   const of = (kind: TypeKind): Shown[] => types.filter((one) => (wiki.typeKinds.get(one.name) ?? 'data') === kind).map((one) => indexed('types', typeShown(one, wiki.refs), one));
-  const lead = 'An index of the data, as the areas declare it in their types.elo, each with what it means: what a state tells, what an operation exchanges, and other data. Each is at home in its area: its name leads there.';
+  const lead = 'An index of the data, as the modules declare it in their types.elo, each with what it means: what a state tells, what an operation exchanges, and other data. Each is at home in its module: its name leads there.';
   const body = `<h1>Types</h1><p class="lead">${esc(lead)}</p>
     ${citizens('State types', of('state'), INDEX)}
     ${citizens('Message types', of('message'), INDEX)}
@@ -159,14 +169,16 @@ function typesPage(wiki: Wiki): Page {
   return { id: 'types', kind: 'Types', title: 'Types', said: lead, body };
 }
 
+/** The state, whole: an index of what every module keeps. Each state is at home in its module, and what observes it is here too. */
 function statePage(wiki: Wiki): Page {
-  const typed = (type?: string): string => (type ? ` → ${link(`#${idOf('type', type)}`, type)}` : '');
-  const told = ({ web }: StateVariable): string[] => (web ? [`${mono(`GET ${web.path}`)}${typed(web.type)}${web.member ? mono(`.${web.member.join('.')}`) : ''}`, ...(web.one ? [`${mono(`GET ${web.one.path}`)}${typed(web.one.type)}`] : [])] : []);
-  const kept = ({ db }: StateVariable): string[] => (db ? [`<span class="m">db</span> ${mono(db.table)} <span class="m">by</span> ${esc(db.key.join(', '))}${db.attributes.length ? `<span class="m">:</span> ${esc(db.attributes.map((column) => (db.named?.[column] ? `${column} as ${db.named[column]}` : column)).join(', '))}` : ''}`] : []);
-  const named = (one: StateVariable): string => `${mono(one.name)}${one.item ? `<br>${mono(`${one.item.name}(${one.item.key.join(', ')})`)}` : ''}`;
-  const state = wiki.state.map((one): Shown => ({ id: idOf('state', one.name), source: one.source, name: named(one), description: said(one.description), more: [[...told(one), ...kept(one)].join('<br>')] }));
-  const how = 'What the system keeps, as state variables: a collection is named whole, and one item at a time by its key. Each says what observes it, the route that tells it through the front door and the table that shows it behind (read as db.<state>), ';
-  return homePage(wiki, 'state', 'state', 'State', how, citizens('State', state, { columns: ['State', '', 'Observed by'], widths: ['12%', '26%', '62%'] }));
+  const state = wiki.state.map((one): Shown => {
+    const shown = stateShown(one);
+    return listed('state', shown.id ?? '', shown, `<a class="mono" href="#${esc(shown.id ?? '')}">${esc(one.name)}</a>${one.item ? `<br>${mono(`${one.item.name}(${one.item.key.join(', ')})`)}` : ''}`, [...(shown.more ?? []), link(`#${idOf('module', one.module)}`, moduleTitle(one.module))]);
+  });
+  const lead = 'An index of what the system keeps, as state variables: a collection is named whole, and one item at a time by its key. Each says what observes it, the route that tells it through the front door and the table that shows it behind (read as db.<state>). Each is at home in the module that keeps it: its name leads there.';
+  const body = `<h1>State</h1><p class="lead">${esc(lead)}</p>
+    ${citizens('State', state, { columns: ['State', '', 'Observed by', 'Module'], widths: ['12%', '26%', '50%', '12%'] })}`;
+  return { id: 'state', kind: 'State', title: 'State', said: lead, body };
 }
 
 function worldPage(wiki: Wiki): Page {
@@ -183,6 +195,6 @@ function backgroundsPage(wiki: Wiki): Page {
 
 /** The pages of the specification, in the order the navigation shows them. */
 export function specPagesOf(wiki: Wiki): Page[] {
-  const around = { types: new Map(wiki.areas.flatMap((area) => area.types).map((one) => [one.name, one])), conditions: wiki.areas.flatMap((area) => area.conditions), state: wiki.state, refs: wiki.refs };
-  return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), dependenciesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
+  const around = { types: new Map(wiki.modules.flatMap((module) => module.types).map((one) => [one.name, one])), conditions: wiki.modules.flatMap((module) => module.conditions), state: wiki.state, refs: wiki.refs };
+  return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.modules.map((module) => modulePage(module, wiki)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), dependenciesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
 }

@@ -79,7 +79,7 @@ test('what a case did is told with nothing of the world in it: where each call w
 
 test('a run is told its page without it too: the call, the answer, what did not hold in the suite\'s own words, and every line of the log, where what was seen is', () => {
   const kase = { kind: 'example' as const, name: 'CloseAccount/examples/1', description: 'a member closes their account', given: { seed: 'test/base', actor: 'member' }, input: null, then: { status: 200 }, and: [], generated: false };
-  const operation = { name: 'CloseAccount', description: 'Closes.', file: 'access/operations/CloseAccount.yml', area: 'access', agent: 'Member', observes: false, reach: { monitors: [], controls: [], said: { monitors: false, controls: false } }, entry: { method: 'POST' as const, path: '/api/accounts/:email/close' }, clauses: [], cases: [kase] };
+  const operation = { name: 'CloseAccount', description: 'Closes.', file: 'access/operations/CloseAccount.yml', module: 'access', agent: 'Member', observes: false, reach: { monitors: [], controls: [], said: { monitors: false, controls: false } }, entry: { method: 'POST' as const, path: '/api/accounts/:email/close' }, clauses: [], cases: [kase] };
   const found = [{ says: 'answered 200 where 204 is said', saw: '"closed for milo@x.example"' }, { says: 'it is not refused as fr' }];
   const ran = ranOf(operation, outcomeOf(kase, found, 1500, wire), 'fast', secrets);
   assert.deepEqual({ ...ran, log: [] }, {

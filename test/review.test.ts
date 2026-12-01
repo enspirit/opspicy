@@ -14,7 +14,7 @@ interface Item {
   where: string;
   title: string;
   operation: string;
-  area: string;
+  module: string;
   source: string;
   quote: string;
   formaldef: string;
@@ -68,7 +68,7 @@ Each note names its item three ways: \`ref\` is its anchor in explorer.html,
 - ref: \`clause-CreateBoard-ReqPre-2\`
 - kind: clause (ReqPre 2)
 - operation: \`CreateBoard\`
-- area: \`boards\`
+- module: \`boards\`
 - source: \`boards/operations/CreateBoard.yml:14\`
 - quote: "it has a name"
 - formaldef: \`!isBlank(input.name | '')\`
@@ -79,7 +79,7 @@ Why only blank? What about a name of 300 characters?
 
 - ref: \`type-Board\`
 - kind: type
-- area: \`boards\`
+- module: \`boards\`
 - source: \`boards/types.elo:8\`
 - quote: "A board as a member sees it: whether they manage it, how many emails it shows them."
 - formaldef:
@@ -100,10 +100,10 @@ test('the review file has the shape its readers were promised, byte for byte', (
 
 test('an item is told from the entry the index has of it: a sentence by what it says and where it stands, a name by its description', () => {
   const of = (entry: Entry, source?: string): Partial<Item> => Object.fromEntries(Object.entries(markdown.itemOf(entry, source)).filter(([, value]) => value));
-  assert.deepEqual(of(CLAUSE, 'boards/operations/CreateBoard.yml:14'), { ref: 'clause-CreateBoard-ReqPre-2', kind: 'clause', where: 'ReqPre 2', title: 'CreateBoard · ReqPre 2', operation: 'CreateBoard', area: 'boards', source: 'boards/operations/CreateBoard.yml:14', quote: 'it has a name', formaldef: "!isBlank(input.name | '')" });
-  assert.deepEqual(of({ h: 'case-CreateBoard-ReqPre-1-violated', k: 'Case', n: 'called as visitor', x: '', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample, from a condition' }), { ref: 'case-CreateBoard-ReqPre-1-violated', kind: 'case', where: 'counterexample, from a condition', title: 'CreateBoard · counterexample, from a condition', operation: 'CreateBoard', area: 'boards', quote: 'called as visitor' });
-  assert.deepEqual(of({ h: 'condition-boards-conditions-2', k: 'Condition', n: 'only an administrator makes it shared', x: 'boards/conditions/2', c: '!input.shared || administrator', ctx: 'Boards', a: 'boards', w: 'boards/conditions/2' }), { ref: 'condition-boards-conditions-2', kind: 'condition', where: 'boards/conditions/2', title: 'boards/conditions/2', area: 'boards', quote: 'only an administrator makes it shared', formaldef: '!input.shared || administrator' });
-  assert.deepEqual(of({ h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: 'A member makes a board. POST /api/boards', c: '', ctx: '', a: 'boards', q: 'A member makes\n  a board.' }, 'boards/operations/CreateBoard.yml:1'), { ref: 'op-CreateBoard', kind: 'operation', title: 'CreateBoard', area: 'boards', source: 'boards/operations/CreateBoard.yml:1', quote: 'A member makes a board.' });
+  assert.deepEqual(of(CLAUSE, 'boards/operations/CreateBoard.yml:14'), { ref: 'clause-CreateBoard-ReqPre-2', kind: 'clause', where: 'ReqPre 2', title: 'CreateBoard · ReqPre 2', operation: 'CreateBoard', module: 'boards', source: 'boards/operations/CreateBoard.yml:14', quote: 'it has a name', formaldef: "!isBlank(input.name | '')" });
+  assert.deepEqual(of({ h: 'case-CreateBoard-ReqPre-1-violated', k: 'Case', n: 'called as visitor', x: '', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample, from a condition' }), { ref: 'case-CreateBoard-ReqPre-1-violated', kind: 'case', where: 'counterexample, from a condition', title: 'CreateBoard · counterexample, from a condition', operation: 'CreateBoard', module: 'boards', quote: 'called as visitor' });
+  assert.deepEqual(of({ h: 'condition-boards-conditions-2', k: 'Condition', n: 'only an administrator makes it shared', x: 'boards/conditions/2', c: '!input.shared || administrator', ctx: 'Boards', a: 'boards', w: 'boards/conditions/2' }), { ref: 'condition-boards-conditions-2', kind: 'condition', where: 'boards/conditions/2', title: 'boards/conditions/2', module: 'boards', quote: 'only an administrator makes it shared', formaldef: '!input.shared || administrator' });
+  assert.deepEqual(of({ h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: 'A member makes a board. POST /api/boards', c: '', ctx: '', a: 'boards', q: 'A member makes\n  a board.' }, 'boards/operations/CreateBoard.yml:1'), { ref: 'op-CreateBoard', kind: 'operation', title: 'CreateBoard', module: 'boards', source: 'boards/operations/CreateBoard.yml:1', quote: 'A member makes a board.' });
   assert.deepEqual(of({ h: 'words', k: 'Words', n: 'Words', x: 'What the sentences are written with.', c: '', ctx: '' }), { ref: 'words', kind: 'words', title: 'Words' });
 });
 
@@ -153,7 +153,7 @@ test('a note whose item the specification no longer has is still told, last, as 
   const review = markdown.reviewOf({ meta: META, exported: EXPORTED, notes: [{ ...issue, gone: true }, question] });
   assert.match(review, /^- notes: 2 \(1 question, 1 issue\)$/m);
   assert.ok(review.indexOf('## 1. question · CreateBoard · ReqPre 2') < review.indexOf('## No longer in the specification'));
-  assert.match(review, /\n## No longer in the specification\n\nThe specification this explorer was written from has none of these items any more\. Each is told\nas it was when its note was taken\.\n\n### 2\. issue · Board\n\n- ref: `type-Board`\n- kind: type\n- area: `boards`\n- source: `boards\/types\.elo:8`\n/);
+  assert.match(review, /\n## No longer in the specification\n\nThe specification this explorer was written from has none of these items any more\. Each is told\nas it was when its note was taken\.\n\n### 2\. issue · Board\n\n- ref: `type-Board`\n- kind: type\n- module: `boards`\n- source: `boards\/types\.elo:8`\n/);
   assert.match(review, /`count` is not said to be the count for who looks\.\n$/);
   assert.doesNotMatch(markdown.reviewOf({ meta: META, exported: EXPORTED, notes: [question] }), /No longer/);
 });
@@ -167,7 +167,7 @@ test('what the browser gives back is read as notes: a kind there is, a text that
     a: { kind: 'question', text: 'Why?', item },
     b: { kind: 'comment', text: 'No kind such as this.' },
     h: { kind: 'issue', text: 'Its item is no record.' },
-    i: { kind: 'comment', text: 'Half an item.', item: { ref: 'x', kind: '', where: '', title: '', operation: '', area: '', source: '', quote: '', formaldef: '' } },
+    i: { kind: 'comment', text: 'Half an item.', item: { ref: 'x', kind: '', where: '', title: '', operation: '', module: '', source: '', quote: '', formaldef: '' } },
   });
   assert.deepEqual([null, undefined, 'notes', 3, [1], true].map(markdown.notesKept), [{}, {}, {}, {}, {}, {}]);
 });
@@ -208,7 +208,7 @@ test('a note cannot be taken for the structure of the file: one with a line that
     const review = markdown.reviewOf({ meta: META, exported: EXPORTED, notes: [{ ...question, text }, issue] });
     const sections = sectionsOf(review);
     assert.equal(sections.length, 2, text);
-    assert.deepEqual(sections.map(keysOf), [['ref', 'kind', 'operation', 'area', 'source', 'quote', 'formaldef'], ['ref', 'kind', 'area', 'source', 'quote', 'formaldef']], text);
+    assert.deepEqual(sections.map(keysOf), [['ref', 'kind', 'operation', 'module', 'source', 'quote', 'formaldef'], ['ref', 'kind', 'module', 'source', 'quote', 'formaldef']], text);
     const told = sections[0]!.split('\n\n').slice(2).join('\n\n').trimEnd().split('\n');
     assert.ok(told.every((line) => line === '>' || line.startsWith('> ')), text);
     assert.equal(told.map((line) => line.replace(/^> ?/, '')).join('\n'), text, 'with "> " taken off each line, it is the note as typed');
@@ -222,11 +222,11 @@ test('a quote, a name and a formaldef cannot close what holds them: a backslash 
   assert.match(told({ quote: 'two\n## 3. lines' }), /\n- quote: "two ## 3\. lines"\n/);
   assert.match(told({ formaldef: 'a == `b`' }), /\n- formaldef: `` a == `b` ``\n/);
   assert.match(told({ formaldef: 'x ``` y' }), /\n- formaldef: ````x ``` y````\n/);
-  assert.match(told({ source: 'boards/a`b.yml:3', operation: 'Create\n## Board' }), /\n- operation: `Create ## Board`\n- area: `boards`\n- source: ``boards\/a`b.yml:3``\n/);
+  assert.match(told({ source: 'boards/a`b.yml:3', operation: 'Create\n## Board' }), /\n- operation: `Create ## Board`\n- module: `boards`\n- source: ``boards\/a`b.yml:3``\n/);
   const block = told({ formaldef: 'let\n```\n## 9. issue · Forged\n- ref: `x`\nin 1' });
   assert.match(block, /\n- formaldef:\n\n  ````elo\n  let\n  ```\n  ## 9\. issue · Forged\n  - ref: `x`\n  in 1\n  ````\n\nTold\.\n/);
   for (const review of [block, told({ title: 'A\n## 7. title' }), told({ kind: 'clause\n- ref: `forged`', where: 'ReqPre 2\n\n## 8. x' })]) {
     assert.equal(sectionsOf(review).length, 2);
-    assert.deepEqual(keysOf(sectionsOf(review)[1]!), ['ref', 'kind', 'area', 'source', 'quote', 'formaldef']);
+    assert.deepEqual(keysOf(sectionsOf(review)[1]!), ['ref', 'kind', 'module', 'source', 'quote', 'formaldef']);
   }
 });

@@ -9,8 +9,7 @@ import { SAID, state } from './said.ts';
 
 const { model } = modelOf({
   ...SAID,
-  state: { state: [state('me', 'GET /api/me')] },
-  words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: '_.before.me != null', violated: 'as visitor -> 401 auth.signedOut' }] }],
+  words: [{ module: 'shared', state: [state('me', 'GET /api/me')], conditions: [{ description: 'the requester is signed in', formaldef: '_.before.me != null', violated: 'as visitor -> 401 auth.signedOut' }] }],
 });
 
 const WRITTEN = {
@@ -27,7 +26,7 @@ const WRITTEN = {
 test('a clause takes its formaldef from where it is written, from a condition several operations share, or from nowhere', () => {
   const { operation, problems } = operationOf('boards/operations/CreateBoard.yml', WRITTEN, model);
   assert.deepEqual(problems, []);
-  assert.deepEqual([operation.name, operation.description, operation.area, operation.agent], ['CreateBoard', 'A member makes a board.', 'boards', 'Member']);
+  assert.deepEqual([operation.name, operation.description, operation.module, operation.agent], ['CreateBoard', 'A member makes a board.', 'boards', 'Member']);
   assert.deepEqual(operation.clauses.map((clause) => [clause.kind, clause.from, clause.formaldef]), [
     ['ReqPre', 'shared', '_.before.me != null'],
     ['ReqPre', 'here', '!isBlank(_.input.name)'],

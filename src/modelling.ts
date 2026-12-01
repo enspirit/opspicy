@@ -1,6 +1,6 @@
 // What a suite says apart from its operations, as it is written (YAML, already parsed), becomes
-// its model: the areas, the agents, the Backgrounds, the state, the world, and the words of each
-// area. Pure: what cannot be read is told as a problem, and never guessed.
+// its model: the modules, in the order the system lists them, the agents, the Backgrounds, the
+// world, and what each module says: its state and its words. Pure: what cannot be read is told as a problem, and never guessed.
 import { citizenOf, list, record, text } from './citizens.ts';
 import { placeOf } from './lines.ts';
 import type { Lines, Place } from './lines.ts';
@@ -10,22 +10,20 @@ import { itemObservedOf, observedOf, signatureOf } from './notation.ts';
 import { named } from './suite.ts';
 import type { Actor, Agent, Citizen, Home, Model, ShownByDatabase, StateVariable, System, ToldByWeb } from './suite.ts';
 import { conditionsOf, definitionsOf, typesOf } from './words.ts';
-import type { AreaSaid } from './words.ts';
+import type { ModuleSaid } from './words.ts';
 
 type Problems = string[];
 
-/** What a suite says apart from its operations, as it is written: in the files of its specification, and by area. */
+/** What a suite says apart from its operations, as it is written: in the files of its specification, and by module. */
 export interface Said {
   system?: unknown;
-  areas?: unknown;
   agents?: unknown;
   backgrounds?: unknown;
-  state?: unknown;
   world?: unknown;
   /** Where each of those files says what, by its name without `.yml`. */
   lines?: Partial<Record<Home, Lines>>;
-  /** What each directory of the specification says, what every area says first. */
-  words?: AreaSaid[];
+  /** What each directory of the specification says: a module each, in any order. */
+  words?: ModuleSaid[];
 }
 
 const under = (where: string, problems: Problems): Problems => problems.map((problem) => `${where}: ${problem}`);
@@ -117,7 +115,7 @@ function dbOf(name: string, item: StateVariable['item'], written: unknown, probl
   return mine.length ? undefined : shown;
 }
 
-function stateOf(item: Written, problems: Problems): StateVariable {
+function stateOf(item: Written, module: string, problems: Problems): StateVariable {
   const { name, description, source, raw } = item;
   if (RESERVED.includes(name)) problems.push(`state "${name}": the name is taken by the suite`);
   if ('formaldef' in raw) problems.push(`state "${name}": its route is said as "web", no longer as "formaldef": ${EARLIER}`);
@@ -125,31 +123,34 @@ function stateOf(item: Written, problems: Problems): StateVariable {
   const { web, formaldef } = webOf(name, its, raw.web, problems);
   const db = dbOf(name, its, raw.db, problems);
   if (raw.web === undefined && raw.db === undefined && !('formaldef' in raw)) problems.push(`state "${name}" says what observes it: "web", the route that tells it, or "db", the table that shows it`);
-  return { name, description, source, ...(formaldef ? { formaldef } : {}), ...(its ? { item: its } : {}), ...(web ? { web } : {}), ...(db ? { db } : {}) };
+  return { name, description, source, module, ...(formaldef ? { formaldef } : {}), ...(its ? { item: its } : {}), ...(web ? { web } : {}), ...(db ? { db } : {}) };
 }
 
-/** The names the state gives: each variable and each item, once. */
+/** The names the state gives, whichever module says them: each variable and each item, once. */
 function twiceNamed(state: StateVariable[]): Problems {
   const names = state.map((one) => one.name);
-  return state.flatMap((one) => {
+  const twice = [...new Set(names.filter((name, at) => names.indexOf(name) !== at))].map((name) => `state "${name}" is said twice: by ${state.filter((one) => one.name === name).map((one) => `${one.module}/state.yml`).join(' and ')}`);
+  const items = state.flatMap((one) => {
     const item = one.item?.name;
     if (!item) return [];
-    if (names.includes(item)) return [`state "${one.name}": its item is called "${item}", which is a state`];
-    return state.find((other) => other.item?.name === item) !== one ? [`state "${one.name}": its item is called "${item}", as the item of another state is`] : [];
+    if (names.includes(item)) return [`${one.module}/state.yml: state "${one.name}": its item is called "${item}", which is a state`];
+    return state.find((other) => other.item?.name === item) !== one ? [`${one.module}/state.yml: state "${one.name}": its item is called "${item}", as the item of another state is`] : [];
   });
+  return [...twice, ...items];
 }
 
-/** What is observed, from `state.yml`: the state variables, each with what observes it. */
-function observedIn(written: unknown, problems: Problems, place: Place): Pick<Model, 'state'> & { description?: string } {
-  const raw = record(written);
-  for (const key of Object.keys(raw)) {
-    if (key === 'relations') problems.push(`"relations" is no longer a list of its own: what the database shows is a state, which says its table as "db": ${EARLIER}`);
-    else if (!['description', 'state'].includes(key)) problems.push(`"${key}" is not something it says (description, state)`);
-  }
-  const description = describedBy(raw.description, problems);
-  const state = listed('state', raw.state, problems, (at) => place('state', at), { also: ['item', 'web', 'db', 'formaldef'] }).map((item) => stateOf(item, problems));
-  problems.push(...twiceNamed(state));
-  return { ...(description ? { description } : {}), state };
+/** What is observed: the state variables each module keeps, from its `state.yml`, a list of them, each with what observes it. */
+function statesOf(modules: ModuleSaid[], problems: Problems): StateVariable[] {
+  const all = modules.flatMap((said) => {
+    const mine: Problems = [];
+    const place = placeOf(`${said.module}/state.yml`, said.lines?.state);
+    if (said.state !== undefined && said.state !== null && !Array.isArray(said.state)) mine.push(Object.keys(record(said.state)).some((key) => ['state', 'relations', 'description'].includes(key)) ? `it is a list of the states the module keeps: a map, of its "description" and its "state", was the form of opspicy 0.6, which \`opspicy upgrade\` rewrites` : 'expected a list, of each state with its name and its description');
+    const found = listed('state', list(said.state), mine, (at) => place(at), { also: ['item', 'web', 'db', 'formaldef'] }).map((item) => stateOf(item, said.module, mine));
+    problems.push(...under(`${said.module}/state.yml`, mine));
+    return found;
+  });
+  problems.push(...twiceNamed(all));
+  return all;
 }
 
 function actorOf({ name, description, source, raw }: Written, agents: Agent[], problems: Problems): Actor {
@@ -192,11 +193,11 @@ function sectionOf(written: unknown, key: string, problems: Problems): { descrip
   return { ...(description ? { description } : {}), list: raw[key] };
 }
 
-/** What the specified system is called and is, from `system.yml`. */
-function systemOf(written: unknown, problems: Problems, place: Place): { system: System; description?: string } {
-  if (written !== undefined && written !== null && (typeof written !== 'object' || Array.isArray(written))) problems.push('it says the "name" of the system, and its "description"');
+/** What the specified system is called and is, and the modules it is made of, in the order they are read: from `system.yml`. */
+function systemOf(written: unknown, problems: Problems, place: Place): { system: System; description?: string; modules: Citizen[] } {
+  if (written !== undefined && written !== null && (typeof written !== 'object' || Array.isArray(written))) problems.push('it says the "name" of the system, its "description", and its "modules"');
   const raw = record(written);
-  for (const key of Object.keys(raw)) if (!['name', 'description'].includes(key)) problems.push(`"${key}" is not something it says (name, description)`);
+  for (const key of Object.keys(raw)) if (!['name', 'description', 'modules'].includes(key)) problems.push(`"${key}" is not something it says (name, description, modules)`);
   const system: System = {};
   if (raw.name !== undefined && raw.name !== null) {
     if (typeof raw.name === 'string' && raw.name.trim()) system.name = raw.name.trim();
@@ -204,41 +205,49 @@ function systemOf(written: unknown, problems: Problems, place: Place): { system:
   }
   if (Object.keys(raw).length) system.source = place();
   const description = describedBy(raw.description, problems);
-  return { system, ...(description ? { description } : {}) };
+  const modules = plain(raw.modules, 'module', problems, (...path) => place('modules', ...path));
+  return { system, ...(description ? { description } : {}), modules };
 }
 
-/** Every directory of the specification is an area that `areas.yml` describes, and nothing else is one. */
-function unplaced(areas: Citizen[], words: AreaSaid[]): Problems {
-  const directories = words.map((said) => said.area);
+/** Every directory of the specification is a module that `system.yml` lists, and nothing else is one. */
+function unplaced(modules: Citizen[], words: ModuleSaid[]): Problems {
+  const directories = words.map((said) => said.module);
   return [
-    ...directories.filter((directory) => !named(areas, directory)).map((directory) => `${directory}/ is not an area it describes`),
-    ...areas.filter((area) => !directories.includes(area.name)).map((area) => `area "${area.name}" has no directory in the specification`),
+    ...directories.filter((directory) => !named(modules, directory)).map((directory) => `${directory}/ is not a module it lists, under "modules"`),
+    ...modules.filter((module) => !directories.includes(module.name)).map((module) => `module "${module.name}" has no directory in the specification`),
   ];
+}
+
+/**
+ * What the directories say, in the order of the modules: that of `system.yml`. A directory it does
+ * not list is told, and read after those it lists, by name.
+ */
+export function inOrder(words: ModuleSaid[], modules: Citizen[]): ModuleSaid[] {
+  const at = (said: ModuleSaid): number => modules.findIndex((one) => one.name === said.module);
+  return [...words.filter((said) => at(said) >= 0).sort((a, b) => at(a) - at(b)), ...words.filter((said) => at(said) < 0).sort((a, b) => a.module.localeCompare(b.module))];
 }
 
 /** The model of a suite, from what it says. */
 export function modelOf(said: Said): { model: Model; problems: Problems } {
-  const [inSystem, inAreas, inAgents, inBackgrounds, inState, inWorld, inWords]: Problems[] = [[], [], [], [], [], [], []];
-  const words = said.words ?? [];
+  const [inSystem, inAgents, inBackgrounds, inWorld, inWords]: Problems[] = [[], [], [], [], []];
   const at = (file: Home): Place => placeOf(`${file}.yml`, said.lines?.[file]);
   /** Where an item of the list of a file is: under the key the file says it by. */
   const within = (file: Home, key: string): Place => (...path) => at(file)(key, ...path);
-  const { system, description: ofSystem } = systemOf(said.system, inSystem, at('system'));
-  const areasFile = sectionOf(said.areas, 'areas', inAreas);
-  const areas = plain(areasFile.list, 'area', inAreas, within('areas', 'areas'));
-  inAreas.push(...unplaced(areas, words));
+  const { system, description: ofSystem, modules } = systemOf(said.system, inSystem, at('system'));
+  inSystem.push(...unplaced(modules, said.words ?? []));
+  const words = inOrder(said.words ?? [], modules);
   const agentsFile = sectionOf(said.agents, 'agents', inAgents);
   const agents = agentsOf(agentsFile.list, inAgents, within('agents', 'agents'));
   const backgroundsFile = sectionOf(said.backgrounds, 'backgrounds', inBackgrounds);
   const backgrounds = plain(backgroundsFile.list, 'background', inBackgrounds, within('backgrounds', 'backgrounds'));
-  const { description: ofState, ...observed } = observedIn(said.state, inState, at('state'));
+  const state = statesOf(words, inWords);
   const { description: ofWorld, ...known } = knownIn(said.world, agents, inWorld, at('world'));
   const conditions = conditionsOf(words, inWords);
-  const definitions = definitionsOf(words, observed.state.flatMap((one) => [one.name, ...(one.item ? [one.item.name] : [])]), inWords);
-  const types = words.flatMap((one) => typesOf(one.types ?? '', one.area, inWords));
+  const definitions = definitionsOf(words, state.flatMap((one) => [one.name, ...(one.item ? [one.item.name] : [])]), inWords);
+  const types = words.flatMap((one) => typesOf(one.types ?? '', one.module, inWords));
   for (const condition of conditions) if (condition.violated && !named(known.actors, condition.violated.actor)) inWords.push(`condition "${condition.description}": nobody is called "${condition.violated.actor}" in the world`);
-  const texts = { system: ofSystem, areas: areasFile.description, agents: agentsFile.description, backgrounds: backgroundsFile.description, state: ofState, world: ofWorld };
+  const texts = { system: ofSystem, agents: agentsFile.description, backgrounds: backgroundsFile.description, world: ofWorld };
   const descriptions = Object.fromEntries(Object.entries(texts).filter(([, text]) => text)) as Model['descriptions'];
-  const problems = [...under('system.yml', inSystem), ...under('areas.yml', inAreas), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('state.yml', inState), ...under('world.yml', inWorld), ...inWords];
-  return { model: { system, descriptions, areas, agents, backgrounds, ...known, ...observed, definitions, conditions, types }, problems };
+  const problems = [...under('system.yml', inSystem), ...under('agents.yml', inAgents), ...under('backgrounds.yml', inBackgrounds), ...under('world.yml', inWorld), ...inWords];
+  return { model: { system, descriptions, modules, agents, backgrounds, ...known, state, definitions, conditions, types }, problems };
 }

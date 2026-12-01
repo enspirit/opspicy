@@ -11,7 +11,7 @@ import { readByCase } from '../src/reach.ts';
 import { operationOf } from '../src/reading.ts';
 import { browser } from '../src/world.ts';
 import type { Called } from '../src/world.ts';
-import { SAID, state } from './said.ts';
+import { SAID, kept, keeping, state } from './said.ts';
 import { boardKeeper } from './system.ts';
 
 const boards = { name: 'boards' };
@@ -27,14 +27,12 @@ test('a route of the state that fails told nothing: the state could not be obser
 
 const { model, problems } = modelOf({
   ...SAID,
-  state: {
-    state: [
+  ...keeping([
       state('me', 'GET /api/me'),
       { name: 'boards', description: 'The boards.', item: 'board(id)', web: { boards: 'GET /api/boards', 'board(id)': 'GET /api/boards/:id' }, db: { table: 'boards', key: ['board_id'], attributes: ['name'] } },
       state('cards', 'GET /api/cards', { item: 'card(id)' }),
       { name: 'shares', description: 'Who sees which board.', item: 'share(board, member)', db: { table: 'shares', attributes: ['since'] } },
-    ],
-  },
+  ]),
 });
 
 /** An operation that says these clauses; what its cases read, and what a fast run is given of it. */
@@ -112,7 +110,7 @@ test('the front door tells a variable whole by its route, and its items alone by
 test('two states one route tells are asked of it once, each the member of what it tells that the state is', async () => {
   const calls: string[] = [];
   const told = { call: async (_method: string, path: string) => (calls.push(path), { status: 200, body: { emails: [{ id: 1 }], counts: { todo: 1 } } }), header: () => {}, cookie: () => {} };
-  const { model: two } = modelOf({ state: { state: [state('emails', 'GET /api/emails -> Box.emails', { item: 'email(id)' }), state('counts', 'GET /api/emails -> Box.counts'), state('gone', 'GET /api/emails -> Box.nothing.at.all')] } });
+  const { model: two } = modelOf({ words: [kept([state('emails', 'GET /api/emails -> Box.emails', { item: 'email(id)' }), state('counts', 'GET /api/emails -> Box.counts'), state('gone', 'GET /api/emails -> Box.nothing.at.all')])] });
   const seen = await throughTheFrontDoor(told, two.state, { emails: 'whole', counts: 'whole', gone: 'whole' });
   assert.deepEqual([seen, calls], [{ emails: [{ id: 1 }], counts: { todo: 1 }, gone: null }, ['/api/emails']]);
 });

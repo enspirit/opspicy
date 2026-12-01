@@ -120,7 +120,7 @@ node example/training.ts                                        # http://127.0.0
 | --- | --- |
 | `/` | Leads to the page that explains, `/app/about`, which leads to the three below. |
 | `/app/` | The splitter and its page: the app as a user has it, and `/app/#analyst` with what an analyst reads beside it. Each operation there leads to its page of the specification. |
-| `/spec/` | The explorer of the suite, served with its API. Its Tests page runs every case, of the suite or of one area, and tells each as it is run. |
+| `/spec/` | The explorer of the suite, served with its API. Its Tests page runs every case, of the suite or of one module, and tells each as it is run. |
 
 The cases are run against a splitter of their own, which nothing else reaches: a run begins by putting the system back in a seed, and whoever is learning in the app would lose what they did at the first case. That splitter has its fault, since a run is there to find something; `SPLITTER_FAULT=no` starts it without. What is at the address only passes each request on to the server its path names ([`example/training.ts`](example/training.ts)): the splitter and the explorer are what they are alone.
 
@@ -144,7 +144,7 @@ Nothing is instrumented: a precondition is never *made* to hold. A case chooses 
 | **complete** | Every clause that has a formaldef, `(+)` included. | [What each case reads](doc/derived.md#what-a-case-observes), by every mechanism it reads it through: the front door, as who calls and as whoever looks on, and the database. |
 | **fast** (`--fast`) | What must hold: every clause but those marked `(+)`, which it tells. | Through the front door alone, [what each case reads](doc/derived.md#what-a-case-observes), as narrowly as it is named: an item by the route that tells it alone, where the state says one. What the configuration's `atRest` asks of the database is still asked. |
 
-The fast run is the system as a black box: it passes whatever the schema is, so it is the one that must stay as it is when the system is rebuilt inside. It is as long as what its cases touch, and not as the system is large: an operation that reads one item, `board(input.id).name`, has its cases ask for that board, not for every board. A clause that reads the database is checked in the complete run only, and [says so](doc/suite.md#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it).
+The fast run is the system as a black box: it passes whatever the schema is, so it is the one that must stay as it is when the system is rebuilt inside. It is as long as what its cases touch, and not as the system is large: an operation that reads one item, `board(input.id).name`, has its cases ask for that board, not for every board. A clause that reads the database is checked in the complete run only, and [says so](doc/suite.md#an-operation-specificationmoduleoperationsoperationyml-and-an-observation-beside-it).
 
 ## Public interface
 
@@ -203,16 +203,16 @@ A system that stops answering during the run is not that: each case then could n
 
 | Tag | Is |
 | --- | --- |
-| `0.6.0` | The version tagged `v0.6.0`: the image of that commit, as it was tested. Name one of these. |
+| `0.7.0` | The version tagged `v0.7.0`: the image of that commit, as it was tested. Name one of these. |
 | `latest`, `sha-<commit>` | The main branch, and one commit of it. |
 
 **As a tool**, on a suite that is mounted:
 
 ```sh
-docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.6.0 opspicy --check
-docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.6.0 tsc -p .          # type-checks its config.ts
-docker run --rm -v "$PWD":/suite enspirit/opspicy:0.6.0 opspicy explorer --out=explorer.html
-docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy:0.6.0 opspicy serve --host=0.0.0.0
+docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.7.0 opspicy --check
+docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.7.0 tsc -p .          # type-checks its config.ts
+docker run --rm -v "$PWD":/suite enspirit/opspicy:0.7.0 opspicy explorer --out=explorer.html
+docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy:0.7.0 opspicy serve --host=0.0.0.0
 ```
 
 The last one is read-only: `--api` is offered on the machine the server runs on, which a container is not.
@@ -220,7 +220,7 @@ The last one is read-only: `--api` is offered on the machine the server runs on,
 **As the base of a suite's image**, where the system is reached: on the network of its stack, say.
 
 ```dockerfile
-FROM enspirit/opspicy:0.6.0
+FROM enspirit/opspicy:0.7.0
 COPY . /suite
 CMD ["tail", "-f", "/dev/null"]   # it sleeps, and `opspicy` is run in it
 ```
@@ -229,25 +229,23 @@ A suite's `config.ts` imports its type from where the image has it, `/opt/opspic
 
 ### A suite
 
-A directory: a `config.ts`, which says how the suite meets the system, and a `specification/`, which says everything else, by area.
+A directory: a `config.ts`, which says how the suite meets the system, and a `specification/`, which says everything else, by module.
 
 ```
 config.ts
 specification/
-  system.yml  agents.yml  state.yml                              the system
-  areas.yml   and a directory per area, below                    the specification
+  system.yml  agents.yml                                         the system, and its modules, in order
   world.yml   backgrounds.yml                                    testing
-  _shared/        predicates.yml  functions.yml  conditions.yml  types.elo
-  <area>/         predicates.yml  functions.yml  conditions.yml  types.elo
-    operations/<Operation>.yml
+  <module>/   state.yml  predicates.yml  functions.yml  conditions.yml  types.elo
+    operations/<Operation>.yml                                   the specification
     observations/<Observation>.yml
 ```
 
-Everything it says is a **citizen**: a name, a description, and for some a formaldef. **[`doc/suite.md`](doc/suite.md) is the reference**: [the metamodel](doc/suite.md#the-metamodel-citizens), [an operation's file](doc/suite.md#an-operation-specificationareaoperationsoperationyml-and-an-observation-beside-it), [what a formaldef reads](doc/suite.md#a-formaldef), [the files at the root, one section each](doc/suite.md#the-files-at-the-root-one-file-one-section), [what an area says](doc/suite.md#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo), and [the configuration](doc/suite.md#the-configuration-configts).
+Everything it says is a **citizen**: a name, a description, and for some a formaldef. **[`doc/suite.md`](doc/suite.md) is the reference**: [the metamodel](doc/suite.md#the-metamodel-citizens), [an operation's file](doc/suite.md#an-operation-specificationmoduleoperationsoperationyml-and-an-observation-beside-it), [what a formaldef reads](doc/suite.md#a-formaldef), [the files at the root, one section each](doc/suite.md#the-files-at-the-root-one-file-one-section), [what a module says](doc/suite.md#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo), and [the configuration](doc/suite.md#the-configuration-configts).
 
 ### The explorer
 
-A wiki of a suite, as one HTML document that fetches nothing: the specification, and the last run of each operation when there is a report of one. A reader searches it, opens a formaldef at a click, follows a name in Elo to the citizen it names, takes notes that become one review file, and, where the document is served with `--api`, runs one case, every case of the suite or of an area with each told as it is run, or calls an operation by hand.
+A wiki of a suite, as one HTML document that fetches nothing: the specification, and the last run of each operation when there is a report of one. A reader searches it, opens a formaldef at a click, follows a name in Elo to the citizen it names, takes notes that become one review file, and, where the document is served with `--api`, runs one case, every case of the suite or of a module with each told as it is run, or calls an operation by hand.
 
 **[`doc/explorer.md`](doc/explorer.md) is its reference**: its pages, [the notes and the review file](doc/explorer.md#notes-and-the-review-file), [calling an operation](doc/explorer.md#calling-an-operation), [running a case](doc/explorer.md#running-a-case), [the API](doc/explorer.md#served-with---api), and what the document says to its own script.
 
@@ -318,7 +316,7 @@ What the notation cannot say yet:
 - **A key is said of what the operation is given**: one item, or each of a list, `board(input.ids)`. An item that only the state names (the first board, the boards of the requester, who shared the expense that is taken back) is read as any of them, which is every item: `boards(*)`.
 - **A view is compared whole where nothing else is read through it.** `seenBy.admin == old.seenBy.admin` and `db == old.db` compare what was told and shown. In a formaldef that also names an item, a predicate or a function (`board(1)`, `seesBoard(1)`), a view holds what reads it too, and two are never the same: such a formaldef compares the states it means, `seenBy.admin.boards == old.seenBy.admin.boards`.
 - **A predicate or a function is said in Elo, which decides and does not ask.** What a formaldef reads was observed before it is decided: neither can call the system.
-- **What an area says is known to every area**: a condition by its sentence, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
+- **What a module says is known to every module**: a condition by its sentence, a state, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
 - **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it. It may say its formaldef, which is read and not checked: that the postcondition of the operation that leaves the state so implies it is for a reader to see, in the same state variables.
 - **An agent is who calls.** What performs an operation without being asked (the server on its clock, say) has no entry to call, and is not an agent of `agents.yml`.
 - **An operation with no example gets no counterexample from a condition**, which gives its first example to who violates it. And one written by hand does not stand in for it: who is not signed in violates more than the one precondition a counterexample is `for`. So that such an operation refuses a visitor is shown by no case.

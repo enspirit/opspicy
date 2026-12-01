@@ -21,10 +21,10 @@ const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Arra
 const asText = (value) => (typeof value === 'string' ? value : '');
 
 /** A store of the browser, read and written as JSON. One that refuses (a private window, a store that is full) is not an error: the page forgets, and `set` says whether it kept. */
-const keep = (area) => ({
+const keep = (module) => ({
   get(key, fallback) {
     try {
-      const value = area.getItem(key);
+      const value = module.getItem(key);
       return value == null ? fallback : JSON.parse(value);
     } catch {
       return fallback;
@@ -32,7 +32,7 @@ const keep = (area) => ({
   },
   set(key, value) {
     try {
-      area.setItem(key, JSON.stringify(value));
+      module.setItem(key, JSON.stringify(value));
       return true;
     } catch {
       return false;

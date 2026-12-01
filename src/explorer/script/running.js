@@ -66,13 +66,13 @@ function bodyText(body) {
 const modeOfRun = (health, asked) => (health.modes && health.modes.includes(asked) ? asked : health.mode);
 
 /**
- * The command that runs every case, of the suite or of one area: the area is asked by its
+ * The command that runs every case, of the suite or of one module: the module is asked by its
  * directory, as the runner narrows a run, and the fast run when it was the last, or when there
  * has been none.
  */
-function runsCommand(area, runner, lastMode) {
+function runsCommand(module, runner, lastMode) {
   const fast = lastMode === undefined || lastMode === null || lastMode === 'fast';
-  return [...(area ? [`O=${plainWord(`${area}/`)}`] : []), ...(fast ? ['FAST=yes'] : []), runner].join(' ');
+  return [...(module ? [`O=${plainWord(`${module}/`)}`] : []), ...(fast ? ['FAST=yes'] : []), runner].join(' ');
 }
 
 /** What a run of many cases has told, before it told anything. */
@@ -128,9 +128,9 @@ function runsVerdict(told) {
   return { glyph: bad ? '✗' : '✓', words, cls: bad ? 'ko' : 'ok' };
 }
 
-/** What is asked of the server so that it runs what a row names: an area, an operation or a case, by its anchor; the whole suite, by none. */
+/** What is asked of the server so that it runs what a row names: a module, an operation or a case, by its anchor; the whole suite, by none. */
 function runsScope(ref) {
-  if (ref.startsWith('area-')) return { area: ref };
+  if (ref.startsWith('module-')) return { module: ref };
   if (ref.startsWith('op-')) return { operation: ref };
   return ref.startsWith('case-') ? { case: ref } : {};
 }

@@ -123,6 +123,6 @@ export function operationOf(file: string, written: unknown, model: Model, observ
   const cases = (['example', 'counterexample'] as const).flatMap((kind) => listOf(`"${kind}s"`, raw[`${kind}s`], problems).map((item, at) => caseOf(kind, item, `${name}/${kind}s/${at + 1}`, model, problems, (...path) => place(`${kind}s`, at, ...path))));
   problems.push(...cases.flatMap((kase) => caseProblems(kase, { agent: text(raw.agent), clauses, input: text(raw.input) || undefined }, model)), ...twice(cases));
   if (placeholders(entry.path).length && !text(raw.input)) problems.push(`the entry takes ${placeholders(entry.path).join(', ')} from the input: the operation says its "input"`);
-  const operation: Operation = { file, source: place('name'), area: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
+  const operation: Operation = { file, source: place('name'), module: file.split(/[\\/]/)[0] ?? '', name, description: text(raw.description), agent: text(raw.agent), observes, entry, input: text(raw.input) || undefined, output: text(raw.output) || undefined, clauses, cases };
   return { operation, problems: problems.map((problem) => `${file}: ${problem}`) };
 }

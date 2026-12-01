@@ -7,7 +7,7 @@
 // the same origin. What is not a note is left out, so that it costs neither the page nor the others.
 
 /** What an item says of itself, each a text. */
-const ITEM_KEYS = ['ref', 'kind', 'where', 'title', 'operation', 'area', 'source', 'quote', 'formaldef'];
+const ITEM_KEYS = ['ref', 'kind', 'where', 'title', 'operation', 'module', 'source', 'quote', 'formaldef'];
 
 /** What an item was, read back: each of its keys a text, whatever was kept under it. */
 const itemKept = (item) => Object.fromEntries(ITEM_KEYS.map((key) => [key, asText(item[key])]));

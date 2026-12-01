@@ -2,28 +2,25 @@
 
 What a suite of specifications is made of: its files, the notation they are written in, and how it meets the system it specifies. What runs it, and how a case runs, is in the [README](../README.md); what opspicy computes from what a suite says, rather than reads in it, is in [What opspicy derives](derived.md).
 
-A suite is a directory. What it says is in its `specification/`, apart from how it is run, and by area: what an area says is beside its operations.
+A suite is a directory. What it says is in its `specification/`, apart from how it is run, and by module: what a module says is beside its operations, the state it keeps among it.
 
 ```
 config.ts                       how the suite meets the system
 specification/
-  system.yml                    what the specified system is called, and is
-  areas.yml                     the areas: a directory each
+  system.yml                    what the specified system is called, and is, and its modules, in order
   agents.yml                    who performs the operations
   backgrounds.yml               where a case starts
-  state.yml                     what the system keeps: its state variables, and what observes each
   world.yml                     what the runner knows: who calls, and what they hold
-  _shared/                      what every area says
-    predicates.yml  functions.yml  conditions.yml  types.elo
-  <area>/                       what one area says
+  <module>/                     what one module says
+    state.yml                       what it keeps: its state variables, and what observes each
     predicates.yml  functions.yml  conditions.yml  types.elo
     operations/<Operation>.yml      what changes the state
     observations/<Observation>.yml  what only reads it
 ```
 
-Each of the four files of an area may be absent, and so may `operations/` and `observations/`: an area may hold words that others say, and nothing of its own. Every directory of `specification/` is an area, which `areas.yml` describes: one with none of the six keeps the suite from being read, and so does a file that is none of these, in an area or among its operations and its observations (a `.yaml`, a note), since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
+Each of the five files of a module may be absent, and so may `operations/` and `observations/`: a module may hold words that others say, and nothing of its own. Every directory of `specification/` is a module, which `system.yml` lists: one with none of the seven keeps the suite from being read, and so does a file that is none of these, in a module or among its operations and its observations (a `.yaml`, a note), since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
 
-An area is a place to find things, not a model of its own: [what an area says is known to every area](../README.md#status).
+A module is a part of the system, and a place to find things, not a model of its own: [what a module says is known to every module](../README.md#status). **The modules are read in the order `system.yml` lists them**, and shown in it: that order is the suite's to choose, so that what many modules say (a refusal, who is signed in) is at home in the module it belongs to, listed before those that say it too. No module has a standing of its own: there is no `_shared`.
 
 ## The metamodel: citizens
 
@@ -39,14 +36,14 @@ A citizen also knows where it is written: its file, from the specification, and 
 
 | Citizen | Written in | Its formaldef | Its kind adds |
 | --- | --- | --- | --- |
-| **area** | `areas.yml` | | |
+| **module** | `system.yml`, under `modules` | | |
 | **agent** | `agents.yml` | | `is`: another agent it also is |
 | **Background** | `backgrounds.yml` | | |
 | **actor** | `world.yml`, under `actors` | | `is`: the agent they are · `with`: what they sign in with |
-| **state** | `state.yml`, under `state` | | `item`: what one of a collection is read by · `web`, `db`: what observes it |
-| **predicate**, **function** | `<area>/predicates.yml`, `functions.yml` | an expression in Elo | what it is given, in its name: `board(id)` |
-| **condition** | `<area>/conditions.yml` | an expression in Elo | `violated` |
-| **type** | `<area>/types.elo` | what follows `=` | |
+| **state** | `<module>/state.yml` | | `item`: what one of a collection is read by · `web`, `db`: what observes it |
+| **predicate**, **function** | `<module>/predicates.yml`, `functions.yml` | an expression in Elo | what it is given, in its name: `board(id)` |
+| **condition** | `<module>/conditions.yml` | an expression in Elo | `violated` |
+| **type** | `<module>/types.elo` | what follows `=` | |
 | **operation**, **observation** | a file of its own | | `agent`, `entry`, `input`, `output`, its clauses and its cases |
 | **clause** | in its operation: `DomPre`, `DomPost`, `ReqPre`, `ReqPost`, `ReqTrig`, and the `and` of an example | an expression in Elo | |
 | **example**, **counterexample** | in its operation | | `when`, `given`, `input`, `then`, `for`, `and` |
@@ -69,9 +66,9 @@ A description is required of every citizen: a file that leaves one out is not re
 Board = { id: Int, name: String }
 ```
 
-## An operation: `specification/<area>/operations/<Operation>.yml`, and an observation beside it
+## An operation: `specification/<module>/operations/<Operation>.yml`, and an observation beside it
 
-A route that only reads is an observation: specified the same way, with the same keys, in the `observations/` of its area. Filed there, it is an observation: the kind is shown, and its clauses are checked as those of any operation, whatever the method it is entered by.
+A route that only reads is an observation: specified the same way, with the same keys, in the `observations/` of its module. Filed there, it is an observation: the kind is shown, and its clauses are checked as those of any operation, whatever the method it is entered by.
 
 ```yaml
 name: CreateBoard
@@ -117,7 +114,7 @@ counterexamples:
 | `input`, `output` | The names of their types. An operation cannot choose who calls it, so it may be sent anything, and refuses what is not of its input's type, with a refusal a human or a program understands: a precondition every operation has, and none says, since the type says it whole. The input of every example and of every counterexample for a precondition, and the answer to an example, are checked against them; an operation that names no `output` has its answer checked for its status alone. A type is not dressed into: where it says a number or true or false, a text that reads as one (`"12"`) is not one. A text is a date, a moment or a duration where the type says so, since JSON has no other way to say them. |
 | `DomPre`, `DomPost` | The transition the operation makes, every rule aside: what was not there is, or what was there is no more. One of each, nearly always. An operation that says none is told as a gap; an observation makes none. [Dom and Req](#dom-and-req-the-transition-and-the-rules) says what goes where. |
 | `ReqPre`, `ReqPost` | What the rules demand of it: every constraint on what it is given and the state it starts from, every constraint on what it answers and the state it makes. |
-| `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of an area. A sentence that is a [condition](#what-an-area-says-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
+| `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of a module. A sentence that is a [condition](#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
 | `ReqTrig` | When it is performed without being asked: sentences, told, since one call shows nothing of a trigger. One may say its formaldef, of the state before the operation is performed, as a precondition does: it is read, so that a name it misspells is told; nothing checks it. It is how a trigger is said in the state variables another operation's postcondition leaves it in, `mailbox(input.id).lastSyncAt == null`: that the one implies the other is then there to read. It says no `(x)` nor `(+)`. |
 | `(x)`, `(+)`, `( )` | Before a sentence, in its short forms: `(x)` says its formaldef decides it, `(+)` that it does in the complete run only, `( )` that it is told and has none. Said, it must be true: `(x)` or `(+)` on a sentence nothing gives a formaldef, or `( )` on one that has one, here or as a condition, and the file is not read. Neither is it where a sentence starts with what looks like a mark and is none: `(X)`, `[x]`, `()`, or `(x)` with no space after it. A sentence with no mark may be checked or told, never `(+)`: a clause that reads the database, itself or through a predicate or a function, and however it comes to it (`db.boards`, `fetch(db, 'boards')`, a `let`), says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
 | `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence that no other case of its kind says · `given: <Background>, as <actor>`, each named in its file · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, and of a counterexample `then: <status> <code>`: a status of 400 or more, and the code of the refusal, both said. |
@@ -156,11 +153,11 @@ Of a clause, a condition, a predicate or a function: an expression in [Elo](http
 | --- | --- |
 | `input`, `output` | What the operation is given, and what it answers. |
 | `<state>` | A state variable at the moment of the clause, as the requester is told it by its route; `null` where the route refuses them. A route that fails (500 and above) tells no state: the case could not be run. |
-| `<item>(key)` | One item of a collection, by what `state.yml` says it is known by: `board(input.id)`, `board(output.id).name`; `null` when it is not there, for who looks. |
+| `<item>(key)` | One item of a collection, by what its state says it is known by: `board(input.id)`, `board(output.id).name`; `null` when it is not there, for who looks. |
 | `<predicate>`, `<function>(…)` | A predicate or a function of the suite, said of the state at that moment: `signedIn`, `seesBoard(input.id)`, `board(output.id).name`. |
 | `old.<state>`, `old.<item>(key)`, `old.<function>(…)` | In a postcondition: the same, before the call. |
 | `seenBy.<actor>.<state>`, `seenBy.<actor>.<item>(key)`, `seenBy.<actor>.<function>(…)` | The same through somebody else's eyes; `old.seenBy.…` before the call. Naming an actor so signs them in for the case. |
-| `db.<state>`, `db.<item>(key)` | The same state variable as the database shows it: its table as a list of rows, each its key and the attributes `state.yml` names, and one row by its key. Behind the front door, so it moves when the schema does: the clause that reads it is marked `(+)`, and the fast run does not check it. Elo's parser says whether an expression names `db`, not a pattern; what is handed `_` whole (`fetch(_, 'after')`) is not followed. |
+| `db.<state>`, `db.<item>(key)` | The same state variable as the database shows it: its table as a list of rows, each its key and the attributes its state names, and one row by its key. Behind the front door, so it moves when the schema does: the clause that reads it is marked `(+)`, and the fast run does not check it. Elo's parser says whether an expression names `db`, not a pattern; what is handed `_` whole (`fetch(_, 'after')`) is not followed. |
 | `world` | What the runner knows: what `world.yml` says, `actors` among it (what each signs in with, by name), and `requester`: the name the world gives who calls in the case, and what they sign in with (its `name` is that name, even of somebody who signs in with a `name`). |
 | `nothingChanged` | In a postcondition: everything observed is as it was before the call, for the requester and for whoever looks on. In the complete run, in the database too. A case that says it looks at every state, whole. |
 | `_` | What was observed, whole: `_.input`, `_.output`, `_.before.<state>`, `_.after.<state>`, `_.world`. |
@@ -173,7 +170,7 @@ Of a clause, a condition, a predicate or a function: an expression in [Elo](http
 
 A name that names nothing at its moment keeps the file from being read: a state misspelt, `output` in a precondition, a predicate or a function nobody said, a member of `old` or of `db` the suite does not have, a state the database alone shows read without `db.`.
 
-So does a member that no type has, where the suite says the type: of `input` and `output`, which are of the types the operation names; of a state that says its type, and of an item of it; of a row of `db`, which has the columns `state.yml` reads. `board(output.id).nam`, `old.me.rol` and `any(seenBy.admin.members, m ~> m.emial == …)` are not read. What has no type is not checked: a state without one, `world`, what a function is given (`withId(boards, 1).nam` is read).
+So does a member that no type has, where the suite says the type: of `input` and `output`, which are of the types the operation names; of a state that says its type, and of an item of it; of a row of `db`, which has the columns its state reads. `board(output.id).nam`, `old.me.rol` and `any(seenBy.admin.members, m ~> m.emial == …)` are not read. What has no type is not checked: a state without one, `world`, what a function is given (`withId(boards, 1).nam` is read).
 
 A member of something absent is `null`, not an error. `fetch(record, 'key')` reads a key that is not a name, and `fetch(record, [key])` one that is only known when the expression is applied.
 
@@ -183,14 +180,12 @@ Each file at the root of `specification/` is the home of one section of [the exp
 
 | File | Says | Its list | Section of the explorer |
 | --- | --- | --- | --- |
-| `system.yml` | the `name` of the system, and its `description`: what it is, what it is for, how it goes | | **The system**: Overview, named after it |
-| `areas.yml` | `description` | `areas` | **The specification**: its areas, listed on the Overview |
+| `system.yml` | the `name` of the system, and its `description`: what it is, what it is for, how it goes | `modules` | **The system**: Overview, named after it; **The specification**: its modules, listed on the Overview |
 | `agents.yml` | `description` | `agents` | The system: Agents |
-| `state.yml` | `description` | `state` | The system: State |
 | `world.yml` | `description` | `actors`, and what else the runner knows | **Testing**: World |
 | `backgrounds.yml` | `description` | `backgrounds` | Testing: Backgrounds |
 
-The directories are the areas, a page each, with their operations: **The specification**, what the software must do, apart from **The system**, the domain it acts in, as KAOS sets them apart. Three sections of the explorer are no file's. **Formal definitions** and **Types** are indexes, of the predicates, the functions, the conditions and the types every area declares; **Dependencies** draws [what each area depends on](derived.md#what-an-area-depends-on), of the others. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its area: what a type means is said by the comment above it, `# An amount, in cents, above zero.`. The Types index sets state types, message types and other data apart, by what `state.yml` and the operations say of each type: [the rule](derived.md#the-kind-of-a-type) is with every other that opspicy derives.
+The directories are the modules, a page each, with their operations: **The specification**, what the software must do, apart from **The system**, the domain it acts in, as KAOS sets them apart. Four sections of the explorer are no file's. **State**, in The system, and **Formal definitions** and **Types** are indexes, of the state every module keeps, and of the predicates, the functions, the conditions and the types every module declares; **Dependencies** draws [what each module depends on](derived.md#what-a-module-depends-on), of the others. They say nothing of their own, and each of their rows leads to where the citizen is at home, in its module: what a type means is said by the comment above it, `# An amount, in cents, above zero.`. The Types index sets state types, message types and other data apart, by what the states and the operations say of each type: [the rule](derived.md#the-kind-of-a-type) is with every other that opspicy derives.
 
 Who writes a specification and who reads it go by the same structure. The explorer only sets its sections in two chapters for its two readers, as the files are: **The system**, what anybody reading about the software wants, and **Testing**, what the runner needs and who runs it reads, apart.
 
@@ -204,6 +199,11 @@ description: |
   others owe them a share. […]
 
   - Whoever pays [adds an expense](#op-AddExpense): an amount, and who shares it.
+modules:
+  - name: members
+    description: Who is of the group, and who is signed in, and so may do the rest.
+  - name: expenses
+    description: What the group spends, and who owes whom.
 ```
 
 ```yaml
@@ -223,11 +223,9 @@ A file that is a list alone is not read: that was the form of opspicy 0.2, which
 
 | | |
 | --- | --- |
-| `areas` | The **areas**: every directory of the specification, and no other. `_shared` among them. |
+| `modules` | The **modules**, of `system.yml`: every directory of the specification, and no other, in the order they are read and shown. A type is declared before it is used, so a module is listed after those whose types its own are made of. |
 | `agents` | The **agents**: who performs the operations. One may say it `is` another, and then performs whatever the other does: `is: Member` of an Administrator. |
 | `backgrounds` | The **Backgrounds**: the states a case starts from, each by the name the configuration sets it by. |
-
-`state.yml` says what the system keeps, as [state variables](#state-variables): its `state`, each a name, a description, and what observes it.
 
 `world.yml` says what the runner knows, and is what a formaldef reads as `world`, its description aside:
 
@@ -238,29 +236,34 @@ A file that is a list alone is not read: that was the form of opspicy 0.2, which
 
 ## State variables
 
-The state of a system is made of **variables**: what it keeps, and what an agent can observe of it. `state.yml` names them once, whatever shows them. A variable that holds many things of a kind is a **collection**, and says what one of them is read by, its `item`, and known by, its key: an expression then reads all of them, `boards`, or one, `board(input.id)`.
+The state of a system is made of **variables**: what it keeps, and what an agent can observe of it. Each is said once, whatever shows it, by the module that keeps it: in its `state.yml`, a list of them, as its predicates and its functions are. Every module reads the state of every other, by its name: where a state is said decides where it is at home, and [what depends on what](derived.md#what-a-module-depends-on). A variable that holds many things of a kind is a **collection**, and says what one of them is read by, its `item`, and known by, its key: an expression then reads all of them, `boards`, or one, `board(input.id)`.
 
 ```yaml
-state:
-  - name: boards
-    description: The boards who looks sees.
-    item: board(id)                               # a collection: each board is known by its id
-    web:                                          # the front door tells it
-      boards: GET /api/boards -> Boards           #   all of them
-      board(id): GET /api/boards/:id -> Board     #   and one alone, by its key
-    db:                                           # the database shows it
-      table: boards
-      attributes: [name, shared]
-
-  - name: me
-    description: What who looks is told about themselves.
-    web: GET /api/me -> Profile                   # no collection: read whole, or one attribute of it
-
-  - name: sessions
-    description: The sessions open, by whose they are.
-    item: session(id)
-    db: { table: sessions, attributes: [user_id] }   # what the database alone shows: db.sessions
+# boards/state.yml
+- name: boards
+  description: The boards who looks sees.
+  item: board(id)                               # a collection: each board is known by its id
+  web:                                          # the front door tells it
+    boards: GET /api/boards -> Boards           #   all of them
+    board(id): GET /api/boards/:id -> Board     #   and one alone, by its key
+  db:                                           # the database shows it
+    table: boards
+    attributes: [name, shared]
 ```
+
+```yaml
+# members/state.yml
+- name: me
+  description: What who looks is told about themselves.
+  web: GET /api/me -> Profile                   # no collection: read whole, or one attribute of it
+
+- name: sessions
+  description: The sessions open, by whose they are.
+  item: session(id)
+  db: { table: sessions, attributes: [user_id] }   # what the database alone shows: db.sessions
+```
+
+A state is said once in the suite, and so is the name of its item: two modules that say the same state keep the suite from being read.
 
 A state variable is named by the formaldefs that read it, as narrowly as they say:
 
@@ -291,14 +294,15 @@ A **mechanism** observes the state: the front door tells it to somebody, the dat
 
 A state says one of the two at least. One the database alone shows is read as `db.sessions`, never as `sessions`. Whoever looks on (`seenBy.<actor>.`) is told through the front door, as who calls is.
 
-## What an area says: `predicates.yml`, `functions.yml`, `conditions.yml`, `types.elo`
+## What a module says: `state.yml`, `predicates.yml`, `functions.yml`, `conditions.yml`, `types.elo`
 
 | | |
 | --- | --- |
+| `state.yml` | The [state variables](#state-variables) the module keeps. A list of citizens. |
 | `predicates.yml` | A **predicate** is a name for something true or false of the state at one moment, said once and read by name in every formaldef: `seesBoard(id)`, whose formaldef is `any(boards, b ~> b.id == id)`, or with nothing to give it `administrator`, `me.role == 'admin'`. A list of citizens. |
 | `functions.yml` | A **function** is a name for something read of the state, or of what it is given: `board(id)`, `find(boards, b ~> b.id == id)`; `ids(things)`, `map(things, thing ~> thing.id)`; or with nothing to give it `administrators`. A list of citizens. |
 | `conditions.yml` | A **condition** is a sentence several operations say in the same words, with its formaldef, and for some `violated: as <actor> -> <status> <code>`, the status 400 or more and the code both said. Every operation that says the sentence then gets a counterexample: its first example, called by that actor. A list of sentences, each said once in the suite. |
-| `types.elo` | The data exchanged, in the client's own types, each with its description in a comment right above it. A schema is closed: an attribute it does not name is a finding. A type is declared before it is used: `_shared/types.elo` is read first, then the areas in the order of their names. |
+| `types.elo` | The data exchanged, in the client's own types, each with its description in a comment right above it. A schema is closed: an attribute it does not name is a finding. A type is declared before it is used: the `types.elo` of the modules are read in the order `system.yml` lists the modules. |
 
 A predicate or a function reads the state, `db`, `world`, and other predicates and functions: never the input, the answer or `old`, which the formaldef that names it gives it. So one definition serves `board(id)`, `old.board(id)` and `seenBy.admin.board(id)`. Each has a name of its own, whichever of the two it is.
 

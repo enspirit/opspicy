@@ -9,7 +9,7 @@ import { operationOf } from '../src/reading.ts';
 import { SAID } from './said.ts';
 import { boardsSuite } from './system.ts';
 
-const { model } = modelOf({ ...SAID, words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
+const { model } = modelOf({ ...SAID, words: [{ module: 'shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
 const example = (more: Record<string, unknown> = {}) => ({ when: 'made', given: 'test/base, as member', then: 201, ...more });
 const written = (name: string, more: Record<string, unknown> = {}) => operationOf(`boards/operations/${name}.yml`, { name, description: 'x', agent: 'Member', entry: 'POST /x', ReqPre: ['(x) the requester is signed in'], examples: [example()], ...more }, model).operation;
 

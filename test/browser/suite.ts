@@ -1,5 +1,5 @@
 // The suite the browser tests read the explorer on: made on disk for the test, rich enough for
-// every check (two areas, shared conditions, formaldefs that name each other, a state, a run),
+// every check (two modules, shared conditions, formaldefs that name each other, a state, a run),
 // and the one document of it, as the generator writes it.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -85,12 +85,13 @@ const REPORT = {
 /** The suite, on disk. */
 export const suiteHere = (): string =>
   suiteOf({
-    'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards of a member.') + said('members', 'Who is a member.'),
+    'system.yml': 'modules:\n' + said('shared', 'What every module says.') + said('boards', 'The boards of a member.') + said('members', 'Who is a member.'),
     'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.') + said('Visitor', 'Somebody who did not.'),
     'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
     'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example, password: a-password }\n  - name: visitor\n    description: Somebody not signed in.\n    is: Visitor\n',
-    'state.yml': 'state:\n  - name: boards\n    description: The boards who looks sees.\n    web: GET /api/boards -> Boards\n  - name: members\n    description: The members who looks sees.\n    web: GET /api/members -> Owner\n  - name: rows\n    description: The boards as they are kept.\n    item: row(id)\n    db:\n      table: boards\n      attributes: [name]\n',
-    '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n  violated: as visitor -> 401 auth.signedOut\n',
+    'boards/state.yml': '- name: boards\n  description: The boards who looks sees.\n  web: GET /api/boards -> Boards\n- name: rows\n  description: The boards as they are kept.\n  item: row(id)\n  db:\n    table: boards\n    attributes: [name]\n',
+    'members/state.yml': '- name: members\n  description: The members who looks sees.\n  web: GET /api/members -> Owner\n',
+    'shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n  violated: as visitor -> 401 auth.signedOut\n',
     'boards/predicates.yml': said('ownsBoard(id)', 'Whether the member has this board.', '  formaldef: board(id) != null\n'),
     'boards/functions.yml':
       said('board(id)', 'The board of this number.', '  formaldef: find(boards, b ~> b.id == id)\n') + said('names()', 'The names of the boards, one per line.', "  formaldef: |\n    map(boards, b ~> b.name)\n      |> join('\\n')\n"),

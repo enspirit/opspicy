@@ -7,14 +7,14 @@
 // alone also shows is a clause, at an address in the row of its example.
 //
 // The search reads those six. A note taken on a citizen reads three more, where they apply, to
-// say what it is about: `a`, its area; `w`, where it stands (`ReqPre 2`, `example 1`, the name of
+// say what it is about: `a`, its module; `w`, where it stands (`ReqPre 2`, `example 1`, the name of
 // a condition); `q`, its description as written, when `n` is its name and not what it says.
 import { PRE } from '../suite.ts';
 import type { Citizen, Clause, Condition, Definition } from '../suite.ts';
-import { areaTitle } from './operation.ts';
+import { moduleTitle } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf, violating } from './wiki.ts';
-import type { AreaView, CaseView, OperationView, Wiki } from './wiki.ts';
+import type { ModuleView, CaseView, OperationView, Wiki } from './wiki.ts';
 
 export interface Entry {
   h: string;
@@ -29,22 +29,22 @@ export interface Entry {
 }
 
 const WORLD = 'World';
-const STATE = 'State';
 const BACKGROUNDS = 'Backgrounds';
 const answered = (then: { status: number; code?: string }): string => `${then.status}${then.code ? ` ${then.code}` : ''}`;
 const told = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' · ');
 
-const definition = (one: Definition, ctx: string): Entry => ({ h: idOf(one.kind, one.name), k: one.kind === 'predicate' ? 'Predicate' : 'Function', n: one.name, x: one.description, c: one.formaldef, ctx, a: one.area, q: one.description });
+const definition = (one: Definition, ctx: string): Entry => ({ h: idOf(one.kind, one.name), k: one.kind === 'predicate' ? 'Predicate' : 'Function', n: one.name, x: one.description, c: one.formaldef, ctx, a: one.module, q: one.description });
 
 /** A condition is found by its sentence; its name is where it stands. */
-const condition = (one: Condition, ctx: string): Entry => ({ h: idOf('condition', one.name), k: 'Condition', n: one.description, x: told(one.name, one.violated && `violated as ${one.violated.actor}: ${answered(one.violated.then)}`), c: one.formaldef, ctx, a: one.area, w: one.name });
+const condition = (one: Condition, ctx: string): Entry => ({ h: idOf('condition', one.name), k: 'Condition', n: one.description, x: told(one.name, one.violated && `violated as ${one.violated.actor}: ${answered(one.violated.then)}`), c: one.formaldef, ctx, a: one.module, w: one.name });
 
-const wordsOf = (area: AreaView): Entry[] => {
-  const ctx = areaTitle(area.name);
+const wordsOf = (module: ModuleView): Entry[] => {
+  const ctx = moduleTitle(module.name);
   return [
-    ...[...area.predicates, ...area.functions].map((one) => definition(one, ctx)),
-    ...area.conditions.map((one) => condition(one, ctx)),
-    ...area.types.map((one) => ({ h: idOf('type', one.name), k: 'Type', n: one.name, x: one.description, c: `${one.name} = ${one.formaldef}`, ctx, a: one.area, q: one.description })),
+    ...module.state.map((one) => ({ ...plain('state', 'State', ctx, one, told(one.item ? `${one.item.name}(${one.item.key.join(', ')})` : '', one.web ? `GET ${one.web.path}` : '', one.web?.one ? `GET ${one.web.one.path}` : '', one.db ? told(one.db.table, one.db.attributes.join(', ')) : '')), a: one.module })),
+    ...[...module.predicates, ...module.functions].map((one) => definition(one, ctx)),
+    ...module.conditions.map((one) => condition(one, ctx)),
+    ...module.types.map((one) => ({ h: idOf('type', one.name), k: 'Type', n: one.name, x: one.description, c: `${one.name} = ${one.formaldef}`, ctx, a: one.module, q: one.description })),
   ];
 };
 
@@ -52,7 +52,7 @@ const wordsOf = (area: AreaView): Entry[] => {
 function clause(operation: OperationView, one: Clause): Entry {
   const refused = PRE.includes(one.kind) ? violating(operation, one.description).map((kase) => kase.description) : [];
   const at = operation.clauses.filter((other) => other.kind === one.kind).indexOf(one) + 1;
-  return { h: idOf('clause', one.name), k: 'Clause', n: one.description, x: told(one.kind, refused.length ? `refused when ${refused.join('; ')}` : ''), c: one.formaldef ?? '', ctx: operation.name, a: operation.area, w: `${one.kind} ${at}` };
+  return { h: idOf('clause', one.name), k: 'Clause', n: one.description, x: told(one.kind, refused.length ? `refused when ${refused.join('; ')}` : ''), c: one.formaldef ?? '', ctx: operation.name, a: operation.module, w: `${one.kind} ${at}` };
 }
 
 /** A case is found by its `when`, by who calls and what is answered, and by what it alone also shows. */
@@ -60,13 +60,13 @@ function kase(operation: OperationView, one: CaseView): Entry {
   const sent = typeof one.input === 'string' ? one.input : one.input === null || one.input === undefined ? '' : JSON.stringify(one.input);
   const x = told(one.kind, one.given.actor, one.given.seed, answered(one.then), one.for && `refuses ${one.for}`, ...one.and.map((also) => also.description), sent);
   const w = one.generated ? 'counterexample, from a condition' : `${one.kind} ${operation.cases.filter((other) => other.kind === one.kind).indexOf(one) + 1}`;
-  return { h: idOf('case', one.name), k: 'Case', n: one.description, x, c: one.and.map((also) => also.formaldef ?? '').filter(Boolean).join('\n'), ctx: operation.name, a: operation.area, w };
+  return { h: idOf('case', one.name), k: 'Case', n: one.description, x, c: one.and.map((also) => also.formaldef ?? '').filter(Boolean).join('\n'), ctx: operation.name, a: operation.module, w };
 }
 
 /** What an example alone also shows is a clause too, found by its sentence: it stands in its example. */
 function also(operation: OperationView, one: CaseView): Entry[] {
   const example = operation.cases.filter((other) => other.kind === one.kind).indexOf(one) + 1;
-  return one.and.map((clause, at) => ({ h: idOf('clause', clause.name), k: 'Clause', n: clause.description, x: told('and', `shown when ${one.description}`), c: clause.formaldef ?? '', ctx: operation.name, a: operation.area, w: `${one.kind} ${example}, and ${at + 1}` }));
+  return one.and.map((clause, at) => ({ h: idOf('clause', clause.name), k: 'Clause', n: clause.description, x: told('and', `shown when ${one.description}`), c: clause.formaldef ?? '', ctx: operation.name, a: operation.module, w: `${one.kind} ${example}, and ${at + 1}` }));
 }
 
 /** A citizen that has no formaldef in Elo: found by its name, and by what it says. */
@@ -75,10 +75,9 @@ const plain = (kind: string, label: string, ctx: string, one: Citizen, also = ''
 /** Every entry of the search: the pages, then the citizens, each at its address. */
 export function indexOf(wiki: Wiki, pages: Page[]): Entry[] {
   return [
-    ...pages.map((page) => ({ h: page.id, k: page.kind, n: page.title, x: page.said ?? '', c: '', ctx: '', ...(page.area ? { a: page.area } : {}), ...(page.quote ? { q: page.quote } : {}) })),
-    ...wiki.areas.flatMap(wordsOf),
+    ...pages.map((page) => ({ h: page.id, k: page.kind, n: page.title, x: page.said ?? '', c: '', ctx: '', ...(page.module ? { a: page.module } : {}), ...(page.quote ? { q: page.quote } : {}) })),
+    ...wiki.modules.flatMap(wordsOf),
     ...wiki.operations.flatMap((operation) => [...operation.clauses.map((one) => clause(operation, one)), ...operation.cases.flatMap((one) => [kase(operation, one), ...also(operation, one)])]),
-    ...wiki.state.map((one) => plain('state', 'State', STATE, one, told(one.item ? `${one.item.name}(${one.item.key.join(', ')})` : '', one.web ? `GET ${one.web.path}` : '', one.web?.one ? `GET ${one.web.one.path}` : '', one.db ? told(one.db.table, one.db.attributes.join(', ')) : ''))),
     ...wiki.backgrounds.map((one) => plain('background', 'Background', BACKGROUNDS, one)),
     ...wiki.actors.map((one) => plain('actor', 'Actor', WORLD, one, one.is)),
   ];

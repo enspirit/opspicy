@@ -7,7 +7,7 @@ import { documentFile } from './suite.ts';
 const use = useReader(documentFile());
 
 const typeIn = async (text: string): Promise<void> => {
-  await use().open('area-boards');
+  await use().open('module-boards');
   await use().press('/');
   await use().page.keyboard.type(text);
 };
@@ -18,13 +18,13 @@ const total = async (): Promise<number> => Number((await title()).match(/^(\d+) 
 const searching = (): Promise<boolean> => use().page.evaluate(() => document.body.classList.contains('searching'));
 
 test('"/" puts the cursor in the search field, and what is typed replaces the page with its results', async () => {
-  await use().open('area-boards');
+  await use().open('module-boards');
   await use().press('/');
   assert.equal(await use().page.evaluate(() => document.activeElement?.id), 'q');
   await use().page.keyboard.type('board');
   assert.equal(await searching(), true);
   assert.equal(await use().page.locator('#results').isVisible(), true);
-  assert.equal(await use().page.locator('#area-boards').isVisible(), false);
+  assert.equal(await use().page.locator('#module-boards').isVisible(), false);
 });
 
 test('every word must be found: more words, fewer results, and a word nothing has finds nothing', async () => {
@@ -41,7 +41,7 @@ test('every word must be found: more words, fewer results, and a word nothing ha
 test('the results are grouped by kind, the kinds in their order', async () => {
   await typeIn('board');
   const kinds = await groups();
-  const order = ['Operations', 'Areas', 'Types', 'Predicates', 'Functions', 'Conditions', 'Clauses', 'Cases', 'States', 'Agents', 'Actors', 'Backgrounds', 'Tests'];
+  const order = ['Operations', 'Modules', 'Types', 'Predicates', 'Functions', 'Conditions', 'Clauses', 'Cases', 'States', 'Agents', 'Actors', 'Backgrounds', 'Tests'];
   assert.ok(kinds.length >= 4 && kinds.includes('Types') && kinds.includes('Clauses'), kinds.join());
   assert.deepEqual(kinds, [...kinds].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
 });
@@ -117,5 +117,5 @@ test('Esc clears the search and gives the page back', async () => {
   assert.equal(await use().page.locator('#q').inputValue(), '');
   assert.equal(await searching(), false);
   assert.equal(await use().page.evaluate(() => document.activeElement?.id === 'q'), false);
-  assert.equal(await use().page.locator('#area-boards').isVisible(), true);
+  assert.equal(await use().page.locator('#module-boards').isVisible(), true);
 });

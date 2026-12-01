@@ -23,13 +23,12 @@ const TYPES = '# A board, as a <member> sees it.\nBoard = { id: Int }';
 const { model, problems: inModel } = modelOf({
   agents: { agents: AGENTS },
   backgrounds: { backgrounds: BACKGROUNDS },
-  areas: { areas: [{ name: '_shared', description: 'What every area says.' }, { name: 'boards', description: 'The boards: named `views` of emails.' }, { name: 'members', description: 'Words, and nothing else.' }] },
+  system: { modules: [{ name: 'shared', description: 'What every module says.' }, { name: 'boards', description: 'The boards: named `views` of emails.' }, { name: 'members', description: 'Words, and nothing else.' }] },
   world: { actors: [actor('member', 'Member', { email: 'm@x.example', password: 'a-password' }), actor('visitor', 'Visitor', null)], token: 'planted-token' },
-  state: { state: [{ ...state('boards', 'GET /api/boards', { item: 'board(id)' }), db: { table: 'boards', attributes: ['name'] } }] },
   words: [
-    { area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'boards != null', violated: 'as visitor -> 401 auth.signedOut' }] },
-    { area: 'boards', predicates: [word('seesBoard(id)', 'any(boards, b ~> b.id == id)')], types: TYPES },
-    { area: 'members', functions: [word('members', 'boards')] },
+    { module: 'shared', state: [{ ...state('boards', 'GET /api/boards', { item: 'board(id)' }), db: { table: 'boards', attributes: ['name'] } }], conditions: [{ description: 'the requester is signed in', formaldef: 'boards != null', violated: 'as visitor -> 401 auth.signedOut' }] },
+    { module: 'boards', predicates: [word('seesBoard(id)', 'any(boards, b ~> b.id == id)')], types: TYPES },
+    { module: 'members', functions: [word('members', 'boards')] },
   ],
 });
 
@@ -102,7 +101,7 @@ test('a counterexample for the type of the input says it refuses what is not one
 });
 
 test('each file at the root is the home of one section, which its description leads, before how opspicy reads it; the system names the explorer', () => {
-  const descriptions = { system: 'Shared *expenses*.\n\nIt keeps expenses.\n\n- one\n  more\n- [two](#op-CreateBoard)', areas: 'Two of them.', agents: 'Members of a group.', state: 'The expenses.', world: 'Ann and Bob.', backgrounds: 'A seed.' };
+  const descriptions = { system: 'Shared *expenses*.\n\nIt keeps expenses.\n\n- one\n  more\n- [two](#op-CreateBoard)', agents: 'Members of a group.', world: 'Ann and Bob.', backgrounds: 'A seed.' };
   const told = { ...suite, model: { ...suite.model, system: { name: 'Splitter', source: 'system.yml:1' }, descriptions } };
   const html = documentOf(wikiOf(told, null), BARE, ABOUT);
   assert.match(html, /<a class="brand" href="#home"><i aria-hidden="true"><\/i>Splitter<\/a>/);
@@ -111,10 +110,11 @@ test('each file at the root is the home of one section, which its description le
   const at = (id: string): Page => pages.find((one) => one.id === id)!;
   // Its first paragraph leads; the rest follows; then how opspicy reads the page.
   assert.match(at('home').body, /^<h1>Splitter<\/h1>\s*<p class="lead">Shared <em>expenses<\/em>\.<\/p><div class="prose"><p>It keeps expenses\.<\/p><ul><li>one more<\/li><li><a href="#op-CreateBoard">two<\/a><\/li><\/ul><\/div><p class="sub how">What each operation of the system promises/);
-  assert.match(at('home').body, /<h2 class="group"><span>Areas<\/span>[\s\S]*?<\/h2><div class="prose intro"><p class="lead">Two of them\.<\/p><\/div>/);
+  // The modules are listed as the system lists them, each by what it says of itself.
+  assert.match(at('home').body, /<h2 class="group"><span>Modules<\/span>[\s\S]*?<\/h2><div class="scroll">/);
+  assert.deepEqual([...at('home').body.matchAll(/<tr id="home-(module-[^"]*)"/g)].map((match) => match[1]), ['module-shared', 'module-boards', 'module-members']);
   const homes: [string, string, RegExp][] = [
     ['agents', 'agents.yml', /<h1>Agents<\/h1>\s*<p class="lead">Members of a group\.<\/p><p class="sub how">Who performs the operations/],
-    ['state', 'state.yml', /<h1>State<\/h1>\s*<p class="lead">The expenses\.<\/p><p class="sub how">What the system keeps, as state variables/],
     ['world', 'world.yml', /<h1>World<\/h1>\s*<p class="lead">Ann and Bob\.<\/p><p class="sub how">What the runner knows/],
     ['backgrounds', 'backgrounds.yml', /<h1>Backgrounds<\/h1>\s*<p class="lead">A seed\.<\/p><p class="sub how">Where a case starts/],
   ];
@@ -122,8 +122,8 @@ test('each file at the root is the home of one section, which its description le
     assert.match(at(id).body, body, id);
     assert.equal(at(id).source, source, id);
   }
-  // The indexes are views over the areas: they say nothing of their own, whatever the files say.
-  for (const id of ['definitions', 'types']) assert.doesNotMatch(at(id).body, /class="prose|class="sub how"/, id);
+  // The indexes are views over the modules: they say nothing of their own, whatever the files say.
+  for (const id of ['state', 'definitions', 'types']) assert.doesNotMatch(at(id).body, /class="prose|class="sub how"/, id);
   // Saying nothing of its system, a specification is shown as opspicy reads it.
   assert.match(page('home'), /^<h1>Specification<\/h1>\s*<p class="lead">What each operation of the system promises/);
   assert.match(page('agents'), /^<h1>Agents<\/h1>\s*<p class="lead">Who performs the operations/);
@@ -131,7 +131,7 @@ test('each file at the root is the home of one section, which its description le
 
 test('the types are indexed by what is written of them: what a state tells or an item of it, what an operation exchanges, other data', () => {
   const types = '# A board.\nBoard = { id: Int }\n# The boards.\nBoards = [Board]\n# A name.\nNamed = { name: String }\n# A number.\nCount = Int';
-  const { model: typed } = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, areas: { areas: [{ name: 'boards', description: 'The boards.' }] }, world: { actors: [actor('member', 'Member', null)] }, state: { state: [state('boards', 'GET /api/boards -> Boards')] }, words: [{ area: 'boards', types }] });
+  const { model: typed } = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, system: { modules: [{ name: 'boards', description: 'The boards.' }] }, world: { actors: [actor('member', 'Member', null)] }, words: [{ module: 'boards', state: [state('boards', 'GET /api/boards -> Boards')], types }] });
   const made = operationOf('boards/operations/Rename.yml', { name: 'Rename', description: 'x', agent: 'Member', entry: 'POST /x', input: 'Named', output: 'Board', examples: [{ when: 'x', given: 'test/base, as member', then: 200 }] }, typed).operation;
   const wiki = wikiOf({ model: typed, types, operations: [made], problems: [] }, null);
   // What a state tells is a state type, even where an operation answers it too.
@@ -146,15 +146,17 @@ test('a text of the specification in Markdown reaches the page as text: no HTML 
 });
 
 test('each citizen is at home on one page, under an address of its own', () => {
-  const area = page('area-boards');
-  assert.match(area, /<p class="lead">The boards: named <code>views<\/code> of emails\.<\/p>/);
-  assert.match(area, /<tr id="predicate-seesBoard" class="citizen"[^>]*><td><span class="mono">seesBoard\(id\)<\/span><\/td><td>What seesBoard\(id\) is\.<\/td><\/tr><tr class="formal-row">/);
-  assert.match(area, /<tr id="type-Board" class="citizen"[^>]*><td><span class="mono">Board<\/span><\/td><td>A board, as a &lt;member&gt; sees it\.<\/td><\/tr><tr class="formal-row"><td colspan="2"><div class="formaldef"><pre class="elo">Board <span class="e-op">=<\/span> \{/);
-  assert.match(page('area-_shared'), /<tr id="condition-_shared-conditions-1" class="citizen"[^>]*><td><span class="mono">_shared\/conditions\/1<\/span><\/td><td><span class="sentence">the requester is signed in<\/span><br><span class="m s">Violated as <a href="#actor-visitor">visitor<\/a>: <span class="mono">401 auth\.signedOut<\/span>/);
-  // A state is at home on the State page, with its item and what observes it: its route, and its table.
-  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*><td><span class="mono">boards<\/span><br><span class="mono">board\(id\)<\/span><\/td><td>What boards is\.<\/td><td><span class="mono">GET \/api\/boards<\/span><br><span class="m">db<\/span> <span class="mono">boards<\/span> <span class="m">by<\/span> id<span class="m">:<\/span> name<\/td>/);
+  const module = page('module-boards');
+  assert.match(module, /<p class="lead">The boards: named <code>views<\/code> of emails\.<\/p>/);
+  assert.match(module, /<tr id="predicate-seesBoard" class="citizen"[^>]*><td><span class="mono">seesBoard\(id\)<\/span><\/td><td>What seesBoard\(id\) is\.<\/td><\/tr><tr class="formal-row">/);
+  assert.match(module, /<tr id="type-Board" class="citizen"[^>]*><td><span class="mono">Board<\/span><\/td><td>A board, as a &lt;member&gt; sees it\.<\/td><\/tr><tr class="formal-row"><td colspan="2"><div class="formaldef"><pre class="elo">Board <span class="e-op">=<\/span> \{/);
+  assert.match(page('module-shared'), /<tr id="condition-shared-conditions-1" class="citizen"[^>]*><td><span class="mono">shared\/conditions\/1<\/span><\/td><td><span class="sentence">the requester is signed in<\/span><br><span class="m s">Violated as <a href="#actor-visitor">visitor<\/a>: <span class="mono">401 auth\.signedOut<\/span>/);
+  // A state is at home in the module that keeps it, with its item and what observes it: its route, and its table.
+  assert.match(page('module-shared'), /<tr id="state-boards" class="citizen" data-source="shared\/state\.yml"><td><span class="mono">boards<\/span><br><span class="mono">board\(id\)<\/span><\/td><td>What boards is\.<\/td><td><span class="mono">GET \/api\/boards<\/span><br><span class="m">db<\/span> <span class="mono">boards<\/span> <span class="m">by<\/span> id<span class="m">:<\/span> name<\/td><\/tr>/);
+  // The State page is an index of what every module keeps: each state leads to its home, and says its module.
+  assert.match(page('state'), /<tr id="state-state-boards" class="citizen" data-home="state-boards"[^>]*><td><a class="mono" href="#state-boards">boards<\/a><br><span class="mono">board\(id\)<\/span><\/td><td>What boards is\.<\/td><td><span class="mono">GET \/api\/boards<\/span>.*?<\/td><td><a href="#module-shared">Shared<\/a><\/td><\/tr>/);
   assert.match(page('backgrounds'), /<tr id="background-test-base" class="citizen"[^>]*>/);
-  assert.match(page('definitions'), /<a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#area-boards">Boards<\/a>/);
+  assert.match(page('definitions'), /<a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#module-boards">Boards<\/a>/);
   assert.match(page('types'), /<a class="mono" href="#type-Board">Board<\/a>/);
 });
 
@@ -169,16 +171,16 @@ test('an agent has a page: what it is, who of the Backgrounds is one, and what i
   // database, and it is one state whatever shows it.
   assert.doesNotMatch(page('op-CreateBoard'), /<dt>(Monitors|Controls)<\/dt>/);
   // The state says what observes it, and no operation it monitors or controls: those are removed.
-  assert.match(page('state'), /<tr id="state-boards" class="citizen"[^>]*>(?:<td>.*?<\/td>){3}<\/tr>/);
+  assert.match(page('module-shared'), /<tr id="state-boards" class="citizen"[^>]*>(?:<td>.*?<\/td>){3}<\/tr>/);
 });
 
 test('an agent is another through what it is: who is one, and what it performs, follow that as the actors of a call do', () => {
   const [visitor, member, administrator] = ['Visitor', 'Member', 'Administrator'].map((name) => page(`agent-${name}`)) as [string, string, string];
   assert.match(visitor, /<dt>Actors<\/dt><dd><a href="#actor-member">member<\/a>, <a href="#actor-visitor">visitor<\/a><\/dd>/);
   assert.match(visitor, /<h2>Performs<\/h2><p class="sub">None\.<\/p>/);
-  assert.match(member, /<tr id="agent-Member-op-CreateBoard" class="citizen" data-home="op-CreateBoard"[^>]*><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td>[^<]*<\/td><td><a href="#area-boards">Boards<\/a><\/td><td><\/td><\/tr>/);
+  assert.match(member, /<tr id="agent-Member-op-CreateBoard" class="citizen" data-home="op-CreateBoard"[^>]*><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td>[^<]*<\/td><td><a href="#module-boards">Boards<\/a><\/td><td><\/td><\/tr>/);
   assert.match(administrator, /<dt>Actors<\/dt><dd><span class="m">none<\/span><\/dd>/);
-  assert.match(administrator, /<tr id="agent-Administrator-op-CreateBoard" class="citizen" data-home="op-CreateBoard"[^>]*><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td>[^<]*<\/td><td><a href="#area-boards">Boards<\/a><\/td><td><a href="#agent-Member">Member<\/a><\/td><\/tr>/);
+  assert.match(administrator, /<tr id="agent-Administrator-op-CreateBoard" class="citizen" data-home="op-CreateBoard"[^>]*><td><a href="#op-CreateBoard">CreateBoard<\/a><\/td><td>[^<]*<\/td><td><a href="#module-boards">Boards<\/a><\/td><td><a href="#agent-Member">Member<\/a><\/td><\/tr>/);
   const counted = [...page('agents').matchAll(/<tr id="agents-agent-(\w+)"[^>]*>(?:<td>.*?<\/td>){3}<td>(\d+)<\/td><\/tr>/g)].map((match) => [match[1], match[2]]);
   assert.deepEqual(counted, [['Visitor', '0'], ['Member', '1'], ['Administrator', '1']]);
   assert.deepEqual(callsOf(wikiOf(suite, null))['op-CreateBoard']!.actors, ['member']);
@@ -188,7 +190,7 @@ test('a clause says how it is checked, and a precondition the counterexamples th
   const body = page('op-CreateBoard');
   assert.match(body, /<h3 class="group"><span>DomPre <button[^>]*>formaldef<\/button><\/span><span class="m s">Before the call, of the domain<\/span><\/h3>[\s\S]*?<thead><tr><th><\/th><th><\/th><th>Refused when<\/th><\/tr><\/thead>/);
   assert.match(body, /<tr id="clause-CreateBoard-DomPre-1" class="citizen"[^>]*><td><span class="mk checked" title="Checked"[^>]*>✔<\/span><\/td><td>the name is not blank<\/td><td>the name is blank<\/td><\/tr>/);
-  assert.match(body, /the requester is signed in <a class="m s" href="#condition-_shared-conditions-1">condition<\/a><\/td><td>called as visitor<\/td>/);
+  assert.match(body, /the requester is signed in <a class="m s" href="#condition-shared-conditions-1">condition<\/a><\/td><td>called as visitor<\/td>/);
   assert.match(body, /class="mk complete" title="Checked in the complete run only[^>]*>✚<\/span><\/td><td>it is in the database<\/td><\/tr>/);
   assert.match(body, /<h3 class="group"><span>ReqTrig<\/span><span class="m s">When it is performed without being asked<\/span><\/h3>[\s\S]*?class="mk told" title="Told, not checked[^>]*>○<\/span><\/td><td>when a member asks<\/td>/);
 });
@@ -212,8 +214,8 @@ test('the document escapes what the suite says, and has one section per page, th
   assert.match(html, /Makes a &lt;board&gt; for the member\./);
   assert.doesNotMatch(html, /Makes a <board>|<member>/);
   assert.doesNotMatch(html, /<script>x<\/script>/);
-  for (const id of ['home', 'area-boards', 'op-CreateBoard', 'agents', 'agent-Member', 'definitions', 'types', 'state', 'world', 'backgrounds', 'tests', 'test-area-boards', 'test-CreateBoard']) assert.match(html, new RegExp(`<section class="page" id="${id}"`));
-  assert.doesNotMatch(html, /id="test-area-members"/);
+  for (const id of ['home', 'module-boards', 'op-CreateBoard', 'agents', 'agent-Member', 'definitions', 'types', 'state', 'world', 'backgrounds', 'tests', 'test-module-boards', 'test-CreateBoard']) assert.match(html, new RegExp(`<section class="page" id="${id}"`));
+  assert.doesNotMatch(html, /id="test-module-members"/);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), []);
   assert.deepEqual([...new Set([...html.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]))].filter((id) => !ids.includes(id)), []);
@@ -233,14 +235,14 @@ test('the search finds every page and every citizen at its address, clauses and 
   const expected: Entry[] = [
     { h: 'op-CreateBoard', k: 'Operation', n: 'CreateBoard', x: 'Makes a <board> for the member. POST /api/boards', c: '', ctx: '', a: 'boards', q: 'Makes a <board> for the member.' },
     { h: 'predicate-seesBoard', k: 'Predicate', n: 'seesBoard', x: 'What seesBoard(id) is.', c: 'any(boards, b ~> b.id == id)', ctx: 'Boards', a: 'boards', q: 'What seesBoard(id) is.' },
-    { h: 'condition-_shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: '_shared/conditions/1 · violated as visitor: 401 auth.signedOut', c: 'boards != null', ctx: 'Shared', a: '_shared', w: '_shared/conditions/1' },
+    { h: 'condition-shared-conditions-1', k: 'Condition', n: 'the requester is signed in', x: 'shared/conditions/1 · violated as visitor: 401 auth.signedOut', c: 'boards != null', ctx: 'Shared', a: 'shared', w: 'shared/conditions/1' },
     { h: 'type-Board', k: 'Type', n: 'Board', x: 'A board, as a <member> sees it.', c: 'Board = { id: Int }', ctx: 'Boards', a: 'boards', q: 'A board, as a <member> sees it.' },
     { h: 'clause-CreateBoard-DomPre-1', k: 'Clause', n: 'the name is not blank', x: 'DomPre · refused when the name is blank', c: "trim(input.name) != ''", ctx: 'CreateBoard', a: 'boards', w: 'DomPre 1' },
     { h: 'clause-CreateBoard-ReqTrig-1', k: 'Clause', n: 'when a member asks', x: 'ReqTrig', c: '', ctx: 'CreateBoard', a: 'boards', w: 'ReqTrig 1' },
     { h: 'case-CreateBoard-examples-1', k: 'Case', n: 'a member makes one', x: 'example · member · test/base · 201 · it is theirs · {"name":"x"}', c: 'output.id > 0', ctx: 'CreateBoard', a: 'boards', w: 'example 1' },
     { h: 'case-CreateBoard-counterexamples-1', k: 'Case', n: 'the name is blank', x: 'counterexample · member · test/base · 400 boards.nameRequired · refuses the name is not blank · {"name":" "}', c: '', ctx: 'CreateBoard', a: 'boards', w: 'counterexample 1' },
     { h: 'agent-Member', k: 'Agent', n: 'Member', x: 'Somebody who signed in.', c: '', ctx: '', q: 'Somebody who signed in.' },
-    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · board(id) · GET /api/boards · boards · name', c: '', ctx: 'State', q: 'What boards is.' },
+    { h: 'state-boards', k: 'State', n: 'boards', x: 'What boards is. · board(id) · GET /api/boards · boards · name', c: '', ctx: 'Shared', q: 'What boards is.', a: 'shared' },
     { h: 'actor-visitor', k: 'Actor', n: 'visitor', x: 'Somebody called visitor. · Visitor', c: '', ctx: 'World', q: 'Somebody called visitor.' },
     { h: 'background-test-base', k: 'Background', n: 'test/base', x: 'An organisation, and its members.', c: '', ctx: 'Backgrounds', q: 'An organisation, and its members.' },
   ];
@@ -264,10 +266,10 @@ test('every row of a citizen has an address, or names the case it tells the run 
   const html = documentOf(wikiOf(suite, reportOf(ran([]), facts)), BARE, ABOUT);
   const rows = [...html.matchAll(/<tr[^>]* class="citizen"[^>]*>/g)].map((match) => match[0]);
   assert.deepEqual(rows.filter((row) => !/ id="/.test(row) && !/ data-case="/.test(row)), []);
-  assert.match(page('definitions'), /<tr id="definitions-predicate-seesBoard" class="citizen" data-home="predicate-seesBoard" data-source="boards\/predicates\.yml"><td><a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#area-boards">Boards<\/a><\/td><\/tr><tr class="formal-row"><td colspan="3"><div class="formaldef"><pre class="elo"><span class="e-fn">any<\/span>/);
+  assert.match(page('definitions'), /<tr id="definitions-predicate-seesBoard" class="citizen" data-home="predicate-seesBoard" data-source="boards\/predicates\.yml"><td><a class="mono" href="#predicate-seesBoard">seesBoard<\/a><\/td><td>What seesBoard\(id\) is\.<\/td><td><a href="#module-boards">Boards<\/a><\/td><\/tr><tr class="formal-row"><td colspan="3"><div class="formaldef"><pre class="elo"><span class="e-fn">any<\/span>/);
   assert.match(page('types'), /<tr id="types-type-Board" class="citizen" data-home="type-Board" data-source="boards\/types\.elo:2"><td><a class="mono" href="#type-Board">Board<\/a>[\s\S]*?<tr class="formal-row"><td colspan="3"><div class="formaldef"><pre class="elo">Board <span class="e-op">=/);
-  assert.match(page('area-boards'), /<tr id="area-boards-op-CreateBoard" class="citizen" data-home="op-CreateBoard" data-source="boards\/operations\/CreateBoard\.yml"><td><a href="#op-CreateBoard">CreateBoard<\/a>/);
-  assert.match(page('home'), /<tr id="home-area-boards" class="citizen" data-home="area-boards"/);
+  assert.match(page('module-boards'), /<tr id="module-boards-op-CreateBoard" class="citizen" data-home="op-CreateBoard" data-source="boards\/operations\/CreateBoard\.yml"><td><a href="#op-CreateBoard">CreateBoard<\/a>/);
+  assert.match(page('home'), /<tr id="home-module-boards" class="citizen" data-home="module-boards"/);
   assert.match(page('agents'), /<tr id="agents-agent-Member" class="citizen" data-home="agent-Member"/);
   assert.match(page('agent-Member'), /<tr id="agent-Member-op-CreateBoard" class="citizen" data-home="op-CreateBoard"/);
   const tests = testPagesOf(wikiOf(suite, reportOf(ran([]), facts))).find((one) => one.id === 'test-CreateBoard')!.body;
@@ -277,16 +279,16 @@ test('every row of a citizen has an address, or names the case it tells the run 
 
 test('a name in a formaldef leads to the citizen it names, and not to itself', () => {
   assert.match(page('op-CreateBoard'), /<pre class="elo"><a class="ref" href="#state-boards">boards<\/a> <span class="e-op">!=<\/span>/);
-  assert.match(page('area-members'), /<tr id="function-members"[^>]*>[\s\S]*?<pre class="elo"><a class="ref" href="#state-boards">boards<\/a><\/pre>/);
-  assert.match(page('area-boards'), /<pre class="elo"><span class="e-fn">any<\/span>\(<a class="ref" href="#state-boards">boards<\/a>, b <span class="e-op">~&gt;<\/span> b<span class="e-member">\.id<\/span> <span class="e-op">==<\/span> id\)<\/pre>/);
-  assert.doesNotMatch(page('area-boards'), /href="#type-Board">Board<\/a> <span class="e-op">=/);
+  assert.match(page('module-members'), /<tr id="function-members"[^>]*>[\s\S]*?<pre class="elo"><a class="ref" href="#state-boards">boards<\/a><\/pre>/);
+  assert.match(page('module-boards'), /<pre class="elo"><span class="e-fn">any<\/span>\(<a class="ref" href="#state-boards">boards<\/a>, b <span class="e-op">~&gt;<\/span> b<span class="e-member">\.id<\/span> <span class="e-op">==<\/span> id\)<\/pre>/);
+  assert.doesNotMatch(page('module-boards'), /href="#type-Board">Board<\/a> <span class="e-op">=/);
 });
 
 test('the page knows how each operation is called, and the type of its input with every type it names, each declared before it is used', () => {
   const between = (html: string, id: string): unknown => JSON.parse(html.slice(html.indexOf(`id="${id}">`) + `id="${id}">`.length, html.indexOf('</script>', html.indexOf(`id="${id}">`))));
   assert.deepEqual(between(documentOf(wikiOf(suite, null), BARE, ABOUT), 'calls'), { 'op-CreateBoard': { method: 'POST', path: '/api/boards', route: [], input: { type: 'Board', source: 'Board = { id: Int }' }, actors: ['member'] } });
   const types = '# What names a board.\nNamed = { id: Int }\n# A page of them.\nPage = { of: [Named], next :? Int }\n# Not used.\nOther = { named: Named }';
-  const typed = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', null)] }, words: [{ area: 'boards', types }] }).model;
+  const typed = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', null)] }, words: [{ module: 'boards', types }] }).model;
   const reading = operationOf('boards/observations/ReadBoards.yml', { name: 'ReadBoards', description: 'Reads.', agent: 'Member', entry: 'GET /api/boards/:id/pages', input: 'Page' }, typed).operation;
   const nothing = operationOf('boards/operations/Leave.yml', { name: 'Leave', description: 'Leaves.', agent: 'Member', entry: 'POST /api/leave' }, typed).operation;
   assert.deepEqual(callsOf(wikiOf({ model: typed, types, operations: [reading, nothing], problems: [] }, null)), {
@@ -295,12 +297,12 @@ test('the page knows how each operation is called, and the type of its input wit
   });
 });
 
-test('the declarations a call needs are in the order the types are read, what every area says first, whatever the order areas.yml lists the areas in', () => {
-  const words = [{ area: '_shared', types: '# Why something is refused.\nRefusal = { code: String }' }, { area: 'boards', types: '# Why a board is refused.\nBoardRefusal = { why: Refusal, about: Int }' }];
-  const listed = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', null)] }, areas: { areas: [{ name: 'boards', description: 'The boards.' }, { name: '_shared', description: 'What every area says.' }] }, words });
+test('the declarations a call needs are in the order the types are read: that of the modules, as system.yml lists them', () => {
+  const words = [{ module: 'shared', types: '# Why something is refused.\nRefusal = { code: String }' }, { module: 'boards', types: '# Why a board is refused.\nBoardRefusal = { why: Refusal, about: Int }' }];
+  const listed = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', null)] }, system: { modules: [{ name: 'shared', description: 'What every module says.' }, { name: 'boards', description: 'The boards.' }] }, words: words.toReversed() });
   const refusing = operationOf('boards/operations/Refuse.yml', { name: 'Refuse', description: 'Refuses.', agent: 'Member', entry: 'POST /api/refusals', input: 'BoardRefusal' }, listed.model).operation;
   const wiki = wikiOf({ model: listed.model, types: '', operations: [refusing], problems: [] }, null);
-  assert.deepEqual([listed.problems, wiki.areas.map((area) => area.name)], [[], ['boards', '_shared']]);
+  assert.deepEqual([listed.problems, wiki.modules.map((module) => module.name)], [[], ['shared', 'boards']]);
   assert.deepEqual(callsOf(wiki)['op-Refuse']!.input, { type: 'BoardRefusal', source: 'Refusal = { code: String }\nBoardRefusal = { why: Refusal, about: Int }' });
 });
 
@@ -342,7 +344,7 @@ test('the document has its chrome: the sidebar, the bar of tools, where the sear
   assert.match(html, /<b>ƒ<\/b> Formaldefs <kbd>d<\/kbd>/);
   assert.match(html, /<p class="by">A specification read by <a href="https:\/\/github\.com\/enspirit\/opspicy">opspicy<\/a><\/p>/);
   assert.match(html, /<input class="find" id="q" type="search"[^>]*aria-keyshortcuts="\/"/);
-  assert.match(html, /<a href="#area-boards">Boards<span>1<\/span><\/a>/);
+  assert.match(html, /<a href="#module-boards">Boards<span>1<\/span><\/a>/);
   assert.match(html, /<a href="#tests">Last run<span>✓ 2 cases<\/span><\/a>/);
   assert.match(html, /<span class="mk checked" aria-hidden="true">✔<\/span> checked<\/span>[\s\S]*<span class="mk told" aria-hidden="true">○<\/span> told, not checked/);
   assert.match(html, /<select id="thm" aria-label="Theme">/);
@@ -351,7 +353,7 @@ test('the document has its chrome: the sidebar, the bar of tools, where the sear
   assert.match(html, /<button type="button" class="tb" id="pnote" aria-keyshortcuts="n"/);
   assert.match(html, /<\/section>\s*<section class="page" id="review"><h1>Review<\/h1>[\s\S]*id="review-empty"[\s\S]*id="review-list"[\s\S]*id="copy-md"[\s\S]*id="save-md"[\s\S]*id="clear-notes"[\s\S]*<textarea class="export" id="review-md" readonly[\s\S]*<\/section>\s*<\/main>/);
   assert.match(html, /<main id="main">\s*<div class="tools" id="tools">[\s\S]*<button type="button" class="tb" id="formal" aria-pressed="false" aria-keyshortcuts="d"[\s\S]*<section id="results" aria-live="polite"><\/section>\s*<section class="page" id="home"/);
-  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards" data-source="boards\/operations\/CreateBoard\.yml">/);
+  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="module-boards" data-source="boards\/operations\/CreateBoard\.yml">/);
   assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents"[^>]*>/);
   assert.match(html, /<section class="page" id="test-CreateBoard" data-kind="Tests" data-nav="tests">/);
   assert.match(html, /<script>document\.documentElement\.classList\.add\('js'\);[^<]*<\/script>\s*<\/head>/);
@@ -378,7 +380,7 @@ test('the input and the output are side by side, each described, their declarati
   assert.match(page('op-CreateBoard'), /<dt>Input<\/dt><dd><a href="#type-Board">Board<\/a><\/dd>/);
 });
 
-test('the Tests page holds every case as a row under its operation and its area, as the last run left it, with what did not hold under its case; the page of an area holds the rows of that area', () => {
+test('the Tests page holds every case as a row under its operation and its module, as the last run left it, with what did not hold under its case; the page of a module holds the rows of that module', () => {
   const rows = (body: string): string[] =>
     [...body.matchAll(/<tr class="(rn-[a-z]+)"([^>]*)>(.*?)<\/tr>/g)].map(([, cls, attributes, cells]) => `${cls} ${[...attributes!.matchAll(/data-(ref|in|of|result|ms)="([^"]*)"/g)].map(([, name, value]) => `${name}=${value}`).join(' ')} | ${cells!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`);
   const pages = testPagesOf(wikiOf(suite, reportOf(ran(['it is not listed']), facts)));
@@ -390,13 +392,13 @@ test('the Tests page holds every case as a row under its operation and its area,
     'rn-case ref=case-CreateBoard-ReqPre-1-violated in=op-CreateBoard result=notrun | from a condition called as visitor for: the requester is signed in ○ not run',
   ];
   assert.deepEqual(rows(body('tests')), [
-    'rn-area ref=area-boards | Boards 1 operation · 3 cases · its page 1 passed, 1 failed, 1 not run 2.4 s',
-    'rn-op ref=op-CreateBoard in=area-boards | CreateBoard Member · POST /api/boards · its page 1 passed, 1 failed, 1 not run 2.4 s',
+    'rn-module ref=module-boards | Boards 1 operation · 3 cases · its page 1 passed, 1 failed, 1 not run 2.4 s',
+    'rn-op ref=op-CreateBoard in=module-boards | CreateBoard Member · POST /api/boards · its page 1 passed, 1 failed, 1 not run 2.4 s',
     ...ofTheOperation,
   ]);
-  // The table of an area is asked to run as that area: it says which, and its operations are under nothing.
-  assert.deepEqual(rows(body('test-area-boards')), ['rn-op ref=op-CreateBoard | CreateBoard Member · POST /api/boards · its page 1 passed, 1 failed, 1 not run 2.4 s', ...ofTheOperation]);
-  assert.deepEqual([/<div class="runner">/.test(body('tests')), /<div class="runner" data-scope="area-boards" data-area="boards">/.test(body('test-area-boards'))], [true, true]);
+  // The table of a module is asked to run as that module: it says which, and its operations are under nothing.
+  assert.deepEqual(rows(body('test-module-boards')), ['rn-op ref=op-CreateBoard | CreateBoard Member · POST /api/boards · its page 1 passed, 1 failed, 1 not run 2.4 s', ...ofTheOperation]);
+  assert.deepEqual([/<div class="runner">/.test(body('tests')), /<div class="runner" data-scope="module-boards" data-module="boards">/.test(body('test-module-boards'))], [true, true]);
   // What did not hold is on the row of its case too, for the script, and the counts are named for it.
   assert.match(body('tests'), /data-failed="\[&quot;it is not listed&quot;\]"/);
   assert.deepEqual([...body('tests').matchAll(/data-tile="(\w+)"><b>(\d+)</g)].map(([, name, count]) => `${name} ${count}`), ['ran 2', 'passed 1', 'failed 1', 'notrun 1']);
@@ -406,43 +408,46 @@ test('the Tests page holds every case as a row under its operation and its area,
   assert.deepEqual(rows(unrun).map((row) => row.split(' | ')[1]), ['Boards 1 operation · 3 cases · its page 3 cases, not run', 'CreateBoard Member · POST /api/boards · its page 3 cases, not run', 'example a member makes one ○ not run', 'counterexample the name is blank for: the name is not blank ○ not run', 'from a condition called as visitor for: the requester is signed in ○ not run']);
 });
 
-test('the Dependencies page draws what the areas depend on, and lists it under each drawing in rows that are no citizens', () => {
+test('the Dependencies page draws what the modules depend on, and lists it under each drawing in rows that are no citizens', () => {
   const html = documentOf(wikiOf(suite, null), BARE, ABOUT);
   assert.match(html, /<a href="#types">Types<\/a>\s*<a href="#dependencies">Dependencies<\/a>/);
   const body = page('dependencies');
-  // The one operation says a condition of what every area says: boards depends on it, and nothing depends on boards.
-  assert.match(body, /<svg class="dep dep-areas"[^>]*aria-label="The areas, those that depend on others first: 1 dependency, none against the order\."/);
-  assert.match(body, /<g class="dep-arc" data-from="boards" data-to="_shared"><title>boards depends on _shared: 1 citizen<\/title>/);
-  assert.match(body, /<td><a href="#area-boards">Boards<\/a><\/td><td><a href="#area-_shared">Shared<\/a><\/td><td>1 operation says <a href="#condition-_shared-conditions-1">the requester is signed in<\/a><\/td>/);
-  // No operation names the word of another area: there is no drawing of names, and the table says none.
+  // The one operation says a condition of what every module says, which holds the one state too: boards and members depend on it, and nothing depends on them.
+  assert.match(body, /<svg class="dep dep-modules"[^>]*aria-label="The modules, those that depend on others first: 2 dependencies, none against the order\."/);
+  assert.match(body, /<g class="dep-arc" data-from="boards" data-to="shared"><title>boards depends on shared: 2 citizens<\/title>/);
+  assert.match(body, /<g class="dep-arc state" data-from="members" data-to="shared"><title>members depends on shared: 1 citizen, by reading its state alone<\/title>/);
+  assert.match(body, /<td><a href="#module-boards">Boards<\/a><\/td><td><a href="#module-shared">Shared<\/a><\/td><td>1 operation says <a href="#condition-shared-conditions-1">the requester is signed in<\/a><br>2 citizens read <a class="mono" href="#state-boards">boards<\/a> <span class="m">with no name in between<\/span><\/td>/);
+  // No operation names the word of another module: there is no drawing of names, and the table says none.
   assert.doesNotMatch(body, /dep-names/);
   assert.match(body, /<h3 class="group"><span>Each name<\/span><span class="m s">0 names<\/span><\/h3><p class="sub">None\.<\/p>/);
-  // The words of two areas read the one state: the suite does not decide who holds it.
-  assert.match(body, /<td><a class="mono" href="#state-boards">boards<\/a><\/td><td><span class="m">no area: read by Boards and Members<\/span><\/td><td><span class="m">none<\/span><\/td>/);
+  // The state is held by the module that says it, and two others read it: their words, and an operation.
+  assert.match(body, /<td><a class="mono" href="#state-boards">boards<\/a><\/td><td><a href="#module-shared">Shared<\/a><\/td><td><a class="mono" href="#predicate-seesBoard">seesBoard<\/a>, <a class="mono" href="#function-members">members<\/a>, <a class="mono" href="#op-CreateBoard">CreateBoard<\/a><\/td>/);
   assert.doesNotMatch(body, /class="citizen"/);
 });
 
-test('the page of an area draws what is around it: the area, what it depends on and what depends on it', () => {
-  const boards = page('area-boards');
-  assert.match(boards, /<h2 class="group"><span>Dependencies<\/span><span class="m s">depends on 1 area, 0 depend on it<\/span><\/h2>/);
-  assert.match(boards, /<svg class="dep dep-areas"[^>]*aria-label="Boards and the areas it is joined to, those that depend on others first: 1 dependency, none against the order\."/);
-  assert.deepEqual([...boards.matchAll(/<a class="dep-node[^"]*" href="#(area-[^"]*)"/g)].map((match) => match[1]), ['area-boards', 'area-_shared']);
-  assert.match(boards, /The same is told for every area on <a href="#dependencies">Dependencies<\/a>\./);
-  // It is before what the area holds: the drawing says where the area stands, and the tables what it says.
-  assert.ok(boards.indexOf('dep-areas') < boards.indexOf('<span>Operations'));
-  // An area nothing joins to another says so, and draws nothing.
-  assert.match(page('area-members'), /<p class="sub">It depends on no other area, and none depends on it: <a href="#dependencies">Dependencies<\/a>\.<\/p>/);
-  assert.doesNotMatch(page('area-members'), /<svg/);
+test('the page of a module draws what is around it: the module, what it depends on and what depends on it', () => {
+  const boards = page('module-boards');
+  assert.match(boards, /<h2 class="group"><span>Dependencies<\/span><span class="m s">depends on 1 module, 0 depend on it<\/span><\/h2>/);
+  assert.match(boards, /<svg class="dep dep-modules"[^>]*aria-label="Boards and the modules it is joined to, those that depend on others first: 1 dependency, none against the order\."/);
+  assert.deepEqual([...boards.matchAll(/<a class="dep-node[^"]*" href="#(module-[^"]*)"/g)].map((match) => match[1]), ['module-boards', 'module-shared']);
+  assert.match(boards, /The same is told for every module on <a href="#dependencies">Dependencies<\/a>\./);
+  // It is before what the module holds: the drawing says where the module stands, and the tables what it says.
+  assert.ok(boards.indexOf('dep-modules') < boards.indexOf('<span>Operations'));
+  // A module nothing joins to another says so, and draws nothing.
+  const alone = specPagesOf(wikiOf({ ...suite, model: { ...suite.model, definitions: suite.model.definitions.filter((one) => one.module !== 'members') } }, null)).find((one) => one.id === 'module-members')!.body;
+  assert.match(alone, /<p class="sub">It depends on no other module, and none depends on it: <a href="#dependencies">Dependencies<\/a>\.<\/p>/);
+  assert.doesNotMatch(alone, /<svg/);
 });
 
-test('the drawing of an area has one switch, which shows it in detail, and both are in the page', () => {
-  const boards = page('area-boards');
+test('the drawing of a module has one switch, which shows it in detail, and both are in the page', () => {
+  const boards = page('module-boards');
   assert.match(boards, /<div class="dep-mode"><label class="dep-switch"><input type="checkbox" role="switch" class="dep-detail-on"><span class="dep-knob" aria-hidden="true"><\/span>In detail<\/label>/);
   assert.equal([...boards.matchAll(/class="dep-detail-on"/g)].length, 1);
-  assert.match(boards, /<div class="dep-plain"><div class="scroll dep-scroll"><svg class="dep dep-areas"/);
-  assert.match(boards, /<div class="dep-detailed"><div class="scroll dep-scroll"><svg class="dep dep-detail"[^>]*aria-label="Boards in detail: 1 citizen joined to the 1 citizen of another area they depend on\."/);
-  // In detail, the one arc of the area is the one reason it has: the operation says a condition of what every area says.
-  assert.match(boards, /<g class="dep-wire" data-from="op-CreateBoard" data-to="condition-_shared-conditions-1">/);
-  // The page of all the areas has both drawings already, and no switch.
+  assert.match(boards, /<div class="dep-plain"><div class="scroll dep-scroll"><svg class="dep dep-modules"/);
+  assert.match(boards, /<div class="dep-detailed"><div class="scroll dep-scroll"><svg class="dep dep-detail"[^>]*aria-label="Boards in detail: 2 citizens joined to the 2 citizens of another module they depend on\."/);
+  // In detail, the one arc of the module is the reasons it has: the operation says a condition of what every module says, and a predicate reads its state.
+  assert.match(boards, /<g class="dep-wire" data-from="op-CreateBoard" data-to="condition-shared-conditions-1">/);
+  assert.match(boards, /<g class="dep-wire state" data-from="predicate-seesBoard" data-to="state-boards">/);
+  // The page of all the modules has both drawings already, and no switch.
   assert.doesNotMatch(page('dependencies'), /dep-switch/);
 });

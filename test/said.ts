@@ -23,7 +23,13 @@ export const word = (name: string, formaldef: string) => ({ name, description: `
 export const state = (name: string, web: string, more: Record<string, unknown> = {}) => ({ name, description: `What ${name} is.`, web, ...more });
 
 /** A predicate or a function, once read. */
-export const defined = (kind: DefinitionKind, name: string, formaldef: string): Definition => ({ kind, ...signatureOf(name), description: `What ${name} is.`, formaldef, area: 'boards' });
+export const defined = (kind: DefinitionKind, name: string, formaldef: string): Definition => ({ kind, ...signatureOf(name), description: `What ${name} is.`, formaldef, module: 'boards' });
+
+/** What one module keeps, as its directory says it: `boards`, unless it is another. */
+export const kept = (state: unknown[], module = 'boards') => ({ module, state });
+
+/** What a suite of one module, `boards`, says of its system and of its state. */
+export const keeping = (state: unknown[]) => ({ system: { modules: [{ name: 'boards', description: 'The boards.' }] }, words: [kept(state)] });
 
 /** What every small suite says: who performs, where a case starts, who calls. */
 export const SAID = { agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: ACTORS } };

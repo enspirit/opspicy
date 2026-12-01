@@ -9,7 +9,7 @@ import { SAID } from './said.ts';
 const { model } = modelOf({
   ...SAID,
   words: [{
-    area: '_shared',
+    module: 'shared',
     conditions: [
       { description: 'the requester is signed in', formaldef: '_.before.me != null', violated: 'as visitor -> 401 auth.signedOut' },
       { description: 'the requester is an administrator', formaldef: "_.before.me.role == 'admin'", violated: 'as member -> 403 auth.adminOnly' },
@@ -32,7 +32,7 @@ test('a condition that says how it is violated gives a counterexample to every o
 test('a generated counterexample is written where the condition that gives it is', () => {
   const generated = casesOf(operation(), model).filter((kase) => kase.generated);
   assert.deepEqual(generated.map((kase) => kase.source), model.conditions.map((condition) => condition.source));
-  assert.deepEqual(generated.map((kase) => kase.source), ['_shared/conditions.yml', '_shared/conditions.yml']);
+  assert.deepEqual(generated.map((kase) => kase.source), ['shared/conditions.yml', 'shared/conditions.yml']);
 });
 
 test('none is made without an example to start from, or when the example is already called by who violates it', () => {

@@ -28,7 +28,7 @@ test('▶ is on the rows of the cases, on an operation\'s page and on a tests pa
   await use().go('test-CreateBoard');
   assert.equal(await use().page.locator(`#test-CreateBoard tr[data-case] .rb.run`).count(), 3);
   assert.equal(await use().page.locator('#test-CreateBoard tr.citizen:not([data-case]) .rb.run').count(), 0);
-  for (const id of ['types', 'definitions', 'area-boards']) {
+  for (const id of ['types', 'definitions', 'module-boards']) {
     await use().go(id);
     assert.equal(await use().page.locator(`#${id} .rb.run`).count(), 0);
   }
@@ -60,7 +60,7 @@ test('without a server, ▶ says why nothing is run and the command that runs th
   assert.deepEqual(use().errors, []);
 });
 
-test('without a server, the Tests page and the page of an area say the command that runs every case, of the suite and of that area; their table folds and opens all the same, with no ▶ on its rows', async () => {
+test('without a server, the Tests page and the page of a module say the command that runs every case, of the suite and of that module; their table folds and opens all the same, with no ▶ on its rows', async () => {
   await use().open('tests');
   const all = use().page.locator('#tests .runner');
   await all.locator('pre.cmd').waitFor();
@@ -71,18 +71,18 @@ test('without a server, the Tests page and the page of an area say the command t
   const visible = (): Promise<number> => all.locator('tbody tr.rn-case:not([hidden])').count();
   assert.deepEqual([await visible(), await all.locator('tr.rn-op.open').count()], [3, 1]);
   await all.locator('[data-fold]').click();
-  assert.deepEqual([await visible(), await all.locator('tbody tr:not([hidden])').count()], [0, await all.locator('tr.rn-area').count()]);
-  await all.locator('tr.rn-area .rn-tw').first().click();
+  assert.deepEqual([await visible(), await all.locator('tbody tr:not([hidden])').count()], [0, await all.locator('tr.rn-module').count()]);
+  await all.locator('tr.rn-module .rn-tw').first().click();
   await all.locator('tr[data-ref="op-CreateBoard"] .rn-what').click();
   assert.equal(await visible(), 3);
   await all.locator('tr.rn-case:not([hidden]) .rn-what').first().click();
   assert.match(await all.locator('tr.rn-more:not([hidden]) pre.cmd').innerText(), new RegExp(`^O='\\w+' CASE='.*' ROBUST=\\w+ .*${runner().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
   await all.locator('[data-unfold]').click();
   assert.equal(await visible(), await all.locator('tr.rn-case').count());
-  await use().go('test-area-boards');
-  const area = use().page.locator('#test-area-boards .runner');
-  await area.locator('pre.cmd').waitFor();
-  assert.equal(await area.locator('.rn-bar pre.cmd').innerText(), `O='boards/' ${runner()}`);
+  await use().go('test-module-boards');
+  const module = use().page.locator('#test-module-boards .runner');
+  await module.locator('pre.cmd').waitFor();
+  assert.equal(await module.locator('.rn-bar pre.cmd').innerText(), `O='boards/' ${runner()}`);
   assert.deepEqual(use().errors, []);
 });
 

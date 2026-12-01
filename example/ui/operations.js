@@ -32,7 +32,7 @@ const isText = (value) => typeof value === 'string';
 /** Whether two values are the same, whatever they hold. */
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The conditions both areas say (members/conditions.yml), of the state a clause of that kind speaks of: before the call, or after it. */
+/** The conditions both modules say (members/conditions.yml), of the state a clause of that kind speaks of: before the call, or after it. */
 const of = (kind) => (kind.endsWith('Pre') ? 'before' : 'after');
 const signedIn = (kind) => ({ kind, says: 'the requester is signed in', formaldef: 'signedIn', reads: 'session', holds: (call) => call[of(kind)].session != null });
 const notSignedIn = (kind) => ({ kind, says: 'the requester is not signed in', formaldef: '!signedIn', reads: 'session', holds: (call) => call[of(kind)].session == null });

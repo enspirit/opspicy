@@ -7,7 +7,7 @@ import { operationOf } from '../src/reading.ts';
 import { askedOf, casesAsked, commandOf, narrowed, operationAsked, problemsAsked, toldWithNoCase } from '../src/selecting.ts';
 import { SAID } from './said.ts';
 
-const { model } = modelOf({ ...SAID, words: [{ area: '_shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
+const { model } = modelOf({ ...SAID, words: [{ module: 'shared', conditions: [{ description: 'the requester is signed in', formaldef: 'true', violated: 'as visitor -> 401 auth.signedOut' }] }] });
 const written = (file: string, name: string, entry: string) =>
   operationOf(file, {
     name,
@@ -29,7 +29,7 @@ test('nothing asked is the whole suite, told as usual', () => {
   assert.deepEqual(operations.filter((operation) => operationAsked(operation, asked)).length, 3);
 });
 
-test('the operations asked for are named by their name, their area or their route, and by their method', () => {
+test('the operations asked for are named by their name, their module or their route, and by their method', () => {
   const names = (env: Record<string, string>): string[] => operations.filter((operation) => operationAsked(operation, asking(env))).map((operation) => operation.name);
   const cases: [Record<string, string>, string[]][] = [
     [{ O: 'createboard' }, ['CreateBoard']],

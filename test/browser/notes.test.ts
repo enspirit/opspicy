@@ -57,7 +57,7 @@ test('a note on a row of a listing belongs to the citizen, and one on a row of t
   assert.deepEqual(Object.keys(await kept()).sort(), [CASE, 'type-Board']);
   assert.equal((await kept())['type-Board']!.item!.kind, 'type');
   // They are shown wherever their item is: at home, and on the page of the operation.
-  await use().go('area-boards');
+  await use().go('module-boards');
   assert.equal(await box('type-Board').locator('textarea').inputValue(), 'Say what shared is.');
   await use().go('op-CreateBoard');
   assert.equal(await box(CASE).locator('textarea').inputValue(), 'Is 400 right?');
@@ -65,11 +65,11 @@ test('a note on a row of a listing belongs to the citizen, and one on a row of t
 });
 
 test('a note taken on a listing is under the row of its item at once, on a page that was shown before it was taken', async () => {
-  await use().open('area-boards');
-  assert.equal(await use().page.locator('#area-boards .note').count(), 0);
+  await use().open('module-boards');
+  assert.equal(await use().page.locator('#module-boards .note').count(), 0);
   await use().go('types');
   await noteOnRow('types-type-Board', 'Say what shared is.', 'question', 'type-Board');
-  await use().go('area-boards');
+  await use().go('module-boards');
   assert.equal(await box('type-Board').locator('textarea').inputValue(), 'Say what shared is.');
   assert.equal(await box('type-Board').locator('select').inputValue(), 'question');
   assert.equal(await use().page.locator('#type-Board .rb.nt.on').count(), 1);

@@ -1,0 +1,4 @@
+- name: boards
+  description: The boards who looks sees.
+  item: board(id)
+  web: GET /api/boards -> Boards

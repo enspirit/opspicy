@@ -47,7 +47,7 @@ test('every formaldef is shown, with no click to open it', async () => {
 });
 
 test('what needs the script is not offered: the search, the bar of tools, the theme, "Your work"', async () => {
-  await use().open('area-boards');
+  await use().open('module-boards');
   for (const selector of ['#q', '#tools', '#filter', '#formal', '#pnote', '#thm', '.work', '.fd-toggle', '.fold-all']) {
     for (const element of await use().page.locator(selector).all()) assert.equal(await element.isVisible(), false, selector);
   }
@@ -60,7 +60,7 @@ test('the document asks for nothing but itself: its style and its font are insid
   const failed: string[] = [];
   use().page.on('request', (request) => asked.push(request.url().replace(/#.*$/, '')));
   use().page.on('requestfailed', (request) => failed.push(request.url()));
-  await use().open('area-boards');
+  await use().open('module-boards');
   assert.deepEqual([...new Set(asked.filter((url) => !/^(data|about):/.test(url)))], [built.url]);
   assert.deepEqual(failed, []);
   assert.equal(await use().page.evaluate(() => document.fonts.check('16px "DM Sans"')), true, 'the font the style names is the one it carries');

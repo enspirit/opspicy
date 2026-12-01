@@ -36,7 +36,7 @@ test('what could not be made is not kept: it is tried again, and what was made b
 test('the stamp of a directory is the same until a file under it is edited, added or removed, however deep; what is not there has a stamp too', () => {
   const root = mkdtempSync(join(tmpdir(), 'opspicy-stamp-'));
   mkdirSync(join(root, 'boards/operations'), { recursive: true });
-  writeFileSync(join(root, 'areas.yml'), 'one');
+  writeFileSync(join(root, 'system.yml'), 'one');
   writeFileSync(join(root, 'boards/operations/CreateBoard.yml'), 'name: CreateBoard');
   const report = join(root, '..', `report-${process.pid}.json`);
   const now = (): string => stampOf(root, report, undefined);
@@ -47,7 +47,7 @@ test('the stamp of a directory is the same until a file under it is edited, adde
     assert.notEqual(now(), before, what);
   };
   changed('a file is longer', () => writeFileSync(join(root, 'boards/operations/CreateBoard.yml'), 'name: CreateBoards'));
-  changed('a file of the same size is written later', () => utimesSync(join(root, 'areas.yml'), new Date(2030, 0, 1), new Date(2030, 0, 1)));
+  changed('a file of the same size is written later', () => utimesSync(join(root, 'system.yml'), new Date(2030, 0, 1), new Date(2030, 0, 1)));
   changed('a file is added', () => writeFileSync(join(root, 'boards/types.elo'), ''));
   changed('a directory is added, empty', () => mkdirSync(join(root, 'members')));
   changed('a file is removed', () => rmSync(join(root, 'boards/types.elo')));
@@ -87,8 +87,8 @@ test('the document a server gives is written once, and again when the suite, its
     assert.equal(written(), after, what);
     return after;
   };
-  const file = join(root, 'specification/areas.yml');
-  again('an area says something else', () => writeFileSync(file, readFileSync(file, 'utf8').replace('The boards.', 'The boards, each a named view.')), /The boards, each a named view\./);
+  const file = join(root, 'specification/system.yml');
+  again('a module says something else', () => writeFileSync(file, readFileSync(file, 'utf8').replace('The boards.', 'The boards, each a named view.')), /The boards, each a named view\./);
   again('there is a report', () => writeFileSync(report, JSON.stringify({ format: 'opspicy-report/1', when: '2026-11-27T07:30:00.000Z', narrowed: [], fast: true, stopped: false, operations: [] })), /"run":\{"when":"2026-11-27T07:30:00.000Z"/);
   const last = again('the configuration is touched', () => utimesSync(join(root, 'config.ts'), new Date(2030, 0, 1), new Date(2030, 0, 1)), /The boards, each a named view\./);
   assert.ok(generated(last) >= generated(first));

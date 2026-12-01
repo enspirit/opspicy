@@ -90,16 +90,16 @@ test('the fast run observes, for each case, what its clauses read, an item by th
     assert.equal(code, 0, out);
     return [observed(out, 'before'), observed(out, 'after')];
   };
-  // Whoever reads the balances must be signed in: the session is looked at too.
+  // Whoever reads the balances must be signed in: the session is looked at too, and first, as `members` is listed before `expenses`.
   const listing = { O: 'ListBalances', CASE: 'Cy reads' };
-  assert.deepEqual([await run(['--fast'], listing), await run([], listing)], [[['/api/balances 200', '/api/me 200'], ['/api/balances 200', '/api/me 200']], [['/api/balances 200', '/api/me 200'], ['/api/balances 200', '/api/me 200']]]);
+  assert.deepEqual([await run(['--fast'], listing), await run([], listing)], [[['/api/me 200', '/api/balances 200'], ['/api/me 200', '/api/balances 200']], [['/api/me 200', '/api/balances 200'], ['/api/me 200', '/api/balances 200']]]);
   // Taking an expense back reads that expense and the balances: the one is asked alone, and is no more.
   const removing = { O: 'RemoveExpense', CASE: 'groceries' };
-  assert.deepEqual(await run(['--fast'], removing), [['/api/expenses/1 200', '/api/balances 200', '/api/me 200'], ['/api/expenses/1 404', '/api/balances 200', '/api/me 200']]);
+  assert.deepEqual(await run(['--fast'], removing), [['/api/me 200', '/api/expenses/1 200', '/api/balances 200'], ['/api/me 200', '/api/expenses/1 404', '/api/balances 200']]);
   // What is made is known by what the answer names: it is looked at once it is answered.
   const adding = { O: 'AddExpense', CASE: 'lunch' };
-  assert.deepEqual(await run(['--fast'], adding), [['/api/balances 200', '/api/me 200'], ['/api/expenses/3 200', '/api/balances 200', '/api/me 200']]);
+  assert.deepEqual(await run(['--fast'], adding), [['/api/me 200', '/api/balances 200'], ['/api/me 200', '/api/expenses/3 200', '/api/balances 200']]);
   // Signing in is seen in the session, which a visitor has none of, and in the balances a visitor is not told.
   const signingIn = { O: 'SignIn', CASE: 'Bob signs in' };
-  assert.deepEqual(await run(['--fast'], signingIn), [['/api/balances 401', '/api/me 401'], ['/api/balances 200', '/api/me 200']]);
+  assert.deepEqual(await run(['--fast'], signingIn), [['/api/me 401', '/api/balances 401'], ['/api/me 200', '/api/balances 200']]);
 });

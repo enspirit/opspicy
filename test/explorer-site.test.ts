@@ -11,12 +11,12 @@ import { suiteOf } from './disk.ts';
 const said = (name: string, description: string, more = ''): string => `- name: ${name}\n  description: ${description}\n${more}`;
 
 const SUITE = suiteOf({
-  'areas.yml': 'areas:\n' + said('_shared', 'What every area says.') + said('boards', 'The boards.'),
+  'system.yml': 'modules:\n' + said('shared', 'What every module says.') + said('boards', 'The boards.'),
   'agents.yml': 'agents:\n' + said('Member', 'Somebody who signed in.'),
   'backgrounds.yml': 'backgrounds:\n' + said('test/base', 'An organisation, and its members.'),
   'world.yml': 'actors:\n  - name: member\n    description: A member.\n    is: Member\n    with: { email: m@x.example, password: a-password }\n',
-  'state.yml': `state:\n  - name: boards\n    description: The boards who looks sees.\n    web: GET /api/boards -> Boards\n  - name: rows\n    description: The boards as they are kept.\n    item: row(id)\n    db:\n      table: boards\n      attributes: [name]\n`,
-  '_shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n',
+  'boards/state.yml': `- name: boards\n  description: The boards who looks sees.\n  web: GET /api/boards -> Boards\n- name: rows\n  description: The boards as they are kept.\n  item: row(id)\n  db:\n    table: boards\n    attributes: [name]\n`,
+  'shared/conditions.yml': '- description: the requester is signed in\n  formaldef: boards != null\n',
   'boards/functions.yml': said('board(id)', 'The board of this number.', '  formaldef: find(boards, b ~> b.id == id)\n'),
   'boards/types.elo': '# A board.\nBoard = { id: Int, name: String }\n# The boards.\nBoards = [Board]\n',
   'boards/operations/CreateBoard.yml': [
@@ -61,16 +61,17 @@ test('every row of a citizen says where the citizen is written: its file and its
   const expected: [string, string][] = [
     ['id="function-board"', 'boards/functions.yml:1'],
     ['id="definitions-function-board"', 'boards/functions.yml:1'],
-    ['id="condition-_shared-conditions-1"', '_shared/conditions.yml:1'],
+    ['id="condition-shared-conditions-1"', 'shared/conditions.yml:1'],
     ['id="type-Boards"', 'boards/types.elo:4'],
     ['id="clause-CreateBoard-ReqPre-2"', 'boards/operations/CreateBoard.yml:9'],
     ['id="case-CreateBoard-examples-1"', 'boards/operations/CreateBoard.yml:13'],
     ['id="case-CreateBoard-counterexamples-1"', 'boards/operations/CreateBoard.yml:21'],
-    ['id="area-boards-op-CreateBoard"', 'boards/operations/CreateBoard.yml:1'],
-    ['id="home-area-boards"', 'areas.yml:4'],
+    ['id="module-boards-op-CreateBoard"', 'boards/operations/CreateBoard.yml:1'],
+    ['id="home-module-boards"', 'system.yml:4'],
     ['id="actor-member"', 'world.yml:2'],
-    ['id="state-boards"', 'state.yml:2'],
-    ['id="state-rows"', 'state.yml:5'],
+    ['id="state-boards"', 'boards/state.yml:1'],
+    ['id="state-rows"', 'boards/state.yml:4'],
+    ['id="state-state-rows"', 'boards/state.yml:4'],
     ['id="background-test-base"', 'backgrounds.yml:2'],
     ['id="agents-agent-Member"', 'agents.yml:2'],
   ];
@@ -78,8 +79,8 @@ test('every row of a citizen says where the citizen is written: its file and its
 });
 
 test('the page of a citizen says where it is written too', () => {
-  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="area-boards" data-source="boards\/operations\/CreateBoard\.yml:1">/);
-  assert.match(html, /<section class="page" id="area-boards" data-kind="Area" data-source="areas\.yml:4">/);
+  assert.match(html, /<section class="page" id="op-CreateBoard" data-kind="Operation" data-nav="module-boards" data-source="boards\/operations\/CreateBoard\.yml:1">/);
+  assert.match(html, /<section class="page" id="module-boards" data-kind="Module" data-source="system\.yml:4">/);
   assert.match(html, /<section class="page" id="agent-Member" data-kind="Agent" data-nav="agents" data-source="agents\.yml:2">/);
 });
 

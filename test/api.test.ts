@@ -271,7 +271,7 @@ async function toldBy(on: Bench, asked: unknown, leavesAfter = Infinity): Promis
 test('every case of the suite is run when it is asked, and each is told as it is run: what is to be run, then each case before and after, then the counts', async () => {
   const messages = await toldBy(bench, {});
   const [started, ended] = [messages[0]!, messages.at(-1)!];
-  assert.deepEqual([started.is, started.mode, started.area, started.cases], ['started', 'fast', undefined, 10]);
+  assert.deepEqual([started.is, started.mode, started.module, started.cases], ['started', 'fast', undefined, 10]);
   assert.deepEqual(started.operations.map((one: Body) => [one.ref, one.name, one.cases.length]), [['op-CreateBoard', 'CreateBoard', 3], ['op-Enter', 'Enter', 2], ['op-RenameBoard', 'RenameBoard', 3], ['op-ListBoards', 'ListBoards', 2]]);
   // Each case is said before it is run, then told: in the order of what was to be run, one at a time.
   const during = messages.slice(1, -1);
@@ -286,16 +286,16 @@ test('every case of the suite is run when it is asked, and each is told as it is
   assert.ok(typeof ended.seconds === 'number' && during.every((one) => one.is === 'running' || typeof one.seconds === 'number'));
 });
 
-test('the cases of one area are run when its anchor is given, in the mode asked; a run that ended is written as the report of the explorer, as the runner writes it', async () => {
+test('the cases of one module are run when its anchor is given, in the mode asked; a run that ended is written as the report of the explorer, as the runner writes it', async () => {
   const report = join(root, 'last.json');
   const reporting: Bench = { ...bench, report };
   try {
-    const messages = await toldBy(reporting, { area: 'area-boards', mode: 'complete' });
-    assert.deepEqual([messages[0]!.mode, messages[0]!.area, messages[0]!.cases], ['complete', 'area-boards', 10]);
+    const messages = await toldBy(reporting, { module: 'module-boards', mode: 'complete' });
+    assert.deepEqual([messages[0]!.mode, messages[0]!.module, messages[0]!.cases], ['complete', 'module-boards', 10]);
     assert.deepEqual([messages.at(-1)!.report, messages.at(-1)!.stopped], [report, false]);
     const written = parseReport(readFileSync(report, 'utf8'))!;
     assert.deepEqual([written.narrowed, written.fast, written.stopped, written.operations.map((one) => `${one.name}: ${one.cases.length}, ${one.cases.filter((kase) => kase.findings.length).length} failing`)], [
-      ['area boards'],
+      ['module boards'],
       false,
       false,
       ['CreateBoard: 3, 0 failing', 'Enter: 2, 0 failing', 'RenameBoard: 3, 1 failing', 'ListBoards: 2, 0 failing'],
@@ -366,12 +366,12 @@ test('a run nobody waits for stops before its next case, says so, and writes no 
   assert.deepEqual([messages.at(-1)!.passed, messages.at(-1)!.stopped, messages.at(-1)!.report, existsSync(report)], [3, true, null, false]);
 });
 
-test('no run of many cases is made where none of one is: an area the suite has not, a mode that is none, a database that is somebody\'s', async () => {
+test('no run of many cases is made where none of one is: a module the suite has not, a mode that is none, a database that is somebody\'s', async () => {
   const refusedAs = async (on: Bench, asked: unknown): Promise<unknown[]> => {
     const answer = await runs(on, asked);
     return isStreamed(answer) ? ['streamed'] : [answer.status, (answer.body as Body).refused];
   };
-  assert.deepEqual(await refusedAs(bench, { area: 'area-nowhere' }), [404, 'The specification has no area at "area-nowhere".']);
+  assert.deepEqual(await refusedAs(bench, { module: 'module-nowhere' }), [404, 'The specification has no module at "module-nowhere".']);
   assert.deepEqual((await refusedAs(bench, { mode: 'slow' }))[0], 400);
   assert.deepEqual(await refusedAs(guarded, {}), [403, 'This stack does not say that its database may be emptied, and running a case sets its Background, which empties it.']);
 });
@@ -381,12 +381,12 @@ test('over HTTP, a run of many cases is told a line at a time, as JSON, while it
   const port = await listening(server);
   const json = { 'content-type': 'application/json' };
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/api/runs`, { method: 'POST', headers: json, body: '{"area":"area-boards"}' });
+    const response = await fetch(`http://127.0.0.1:${port}/api/runs`, { method: 'POST', headers: json, body: '{"module":"module-boards"}' });
     assert.deepEqual([response.status, response.headers.get('content-type'), response.headers.get('x-frame-options')], [200, 'application/x-ndjson; charset=utf-8', 'DENY']);
     // While it is told, a case asked alone is refused: one at a time.
     const reader = response.body!.getReader();
     const first = new TextDecoder().decode((await reader.read()).value);
-    assert.match(first, /^\{"is":"started","mode":"fast","area":"area-boards","cases":10,/);
+    assert.match(first, /^\{"is":"started","mode":"fast","module":"module-boards","cases":10,/);
     assert.deepEqual((await over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}')).body, { refused: 'A case is being run, or an operation called: one at a time.' });
     let rest = '';
     for (let read = await reader.read(); !read.done; read = await reader.read()) rest += new TextDecoder().decode(read.value);
@@ -397,7 +397,7 @@ test('over HTTP, a run of many cases is told a line at a time, as JSON, while it
     assert.equal((await over(port, 'POST', '/api/run', json, '{"case":"case-CreateBoard-examples-1"}')).status, 200);
     assert.equal((await over(port, 'POST', '/api/runs', { ...json, origin: 'http://evil.example' }, '{}')).status, 403);
     assert.equal((await over(port, 'POST', '/api/runs', { 'content-type': 'text/plain' }, '{}')).status, 400);
-    assert.deepEqual((await over(port, 'POST', '/api/runs', json, '{"area":"area-nowhere"}')).body, { refused: 'The specification has no area at "area-nowhere".' });
+    assert.deepEqual((await over(port, 'POST', '/api/runs', json, '{"module":"module-nowhere"}')).body, { refused: 'The specification has no module at "module-nowhere".' });
     // What a case told is asked for by its anchor, by the page and by nobody else.
     const kept = await over(port, 'GET', '/api/ran?case=case-RenameBoard-examples-1');
     everything.push(JSON.stringify(kept.body));

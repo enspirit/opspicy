@@ -4,7 +4,7 @@
 import { callsOf } from './calls.ts';
 import { LEGEND, esc, link, plural } from './html.ts';
 import { indexOf } from './index.ts';
-import { areaTitle } from './operation.ts';
+import { moduleTitle } from './operation.ts';
 import type { Page } from './operation.ts';
 import { specPagesOf } from './pages.ts';
 import { testPagesOf } from './tests.ts';
@@ -44,8 +44,8 @@ const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-labe
     ${link('#state', 'State')}
   </div>
   <p class="chap">The specification</p>
-  <div class="nav">${wiki.areas
-    .map((area) => `<a href="#${esc(idOf('area', area.name))}">${esc(areaTitle(area.name))}<span>${area.operations.length}</span></a>`)
+  <div class="nav">${wiki.modules
+    .map((module) => `<a href="#${esc(idOf('module', module.name))}">${esc(moduleTitle(module.name))}<span>${module.operations.length}</span></a>`)
     .join('')}</div>
   <p class="chap">Index</p>
   <div class="nav">

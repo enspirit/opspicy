@@ -8,10 +8,10 @@ import { namesOf } from '../src/files.ts';
 import { meaningOf } from '../src/meaning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
-import { SAID, state } from './said.ts';
+import { SAID, kept, state } from './said.ts';
 
 const meaning = meaningOf('Refusal = { error: String, code: String, params: . }\nBoard = { id: Int, name: String }\nBoardGiven = { name: String }');
-const { model } = modelOf({ ...SAID, state: { state: [state('me', 'GET /api/me'), state('boards', 'GET /api/boards')] } });
+const { model } = modelOf({ ...SAID, words: [kept([state('me', 'GET /api/me'), state('boards', 'GET /api/boards')])] });
 const { operation } = operationOf('boards/CreateBoard.yml', {
   name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', input: 'BoardGiven', output: 'Board',
   DomPost: [{ 'the member has one more board': 'count(_.after.boards) == count(_.before.boards) + 1 && any(_.after.boards, b ~> b.id == _.output.id)' }],

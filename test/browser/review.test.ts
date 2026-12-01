@@ -19,7 +19,7 @@ async function note(page: string, row: string, text: string, kind: string): Prom
 /** Three notes, on what a function, a clause and a case say: the formaldef of the first runs over two lines, that of the second over one, the third has none. */
 async function takeNotes(): Promise<void> {
   await use().open();
-  await note('area-boards', '#function-names', 'Why one per line?', 'suggestion');
+  await note('module-boards', '#function-names', 'Why one per line?', 'suggestion');
   await note('op-CreateBoard', '#clause-CreateBoard-ReqPre-2', 'Why only blank?\nWhat about 300 characters?', 'question');
   await note('test-CreateBoard', '#test-CreateBoard tr[data-case="case-CreateBoard-counterexamples-1"]', 'Is 400 right here?', 'issue');
 }
@@ -43,7 +43,7 @@ Each note names its item three ways: \`ref\` is its anchor in explorer.html,
 
 - ref: \`function-names\`
 - kind: function
-- area: \`boards\`
+- module: \`boards\`
 - source: \`boards/functions.yml:4\`
 - quote: "The names of the boards, one per line."
 - formaldef:
@@ -60,7 +60,7 @@ Why one per line?
 - ref: \`clause-CreateBoard-ReqPre-2\`
 - kind: clause (ReqPre 2)
 - operation: \`CreateBoard\`
-- area: \`boards\`
+- module: \`boards\`
 - source: \`boards/operations/CreateBoard.yml:9\`
 - quote: "it has a name"
 - formaldef: \`input.name != ''\`
@@ -73,7 +73,7 @@ What about 300 characters?
 - ref: \`case-CreateBoard-counterexamples-1\`
 - kind: case (counterexample 1)
 - operation: \`CreateBoard\`
-- area: \`boards\`
+- module: \`boards\`
 - source: \`boards/operations/CreateBoard.yml:20\`
 - quote: "the name is empty"
 
@@ -96,7 +96,7 @@ test('the time of the export and the time of the run are the two things that cha
 
 test('a note whose item is gone from the specification is listed, and written under "No longer in the specification"', async () => {
   await use().open();
-  const gone = { kind: 'comment', text: 'It was wrong anyway.', item: { ref: 'predicate-gone', kind: 'predicate', where: '', title: 'gone', operation: '', area: 'boards', source: 'boards/predicates.yml:9', quote: 'the board is not gone', formaldef: 'false' } };
+  const gone = { kind: 'comment', text: 'It was wrong anyway.', item: { ref: 'predicate-gone', kind: 'predicate', where: '', title: 'gone', operation: '', module: 'boards', source: 'boards/predicates.yml:9', quote: 'the board is not gone', formaldef: 'false' } };
   await use().page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [KEY, JSON.stringify({ 'predicate-gone': gone })]);
   await use().page.reload();
   await use().go('review');
@@ -105,14 +105,14 @@ test('a note whose item is gone from the specification is listed, and written un
   assert.match(await item.innerText(), /gone[\s\S]*no longer in the specification/i);
   const text = await review();
   assert.match(text, /\n## No longer in the specification\n/);
-  assert.match(text, /### 1\. comment · gone\n\n- ref: `predicate-gone`\n- kind: predicate\n- area: `boards`\n- source: `boards\/predicates\.yml:9`\n- quote: "the board is not gone"\n/);
+  assert.match(text, /### 1\. comment · gone\n\n- ref: `predicate-gone`\n- kind: predicate\n- module: `boards`\n- source: `boards\/predicates\.yml:9`\n- quote: "the board is not gone"\n/);
   assert.match(text, /It was wrong anyway\.\n$/);
 });
 
 test('a note keeps what its item was when it was taken: when the item at its anchor says something else, the review tells the item as it was, and says it changed', async () => {
   await use().open();
   // The note was taken when the second ReqPre was another sentence: a clause was since removed above it.
-  const then = { ref: 'clause-CreateBoard-ReqPre-2', kind: 'clause', where: 'ReqPre 2', title: 'CreateBoard · ReqPre 2', operation: 'CreateBoard', area: 'boards', source: 'boards/operations/CreateBoard.yml:10', quote: 'the board is not archived', formaldef: '!archived(input.id)' };
+  const then = { ref: 'clause-CreateBoard-ReqPre-2', kind: 'clause', where: 'ReqPre 2', title: 'CreateBoard · ReqPre 2', operation: 'CreateBoard', module: 'boards', source: 'boards/operations/CreateBoard.yml:10', quote: 'the board is not archived', formaldef: '!archived(input.id)' };
   await use().page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [KEY, JSON.stringify({ [then.ref]: { kind: 'issue', text: 'An archived board', item: then } })]);
   await use().page.reload();
   await use().go('op-CreateBoard');
@@ -121,7 +121,7 @@ test('a note keeps what its item was when it was taken: when the item at its anc
   await use().go('review');
   const item = use().page.locator('#review .review-item');
   assert.match(await item.innerText(), /CreateBoard · ReqPre 2\s*CHANGED SINCE THE NOTE WAS TAKEN[\s\S]*“the board is not archived”\s+The specification now says “it has a name” there\./i);
-  assert.match(await review(), /\n## 1\. issue · CreateBoard · ReqPre 2\n\n- ref: `clause-CreateBoard-ReqPre-2`\n- kind: clause \(ReqPre 2\)\n- operation: `CreateBoard`\n- area: `boards`\n- source: `boards\/operations\/CreateBoard\.yml:10`\n- quote: "the board is not archived"\n- formaldef: `!archived\(input\.id\)`\n- changed: quote, formaldef\n\nAn archived board is refused nowhere\.\n$/);
+  assert.match(await review(), /\n## 1\. issue · CreateBoard · ReqPre 2\n\n- ref: `clause-CreateBoard-ReqPre-2`\n- kind: clause \(ReqPre 2\)\n- operation: `CreateBoard`\n- module: `boards`\n- source: `boards\/operations\/CreateBoard\.yml:10`\n- quote: "the board is not archived"\n- formaldef: `!archived\(input\.id\)`\n- changed: quote, formaldef\n\nAn archived board is refused nowhere\.\n$/);
   await item.getByRole('button', { name: 'The note is about what it says now' }).click();
   assert.equal(await item.locator('.tag').count(), 0);
   assert.match(await review(), /\n- source: `boards\/operations\/CreateBoard\.yml:9`\n- quote: "it has a name"\n- formaldef: `input\.name != ''`\n\nAn archived board is refused nowhere\.\n$/);
@@ -146,9 +146,9 @@ test('a note deleted on the Review page is deleted everywhere', async () => {
   assert.doesNotMatch(await review(), /function-names/);
   assert.equal(await use().page.locator('#note-count').innerText(), '2');
   assert.deepEqual(Object.keys(JSON.parse((await use().stored(KEY))!)).sort(), ['case-CreateBoard-counterexamples-1', 'clause-CreateBoard-ReqPre-2']);
-  await use().go('area-boards');
+  await use().go('module-boards');
   assert.equal(await use().page.locator('#function-names .rb.nt.on').count(), 0);
-  assert.equal(await use().page.locator('#area-boards .note').count(), 0);
+  assert.equal(await use().page.locator('#module-boards .note').count(), 0);
 });
 
 test('the focus stays in the Review page when a note is deleted from it: on the note that takes its place, and on the title when none is left', async () => {

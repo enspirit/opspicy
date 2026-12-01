@@ -32,7 +32,7 @@ function itemOf(entry, source) {
     where: entry.w || '',
     title: inOperation ? `${entry.ctx} · ${entry.w}` : standing ? entry.w : entry.n,
     operation: inOperation ? entry.ctx : '',
-    area: entry.a || '',
+    module: entry.a || '',
     source: source || '',
     quote: oneLine(entry.q || (standing ? entry.n : '')),
     formaldef: (entry.c || '').trim(),
@@ -75,7 +75,7 @@ function formaldefLine(formaldef) {
 }
 
 /** The keys of a section, by their name. */
-const KEYS = ['ref', 'kind', 'operation', 'area', 'source', 'quote', 'formaldef', 'changed'];
+const KEYS = ['ref', 'kind', 'operation', 'module', 'source', 'quote', 'formaldef', 'changed'];
 
 /**
  * The keys of an item, always in this order; one that does not apply is left out, never written
@@ -89,7 +89,7 @@ function keysOf(item, changed = []) {
     `- ref: ${code(item.ref)}`,
     `- kind: ${oneLine(item.kind)}${item.where ? ` (${oneLine(item.where)})` : ''}`,
     item.operation && `- operation: ${code(item.operation)}`,
-    item.area && `- area: ${code(item.area)}`,
+    item.module && `- module: ${code(item.module)}`,
     item.source && `- source: ${code(item.source)}`,
     item.quote && `- quote: "${oneLine(item.quote).replace(/[\\"]/g, '\\$&')}"`,
     item.formaldef && formaldefLine(item.formaldef),

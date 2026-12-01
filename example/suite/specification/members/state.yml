@@ -1,0 +1,4 @@
+# Who is signed in has a session, where they call from: a visitor has none, and is told nothing.
+- name: session
+  description: Who is signed in, where the requester calls from. A visitor has none.
+  web: GET /api/me -> Session

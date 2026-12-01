@@ -2,13 +2,13 @@
 // sections. The specification itself is in pages.ts; a test page says only what happened.
 // Pure: the wiki is given, markup is what comes out.
 //
-// The Tests page and the page of each area hold the runner: every case, by area and operation, a
+// The Tests page and the page of each module hold the runner: every case, by module and operation, a
 // row each, as the last run left it. It reads as it is; the script folds it, runs from it, tells a
 // run on its rows as it goes, and opens a case that was run on its log (script/runner.js).
 import type { Refs } from './elo.ts';
 import { RESULT, citizens, esc, link, list, plural, table } from './html.ts';
 import type { Shown } from './html.ts';
-import { answeredOf, areaTitle, callerOf, crumbs, sentOf } from './operation.ts';
+import { answeredOf, moduleTitle, callerOf, crumbs, sentOf } from './operation.ts';
 import type { Page } from './operation.ts';
 import { idOf } from './wiki.ts';
 import type { CaseView, OperationView, Result, Wiki } from './wiki.ts';
@@ -24,7 +24,7 @@ function ledger(cases: CaseView[]): { ran: number; passed: number; failed: numbe
   return { ran: passed + failed, passed, failed, notRun: cases.length - passed - failed };
 }
 
-/** The result of an area: failed when one of its operations did, passed when one ran, not run otherwise. */
+/** The result of a module: failed when one of its operations did, passed when one ran, not run otherwise. */
 export function resultOfAll(results: Result[]): Result {
   if (results.includes('failed')) return 'failed';
   return results.includes('passed') ? 'passed' : 'notrun';
@@ -40,8 +40,8 @@ function wentOf(cases: CaseView[]): string {
 const timeOf = (cases: CaseView[]): string => seconds(cases.some((one) => one.ms !== undefined) ? cases.reduce((sum, one) => sum + (one.ms ?? 0), 0) : undefined);
 const kindOf = (kase: CaseView): string => (kase.generated ? 'from a condition' : kase.kind);
 
-/** A row that holds others: an area, or an operation, with how its cases went. What is said beside its name ends with the way to its page of the tests. */
-function groupRow(cls: 'rn-area' | 'rn-op', ref: string, within: string | undefined, name: string, sub: string, cases: CaseView[]): string {
+/** A row that holds others: a module, or an operation, with how its cases went. What is said beside its name ends with the way to its page of the tests. */
+function groupRow(cls: 'rn-module' | 'rn-op', ref: string, within: string | undefined, name: string, sub: string, cases: CaseView[]): string {
   return `<tr class="${cls}" data-ref="${esc(ref)}"${within ? ` data-in="${esc(within)}"` : ''}><th scope="row" class="rn-name"><span class="rn-what">${name}</span> <span class="m s">${sub}</span></th><td class="rn-res">${esc(wentOf(cases))}</td><td class="rn-time">${timeOf(cases)}</td></tr>`;
 }
 
@@ -55,24 +55,24 @@ function caseRow(kase: CaseView, within: string): string {
 }
 
 /**
- * The runner: every case of some areas, by area and by operation, a row each, with what the last
- * run decided of it. Of one area alone, its operations are the first level, and `scope` names the
- * area as a run is asked of it. The script adds what runs and what folds; without it every row is
+ * The runner: every case of some modules, by module and by operation, a row each, with what the last
+ * run decided of it. Of one module alone, its operations are the first level, and `scope` names the
+ * module as a run is asked of it. The script adds what runs and what folds; without it every row is
  * there to read, and what did not hold is under its case.
  */
-function runner(areas: { name: string; operations: OperationView[] }[], scope?: string): string {
-  const rows = areas.map((area) => {
-    const within = idOf('area', area.name);
-    const head = scope === undefined ? groupRow('rn-area', within, undefined, esc(areaTitle(area.name)), `${plural(area.operations.length, 'operation')} · ${plural(area.operations.flatMap((one) => one.cases).length, 'case')} · ${link(`#${idOf('test-area', area.name)}`, 'its page')}`, area.operations.flatMap((one) => one.cases)) : '';
-    const operations = area.operations.map((operation) => {
+function runner(modules: { name: string; operations: OperationView[] }[], scope?: string): string {
+  const rows = modules.map((module) => {
+    const within = idOf('module', module.name);
+    const head = scope === undefined ? groupRow('rn-module', within, undefined, esc(moduleTitle(module.name)), `${plural(module.operations.length, 'operation')} · ${plural(module.operations.flatMap((one) => one.cases).length, 'case')} · ${link(`#${idOf('test-module', module.name)}`, 'its page')}`, module.operations.flatMap((one) => one.cases)) : '';
+    const operations = module.operations.map((operation) => {
       const ref = idOf('op', operation.name);
       const sub = `${esc(operation.agent)} · ${esc(`${operation.entry.method} ${operation.entry.path}`)}${operation.observes ? ' · an observation' : ''} · ${link(`#${idOf('test', operation.name)}`, 'its page')}`;
       return groupRow('rn-op', ref, scope === undefined ? within : undefined, `<span class="mono">${esc(operation.name)}</span>`, sub, operation.cases) + operation.cases.map((kase) => caseRow(kase, ref)).join('');
     });
     return head + operations.join('');
   });
-  const place = scope === undefined ? '' : ` data-scope="${esc(idOf('area', scope))}" data-area="${esc(scope)}"`;
-  return `<div class="runner"${place}><div class="rn-bar work"></div><div class="scroll"><table class="rn"><thead><tr><th>${scope === undefined ? 'Area, operation, case' : 'Operation, case'}</th><th>Result</th><th class="rn-time">Time</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
+  const place = scope === undefined ? '' : ` data-scope="${esc(idOf('module', scope))}" data-module="${esc(scope)}"`;
+  return `<div class="runner"${place}><div class="rn-bar work"></div><div class="scroll"><table class="rn"><thead><tr><th>${scope === undefined ? 'Module, operation, case' : 'Operation, case'}</th><th>Result</th><th class="rn-time">Time</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
 }
 
 function overviewPage(wiki: Wiki): Page {
@@ -111,7 +111,7 @@ function casesOf(cases: CaseView[], refs: Refs): string {
 function operationPage(operation: OperationView, refs: Refs): Page {
   const of = ledger(operation.cases);
   const summary = operation.result === 'notrun' ? 'Not run.' : `${plural(of.passed, 'case')} passed${of.failed ? `, ${of.failed} failed` : ''}${of.notRun ? `, ${of.notRun} not run` : ''}.`;
-  const body = `${crumbs(link('#tests', 'Tests'), link(`#${idOf('test-area', operation.area)}`, areaTitle(operation.area)))}
+  const body = `${crumbs(link('#tests', 'Tests'), link(`#${idOf('test-module', operation.module)}`, moduleTitle(operation.module)))}
     <h1 class="code">${esc(operation.name)}</h1>
     <p class="lead">${esc(summary)} ${RESULT[operation.result]}</p>
     <p class="sub">${link(`#${idOf('op', operation.name)}`, 'Specification of this operation')}</p>
@@ -119,17 +119,17 @@ function operationPage(operation: OperationView, refs: Refs): Page {
   return { id: idOf('test', operation.name), kind: 'Tests', title: `${operation.name} · tests`, nav: 'tests', body };
 }
 
-function areaPage(area: { name: string; operations: OperationView[] }): Page {
-  const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(areaTitle(area.name))}</h1>
-    ${runner([area], area.name)}`;
-  return { id: idOf('test-area', area.name), kind: 'Tests', title: `${areaTitle(area.name)} · tests`, nav: 'tests', body };
+function modulePage(module: { name: string; operations: OperationView[] }): Page {
+  const body = `${crumbs(link('#tests', 'Tests'))}<h1>${esc(moduleTitle(module.name))}</h1>
+    ${runner([module], module.name)}`;
+  return { id: idOf('test-module', module.name), kind: 'Tests', title: `${moduleTitle(module.name)} · tests`, nav: 'tests', body };
 }
 
-/** The areas that have something to run: one that holds words only has no test. */
-const performing = (wiki: Wiki): Wiki['areas'] => wiki.areas.filter((area) => area.operations.length > 0);
+/** The modules that have something to run: one that holds words only has no test. */
+const performing = (wiki: Wiki): Wiki['modules'] => wiki.modules.filter((module) => module.operations.length > 0);
 
-/** The test pages of a wiki: the overview, each area, and each operation's cases. */
+/** The test pages of a wiki: the overview, each module, and each operation's cases. */
 export function testPagesOf(wiki: Wiki): Page[] {
-  return [overviewPage(wiki), ...performing(wiki).map(areaPage), ...wiki.operations.map((one) => operationPage(one, wiki.refs))];
+  return [overviewPage(wiki), ...performing(wiki).map(modulePage), ...wiki.operations.map((one) => operationPage(one, wiki.refs))];
 }
 

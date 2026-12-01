@@ -2,9 +2,35 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## 0.7.0, 2026-12-01: the modules of a system, in its order, each with its state
+
+What a specification is divided in is the **modules** of the system, no longer areas: `system.yml` lists them, and **they are read in the order it lists them**, which is the suite's to choose. Each says **the state it keeps**, in a `state.yml` of its own, as it says its predicates, its functions, its conditions and its types. There is no `areas.yml`, no `state.yml` at the root, and no `_shared`: nothing a suite says is said outside a module, and no module has a standing of its own.
+
+A suite of 0.6 is not read as it is, and is rewritten by `opspicy upgrade`. Who runs a suite has nothing to change; who calls the explorer's API, or keeps addresses of it, has: a module is called a module there too.
+
+### Changed, and breaking
+
+- **`system.yml` lists the modules, as its `modules`**: each a name, that of its directory, and a description, as `areas.yml` said its areas. Every directory of the specification is a module it lists, and nothing else is one. `areas.yml` is no longer read, and a suite that still has one is told so. What it said as its `description` has no page any more: the Overview says what the system does of itself. [`doc/suite.md`](doc/suite.md#the-files-at-the-root-one-file-one-section).
+- **The modules are read in the order `system.yml` lists them**, no longer by name. A type is declared before it is used, so a type is at home in the module it belongs to, which is listed before those that use it, wherever its name falls: in the example, `Who` is back in `members`, listed before `expenses`. The operations are run, and the modules shown, in that order too.
+- **A state is said by the module that keeps it, in `<module>/state.yml`**: a list of state variables, each written as it was. Every module still reads every state by its name; where a state is said is where it is at home, in the explorer and in what depends on what. A state is said once in the suite. The `state.yml` of the root is no longer read, and its `description` has no page: the State page is an index, as Types is. [`doc/suite.md`](doc/suite.md#state-variables).
+- **`_shared` is a module as any other.** It is listed where it is to be read, is not read first unless it is listed first, and is shown under its own name. What many modules say is at home in the module it belongs to, or in one the suite names as it likes.
+- **Who holds a state is no longer derived**: it is the module that says it. A formaldef of another module that reads it with no name in between depends on that module, always: a state that the words of two modules read made neither depend, and now makes the one that does not hold it depend on the one that does. [`doc/derived.md`](doc/derived.md#what-a-module-depends-on).
+- **The explorer says module where it said area**, in its pages, in its addresses (`#module-boards` was `#area-boards`, `#test-module-boards` was `#test-area-boards`) and in its API: `POST /api/runs` takes `{module, mode}` where it took `{area, mode}`. A note a reader took on the page of an area is told, in a review, at an address that is no more.
+- **A state is at home on the page of its module**, under State, before its operations; the State page lists the states of every module, each leading there. The search tells a state by its module.
+
+### How to upgrade
+
+`opspicy upgrade` rewrites a suite of 0.6 in place, and says what it did:
+
+- **The areas of `areas.yml` become the `modules` of `system.yml`, in the order 0.6 read them**, `_shared` first and the others by name, each as it was written: every type is declared before it is used, as it was. `areas.yml` is removed. Then put them in the order the system has them, and each type where it belongs.
+- **Each state of `state.yml` goes to the `state.yml` of the module that keeps it**: the one module whose predicates and functions read it, by its name or by that of its item; where none does, the one whose operations and conditions do. A state that several read, or none, is put in the first module, and told: it is the suite's to move. `state.yml` is removed.
+- What `areas.yml` and `state.yml` said as their `description` is kept as a comment, above `modules` and above the first state, and told: nothing reads it.
+
+Commit before, and read the difference after. Run again, it finds nothing to do.
+
 ## 0.6.0, 2026-12-01: what the areas depend on
 
-The explorer **draws what each area depends on**, of the others: the names it says that are at home elsewhere, the conditions, the types, and the states it reads with no name in between. It is drawn for all the areas on a Dependencies page, and for each area on its own page. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-an-area-depends-on).
+The explorer **draws what each area depends on**, of the others: the names it says that are at home elsewhere, the conditions, the types, and the states it reads with no name in between. It is drawn for all the areas on a Dependencies page, and for each area on its own page. Nothing of it is written in a suite: who holds a state, what depends on what and the order of the areas are [derived](doc/derived.md#what-a-module-depends-on).
 
 A suite written for 0.5 has nothing to change, and neither has who runs it: install 0.6.0 as you installed the one before. The runner, the suite it reads and the report it writes are what they were.
 

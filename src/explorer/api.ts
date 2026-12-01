@@ -1,5 +1,5 @@
 // What the served explorer does when its page asks: says what it serves, runs one case, or every
-// case of the suite or of an area, telling each as it is run, calls an operation as an actor of
+// case of the suite or of a module, telling each as it is run, calls an operation as an actor of
 // the world, and writes the review beside the specification. It is the
 // runner, asked from a page: a case is run as main.ts runs it, through the front door, against
 // the system the suite's configuration names.
@@ -129,7 +129,7 @@ function reportBefore(file: string): Report | null {
 }
 
 /** A run in words, as a report says what was asked of it. */
-const asked = (scope: Scope): string[] => (scope.of === 'suite' ? [] : scope.of === 'area' ? [`area ${scope.area}`] : scope.of === 'operation' ? [`operation ${scope.operation}`] : [`operation ${scope.operation}, case "${scope.kase}"`]);
+const asked = (scope: Scope): string[] => (scope.of === 'suite' ? [] : scope.of === 'module' ? [`module ${scope.module}`] : scope.of === 'operation' ? [`operation ${scope.operation}`] : [`operation ${scope.operation}, case "${scope.kase}"`]);
 
 /**
  * The report after a run. A run of the whole suite is the report, as the runner writes it. A run
@@ -173,7 +173,7 @@ function reported(file: string, ran: Ran[], facts: RunFacts, scope: Scope): { re
 }
 
 /**
- * Runs every case of the suite, of one area or of one operation, or one case, and tells each as
+ * Runs every case of the suite, of one module or of one operation, or one case, and tells each as
  * it is run. What is told, a message at a time: `started`, with what is to be run; `running`, a
  * case, before it is; `ran`, the same case, with its result and what did not hold; `ended`, with
  * the counts. The whole telling of each case, its log among it, is kept for the page to ask for
@@ -201,7 +201,7 @@ export async function runs(bench: Bench, asked: unknown): Promise<Told | Streame
       say({
         is: 'started',
         mode,
-        ...(scope.of === 'area' ? { area: idOf('area', scope.area) } : {}),
+        ...(scope.of === 'module' ? { module: idOf('module', scope.module) } : {}),
         cases: plan.reduce((sum, one) => sum + one.cases.length, 0),
         operations: plan.map(({ operation, cases }) => ({ ref: idOf('op', operation.name), name: operation.name, cases: cases.map((kase) => idOf('case', kase.name)) })),
       });

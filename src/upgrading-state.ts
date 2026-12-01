@@ -36,7 +36,7 @@ const UNSEEN = [
  * A document, written as it was: a list said in a line has no space within its brackets, and
  * stays in its line however long it is.
  */
-function written(document: Document): string {
+export function written(document: Document): string {
   const inLine = (_all: string, key: string, items: string): string => `${key} [${items.split('\n').map((item) => item.trim().replace(/,$/, '')).filter(Boolean).join(', ')}]`;
   return document.toString({ flowCollectionPadding: false }).replace(/^(\s*[\w-]+:)\n\s*\[\n((?:[^\n\]]*\n)+?)\s*\]$/gm, inLine);
 }
@@ -88,11 +88,11 @@ interface Written {
   given: string[];
 }
 
-/** The predicates and the functions of every area, each where it is written. */
+/** The predicates and the functions of every module, each where it is written. */
 function wordsOf(root: string): Written[] {
-  const areas = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  return areas.flatMap((area) => ['functions.yml', 'predicates.yml'].flatMap((name) => {
-    const file = join(area, name);
+  const modules = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  return modules.flatMap((module) => ['functions.yml', 'predicates.yml'].flatMap((name) => {
+    const file = join(module, name);
     const document = documentAt(join(root, file));
     if (!document || !isSeq(document.contents)) return [];
     const list = document.contents;

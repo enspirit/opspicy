@@ -53,7 +53,7 @@ function callOf(operation: OperationView, types: Type[], { agents, actors }: Wik
   return { method: operation.entry.method, path: operation.entry.path, route: placeholders(operation.entry.path), input, actors: performing };
 }
 
-/** How each operation is called, by the anchor of its page. The types are those of the suite as they are read, not as the areas are listed: what declares a type comes before what uses it. */
+/** How each operation is called, by the anchor of its page. The types are those of the suite as they are read, not as the modules are listed: what declares a type comes before what uses it. */
 export function callsOf(wiki: Wiki): Record<string, Call> {
   return Object.fromEntries(wiki.operations.map((operation) => [idOf('op', operation.name), callOf(operation, wiki.types, wiki)]));
 }

@@ -1,3 +1,5 @@
+# A member of the group, known by their name.
+Who = String
 # What somebody signs in with: who they say they are, and the password that shows it.
 Credentials = { name: Who, password: String }
 # Who is signed in.

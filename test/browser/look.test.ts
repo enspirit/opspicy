@@ -26,7 +26,7 @@ const reader = async (options: Parameters<typeof readerOf>[2]): Promise<Reader> 
 };
 
 /** The pages of every kind, the overview and the Review page among them. */
-const KINDS = ['home', 'area-boards', 'op-CreateBoard', 'agents', 'agent-Member', 'definitions', 'types', 'dependencies', 'state', 'tests', 'test-area-boards', 'test-CreateBoard', 'review'];
+const KINDS = ['home', 'module-boards', 'op-CreateBoard', 'agents', 'agent-Member', 'definitions', 'types', 'dependencies', 'state', 'tests', 'test-module-boards', 'test-CreateBoard', 'review'];
 const sideways = (r: Reader): Promise<number> => r.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const colorScheme of ['light', 'dark'] as const) {

@@ -1,5 +1,5 @@
 // What a specification is made of, once read: its citizens. Each has a name and a description,
-// and some a formal definition, its formaldef: what the suite speaks of (areas, agents, Backgrounds,
+// and some a formal definition, its formaldef: what the suite speaks of (modules, agents, Backgrounds,
 // actors, the state), its words (predicates, functions, conditions, types), its operations.
 
 /**
@@ -15,8 +15,8 @@ export interface Citizen {
   source?: string;
 }
 
-/** A place to find things: a directory of the specification, `_shared` for what every area says. */
-export type Area = Citizen;
+/** A part of the system: a directory of the specification, with the state it keeps, what it says and its operations. `system.yml` lists them, in the order they are read. */
+export type Module = Citizen;
 
 /** Who performs operations. One may be another: an Administrator is a Member. */
 export interface Agent extends Citizen {
@@ -62,6 +62,8 @@ export interface ShownByDatabase {
  * behind it (`db`), which read the same state.
  */
 export interface StateVariable extends Citizen {
+  /** The module that keeps it: the one whose `state.yml` says it. */
+  module: string;
   /** Its items, of a collection: the name one is read by, and what it is known by. */
   item?: { name: string; key: string[] };
   web?: ToldByWeb;
@@ -71,10 +73,10 @@ export interface StateVariable extends Citizen {
 /** The mechanisms a state is observed by: the front door, and the database behind it. */
 export type Mechanism = 'web' | 'db';
 
-/** A type of what is exchanged, as an area declares it in Elo: the comment above it describes it, and what follows `=` defines it. */
+/** A type of what is exchanged, as a module declares it in Elo: the comment above it describes it, and what follows `=` defines it. */
 export interface Type extends Citizen {
   formaldef: string;
-  area: string;
+  module: string;
 }
 
 /** The clauses of an operation: the four that can be checked, what triggers it, and what one example alone also shows. */
@@ -135,9 +137,9 @@ export interface Entry {
 }
 
 export interface Operation extends Citizen {
-  /** Its file, in the specification of the suite, and the area that holds it. */
+  /** Its file, in the specification of the suite, and the module that holds it. */
   file: string;
-  area: string;
+  module: string;
   /** The agent that performs it, by name. */
   agent: string;
   /** It is an observation: it only reads, and so is checked to change nothing, whatever the method it is entered by. */
@@ -153,7 +155,7 @@ export interface Operation extends Citizen {
 /** A sentence many operations say in the same words, and what decides it. */
 export interface Condition extends Citizen {
   formaldef: string;
-  area: string;
+  module: string;
   /** Who calls for it not to hold, and what is answered then: a counterexample for every operation that says it. */
   violated?: { actor: string; then: Then };
 }
@@ -170,12 +172,12 @@ export interface Definition extends Citizen {
   kind: DefinitionKind;
   parameters: string[];
   formaldef: string;
-  area: string;
+  module: string;
 }
 
 /** What the operations of a suite are said of, and what they are said with. */
 /** The files at the root of a specification: each the home of one section of the explorer, which its `description` leads. */
-export type Home = 'system' | 'areas' | 'agents' | 'state' | 'world' | 'backgrounds';
+export type Home = 'system' | 'agents' | 'world' | 'backgrounds';
 
 /** What the specified system is called, from `system.yml`. What it is, is its description. */
 export interface System {
@@ -188,16 +190,17 @@ export interface Model {
   system: System;
   /** What each file at the root says of its section, in the words of the domain, in Markdown: what the system is, who uses it, what it keeps. */
   descriptions: Partial<Record<Home, string>>;
-  areas: Area[];
+  /** The modules, in the order `system.yml` lists them: the order they are read in, and shown. */
+  modules: Module[];
   agents: Agent[];
   backgrounds: Background[];
   /** Who may call. What each signs in with is `world.actors` in a formaldef. */
   actors: Actor[];
   /** What else the runner itself knows of the world: tokens told once, addresses. `world` in a formaldef. */
   world: Record<string, unknown>;
-  /** The state variables: what the system keeps, each with the mechanisms that observe it. */
+  /** The state variables, of every module: what the system keeps, each with the mechanisms that observe it. */
   state: StateVariable[];
-  /** The predicates and the functions, of every area. */
+  /** The predicates and the functions, of every module. */
   definitions: Definition[];
   conditions: Condition[];
   types: Type[];
@@ -205,7 +208,7 @@ export interface Model {
 
 export interface Suite {
   model: Model;
-  /** The types of what is exchanged, as one text Elo reads: every area's, what every area uses first. */
+  /** The types of what is exchanged, as one text Elo reads: every module's, in the order of the modules. */
   types: string;
   operations: Operation[];
   /** What could not be read, and why: a suite with one does not run. */
@@ -213,7 +216,7 @@ export interface Suite {
 }
 
 /** A suite that says nothing. */
-export const NOTHING_SAID: Model = { system: {}, descriptions: {}, areas: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], definitions: [], conditions: [], types: [] };
+export const NOTHING_SAID: Model = { system: {}, descriptions: {}, modules: [], agents: [], backgrounds: [], actors: [], world: {}, state: [], definitions: [], conditions: [], types: [] };
 
 /** Two sentences are the same whatever their case and spacing. */
 export const sameSentence = (a: string, b: string): boolean => normal(a) === normal(b);

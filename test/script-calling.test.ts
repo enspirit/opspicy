@@ -187,7 +187,7 @@ interface Running {
   bodyText(body: unknown): string;
   modeOfRun(health: { modes?: string[]; mode: string }, asked: string): string;
   healthOf(answer: { status: number; data: unknown } | null, name: string): unknown;
-  runsCommand(area: string, runner: string, lastMode: string | null | undefined): string;
+  runsCommand(module: string, runner: string, lastMode: string | null | undefined): string;
   runsStart(): RunsTold;
   runsTold(told: RunsTold, message: unknown): RunsTold;
   runsLines(kept: string, piece: string): { messages: unknown[]; kept: string };
@@ -249,7 +249,7 @@ test('a page is served by the explorer when /api/health says what the explorer s
   assert.equal(running.healthOf(null, 'boards'), null);
 });
 
-test('the command that runs every case is the runner, narrowed to the directory of an area when one is asked, in the fast run when it was the last or there was none', () => {
+test('the command that runs every case is the runner, narrowed to the directory of a module when one is asked, in the fast run when it was the last or there was none', () => {
   const runner = 'emb run test:operations';
   assert.equal(running.runsCommand('', runner, 'complete'), 'emb run test:operations');
   assert.equal(running.runsCommand('', runner, null), 'FAST=yes emb run test:operations');
@@ -302,8 +302,8 @@ test('the messages of a run come a line of JSON each, in pieces that end anywher
   assert.deepEqual([kept, running.runsLines(kept, '\n')], ['{"refused":"it failed"}', { messages: [{ refused: 'it failed' }], kept: '' }]);
 });
 
-test('a row asks the server to run what it names, by its anchor: an area, an operation, a case, and the whole suite by none', () => {
-  assert.deepEqual(['area-boards', 'op-CreateBoard', 'case-CreateBoard-examples-1', '', 'test-CreateBoard'].map(running.runsScope), [{ area: 'area-boards' }, { operation: 'op-CreateBoard' }, { case: 'case-CreateBoard-examples-1' }, {}, {}]);
+test('a row asks the server to run what it names, by its anchor: a module, an operation, a case, and the whole suite by none', () => {
+  assert.deepEqual(['module-boards', 'op-CreateBoard', 'case-CreateBoard-examples-1', '', 'test-CreateBoard'].map(running.runsScope), [{ module: 'module-boards' }, { operation: 'op-CreateBoard' }, { case: 'case-CreateBoard-examples-1' }, {}, {}]);
 });
 
 test('the cases that wait for a run are those its first message names, and none when it names none', () => {

@@ -12,24 +12,24 @@ const opened = (page: string): Promise<string[]> =>
 const hash = (): Promise<string> => use().page.evaluate(() => location.hash);
 
 test('a click on a row shows its own formaldef and no other, and a second click hides it', async () => {
-  await use().open('area-boards');
-  assert.deepEqual(await opened('area-boards'), []);
+  await use().open('module-boards');
+  assert.deepEqual(await opened('module-boards'), []);
   await use().page.locator('#function-board td').nth(1).click();
-  assert.deepEqual(await opened('area-boards'), ['function-board']);
+  assert.deepEqual(await opened('module-boards'), ['function-board']);
   assert.equal(await use().page.locator('#function-board').getAttribute('class'), 'citizen has-fd fd-on');
   await use().page.locator('#function-board td').nth(1).click();
-  assert.deepEqual(await opened('area-boards'), []);
+  assert.deepEqual(await opened('module-boards'), []);
 });
 
 test('the ƒ of a row does the same, and its aria-expanded follows', async () => {
-  await use().open('area-boards');
+  await use().open('module-boards');
   const button = use().page.locator('#function-names .rb.fd');
   assert.equal(await button.getAttribute('aria-expanded'), 'false');
   await button.click();
-  assert.deepEqual(await opened('area-boards'), ['function-names']);
+  assert.deepEqual(await opened('module-boards'), ['function-names']);
   assert.equal(await button.getAttribute('aria-expanded'), 'true');
   await button.click();
-  assert.deepEqual(await opened('area-boards'), []);
+  assert.deepEqual(await opened('module-boards'), []);
   assert.equal(await button.getAttribute('aria-expanded'), 'false');
 });
 
@@ -44,30 +44,30 @@ test('a click on a link inside a row does not open its formaldef', async () => {
 });
 
 test('the button of a table shows the formaldefs of that table only', async () => {
-  await use().open('area-boards');
-  const button = use().page.locator('#area-boards .fd-toggle').first();
+  await use().open('module-boards');
+  const button = use().page.locator('#module-boards .fd-toggle').first();
   await button.click();
   assert.equal(await button.getAttribute('aria-expanded'), 'true');
-  assert.deepEqual(await opened('area-boards'), ['predicate-ownsBoard']);
+  assert.deepEqual(await opened('module-boards'), ['predicate-ownsBoard']);
   await button.click();
-  assert.deepEqual(await opened('area-boards'), []);
+  assert.deepEqual(await opened('module-boards'), []);
 });
 
 test('"Formal definitions" and "d" show every formaldef of every page, and the choice is kept after a reload', async () => {
-  await use().open('area-boards');
-  const total = await use().page.locator('#area-boards tr.has-fd').count();
+  await use().open('module-boards');
+  const total = await use().page.locator('#module-boards tr.has-fd').count();
   assert.ok(total > 5);
   await use().page.locator('#formal').click();
   assert.equal(await use().page.locator('#formal').getAttribute('aria-pressed'), 'true');
-  assert.equal((await opened('area-boards')).length, total);
+  assert.equal((await opened('module-boards')).length, total);
   await use().press('d');
-  assert.deepEqual(await opened('area-boards'), []);
+  assert.deepEqual(await opened('module-boards'), []);
   await use().press('d');
-  assert.equal((await opened('area-boards')).length, total);
+  assert.equal((await opened('module-boards')).length, total);
   assert.equal(await use().stored('opspicy.formal'), 'true');
   await use().page.reload();
   assert.equal(await use().page.locator('#formal').getAttribute('aria-pressed'), 'true');
-  assert.equal((await opened('area-boards')).length, total);
+  assert.equal((await opened('module-boards')).length, total);
   await use().go('types');
   assert.equal((await opened('types')).length, 6);
   await use().press('d');
@@ -92,7 +92,7 @@ test('a row of a listing (Formal definitions, Types) shows its formaldef in plac
 
 test('a row reached by its address is open', async () => {
   await use().open('type-Board');
-  assert.deepEqual(await opened('area-boards'), ['type-Board']);
+  assert.deepEqual(await opened('module-boards'), ['type-Board']);
   assert.equal(await use().page.locator('#type-Board .rb.fd').getAttribute('aria-expanded'), 'true');
 });
 
@@ -108,7 +108,7 @@ const pointAt = async (selector: string): Promise<void> => {
 };
 
 test('hovering a link to a citizen shows a card: its kind, its name, what it says and its formaldef', async () => {
-  await use().open('area-boards');
+  await use().open('module-boards');
   await use().press('d');
   await pointAt(LINK);
   const card = use().page.locator('#peek');
@@ -120,7 +120,7 @@ test('hovering a link to a citizen shows a card: its kind, its name, what it say
 });
 
 test('the card never takes the pointer, and closes when the page scrolls', async () => {
-  await use().open('area-boards');
+  await use().open('module-boards');
   await use().press('d');
   await pointAt(LINK);
   const card = use().page.locator('#peek');

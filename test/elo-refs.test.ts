@@ -7,13 +7,13 @@ import type { About } from '../src/explorer/elo.ts';
 import { NOTHING_SAID } from '../src/suite.ts';
 import type { Model } from '../src/suite.ts';
 
-const area = '_shared';
-const definition = (kind: 'predicate' | 'function', name: string, parameters: string[] = []) => ({ kind, name, parameters, description: name, formaldef: 'true', area });
+const module = 'shared';
+const definition = (kind: 'predicate' | 'function', name: string, parameters: string[] = []) => ({ kind, name, parameters, description: name, formaldef: 'true', module });
 const model: Model = {
   ...NOTHING_SAID,
-  state: [...['boards', 'me', 'name'].map((name) => ({ name, description: name, formaldef: `GET /${name}`, web: { path: `/${name}` }, ...(name === 'boards' ? { db: { table: 'boards', key: ['id'], attributes: ['name'] } } : {}) })), { name: 'cards', description: 'cards', item: { name: 'card', key: ['id'] }, web: { path: '/cards' }, db: { table: 'cards', key: ['id'], attributes: [] } }, { name: 'users', description: 'users', item: { name: 'user', key: ['email'] }, db: { table: 'users', key: ['email'], attributes: [] } }],
+  state: [...['boards', 'me', 'name'].map((name) => ({ name, description: name, module, formaldef: `GET /${name}`, web: { path: `/${name}` }, ...(name === 'boards' ? { db: { table: 'boards', key: ['id'], attributes: ['name'] } } : {}) })), { name: 'cards', description: 'cards', module, item: { name: 'card', key: ['id'] }, web: { path: '/cards' }, db: { table: 'cards', key: ['id'], attributes: [] } }, { name: 'users', description: 'users', module, item: { name: 'user', key: ['email'] }, db: { table: 'users', key: ['email'], attributes: [] } }],
   definitions: [definition('predicate', 'seesBoard', ['id']), definition('predicate', 'administrator'), definition('function', 'board', ['id']), definition('function', 'b')],
-  types: ['Board', 'BoardFilter', 'Tree'].map((name) => ({ name, description: name, formaldef: '{}', area })),
+  types: ['Board', 'BoardFilter', 'Tree'].map((name) => ({ name, description: name, formaldef: '{}', module })),
   actors: [{ name: 'admin', description: 'admin', is: 'Administrator', with: null }],
 };
 const refs = refsOf(model);
@@ -85,7 +85,7 @@ test('the citizen whose formaldef it is does not lead to itself', () => {
 });
 
 test('a function of Elo\'s own, called, is that function: never the state or the word a suite gave the same name, which is led to where it is not called', () => {
-  const state = (name: string) => ({ name, description: name, formaldef: `GET /${name}`, path: `/${name}` });
+  const state = (name: string) => ({ name, description: name, module: 'boards', formaldef: `GET /${name}`, path: `/${name}` });
   const named = refsOf({ ...model, state: [...model.state, state('count'), state('filter')], definitions: [...model.definitions, definition('function', 'first', ['these'])] });
   const led = (text: string): string => unescape(eloHtml(text, named).replace(/<a class="ref" href="#([^"]*)">([^<]*)<\/a>/g, '[$2]($1)').replace(/<[^>]*>/g, ''));
   const cases: [string, string][] = [

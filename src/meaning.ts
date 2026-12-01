@@ -31,7 +31,7 @@ export interface Meaning {
   decides(name: string): boolean | null;
 }
 
-/** The meaning of a suite: its expressions, under the names it gives, and its types as the areas declare them. */
+/** The meaning of a suite: its expressions, under the names it gives, and its types as the modules declare them. */
 export function meaningOf(types: string, names: Names = NOTHING_NAMED): Meaning {
   const known = new Map<string, Compiled>();
   const expression = (source: string): Compiled => {

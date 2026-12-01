@@ -2,24 +2,29 @@
 // the form this one reads, in place, and says what it changed. What it rewrites it keeps as it
 // was written: its comments, its order, its quotes. Run again, it finds nothing to do.
 //
-// From 0.1 and 0.2, whose suites are written alike: areas.yml, agents.yml and backgrounds.yml were
-// a list each. Each is now a map, of its description and its list (CHANGELOG.md): the list is moved
-// under its key, as it was. What it cannot decide, it finds and says: a counterexample whose input
+// From 0.1 and 0.2, whose suites are written alike: agents.yml and backgrounds.yml were a list
+// each, and so was areas.yml. Each is now a map, of its description and its list (CHANGELOG.md):
+// the list is moved under its key, as it was. What it cannot decide, it finds and says: a counterexample whose input
 // is not of its operation's type, a description that was a value of the world. What no file shows
 // (a script that runs `opspicy` alone, a state an operation changes and does not control) it says too.
 //
 // From 0.3: state.yml said the routes of the state and, apart, the relations of the database.
 // It is one state, which mechanisms observe (upgrading-state.ts).
+//
+// From 0.6: areas.yml described the areas, read by name, and one state.yml said the state. The
+// areas are the modules of system.yml, read in its order, and each says the state it keeps
+// (upgrading-modules.ts).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { YAMLMap, isSeq, parseDocument } from 'yaml';
 import { readSuite } from './files.ts';
 import { meaningOf } from './meaning.ts';
 import { isForType } from './suite.ts';
+import { modulesUpgraded } from './upgrading-modules.ts';
 import { stateUpgraded } from './upgrading-state.ts';
 
 /** The files that were a list, and the key their list is now under. */
-const LISTS: Record<string, string> = { 'areas.yml': 'areas', 'agents.yml': 'agents', 'backgrounds.yml': 'backgrounds' };
+const LISTS: Record<string, string> = { 'agents.yml': 'agents', 'backgrounds.yml': 'backgrounds' };
 
 /** A file as this opspicy reads it, or nothing when it already is: its list, as it was written, under its key. */
 export function upgraded(text: string, key: string): string | null {
@@ -90,6 +95,7 @@ export function upgrade(suite: string): Upgraded {
     return [`specification/${file}: its list is now under "${key}", beside the description it may say`];
   });
   const state = stateUpgraded(root);
+  const modules = modulesUpgraded(root);
   // What a suite of an earlier form said its own way is told when it is rewritten from that form, and once.
-  return { rewritten: [...rewritten, ...state.rewritten], found: [...(rewritten.length ? worldDescribed(root) : []), ...state.found, ...inputsOutOfType(suite)], unseen: [...(rewritten.length ? UNSEEN : []), ...state.unseen] };
+  return { rewritten: [...rewritten, ...state.rewritten, ...modules.rewritten], found: [...(rewritten.length ? worldDescribed(root) : []), ...state.found, ...modules.found, ...inputsOutOfType(suite)], unseen: [...(rewritten.length ? UNSEEN : []), ...state.unseen, ...modules.unseen] };
 }

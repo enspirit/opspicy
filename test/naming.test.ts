@@ -221,9 +221,8 @@ test('the database is read by its name, however the expression comes to it, and 
 
 test('a predicate or a function is not said in terms of itself, nor under a name that is taken', () => {
   const { problems } = modelOf({
-    areas: { areas: [{ name: 'boards', description: 'The boards.' }] },
-    state: { state: [state('boards', 'GET /api/boards'), state('old', 'GET /api/old')] },
-    words: [{ area: 'boards', predicates: [word('a(x)', 'b(x)'), word('boards', 'true'), word('twice', 'true'), 'not a predicate'], functions: [word('b(x)', 'a(x)'), word('input', '1'), word('twice', '2')] }],
+    system: { modules: [{ name: 'boards', description: 'The boards.' }] },
+    words: [{ module: 'boards', state: [state('boards', 'GET /api/boards'), state('old', 'GET /api/old')], predicates: [word('a(x)', 'b(x)'), word('boards', 'true'), word('twice', 'true'), 'not a predicate'], functions: [word('b(x)', 'a(x)'), word('input', '1'), word('twice', '2')] }],
   });
   for (const told of [/state "old": the name is taken by the suite/, /predicate "a" is said in terms of itself: a → b → a/, /predicate "boards": the name is taken by a state/, /function "input": the name is taken by the suite/, /"twice" is said twice, of the predicates and the functions/, /boards\/predicates\.yml: a predicate says its "name"/]) assert.match(problems.join('\n'), told);
   assert.equal(misnamed('old.x', { ...names, states: ['x'] }), null);
