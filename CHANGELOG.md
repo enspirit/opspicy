@@ -2,6 +2,16 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## 0.7.1, 2026-12-01: the explorer's API, from a container, when the operator says so
+
+A container must listen on every address for its port to be published, and the explorer's API refused any address that is not this machine, since a run empties the database the suite's `config.ts` points at. So `--api` could not be served from a container. **`--allow-api-on-any-host`** is the operator's word that the stack may be emptied, and with it `--api` is accepted on any address, `--host=0.0.0.0` for one.
+
+Nothing of a suite changes, and nothing changes without the flag: `opspicy serve --api` on a laptop is refused a host that is not this machine, as before, and the refusal now names the flag.
+
+### Changed, and breaking nothing
+
+- **The flag lifts the machine check only.** With it, a request's host is this machine, or an address (IPv4 or IPv6), never another name: a name of another site can be made to lead to any address (DNS rebinding). The origin of a request is still the page's own, so a page of another site is refused, and so is every request from another origin. [`doc/explorer.md`](doc/explorer.md#served-with---api).
+
 ## 0.7.0, 2026-12-01: the modules of a system, in its order, each with its state
 
 What a specification is divided in is the **modules** of the system, no longer areas: `system.yml` lists them, and **they are read in the order it lists them**, which is the suite's to choose. Each says **the state it keeps**, in a `state.yml` of its own, as it says its predicates, its functions, its conditions and its types. There is no `areas.yml`, no `state.yml` at the root, and no `_shared`: nothing a suite says is said outside a module, and no module has a standing of its own.
