@@ -99,10 +99,18 @@ test('a row reached by its address is open', async () => {
 /** A link to a citizen's row, inside a formaldef shown. */
 const LINK = '#predicate-ownsBoard + tr a.ref[href="#function-board"]';
 
+/** Points at a link as a reader does: the page is scrolled to it first, and has settled, since a card closes when the page scrolls. */
+const pointAt = async (selector: string): Promise<void> => {
+  const link = use().page.locator(selector);
+  await link.scrollIntoViewIfNeeded();
+  await use().page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
+  await link.hover();
+};
+
 test('hovering a link to a citizen shows a card: its kind, its name, what it says and its formaldef', async () => {
   await use().open('area-boards');
   await use().press('d');
-  await use().page.locator(LINK).hover();
+  await pointAt(LINK);
   const card = use().page.locator('#peek');
   await card.waitFor({ state: 'visible' });
   assert.equal(await card.locator('.k').textContent(), 'Function');
@@ -114,7 +122,7 @@ test('hovering a link to a citizen shows a card: its kind, its name, what it say
 test('the card never takes the pointer, and closes when the page scrolls', async () => {
   await use().open('area-boards');
   await use().press('d');
-  await use().page.locator(LINK).hover();
+  await pointAt(LINK);
   const card = use().page.locator('#peek');
   await card.waitFor({ state: 'visible' });
   assert.equal(await card.evaluate((element) => getComputedStyle(element).pointerEvents), 'none');
