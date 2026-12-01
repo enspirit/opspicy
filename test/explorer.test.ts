@@ -462,10 +462,11 @@ test('the Dependencies page draws what the modules depend on, and lists it under
 
 test('the page of a module draws what is around it: the module, what it depends on and what depends on it', () => {
   const boards = page('module-boards');
-  assert.match(boards, /<h2 class="group"><span>Dependencies<\/span><span class="m s">depends on 1 module, 0 depend on it<\/span><\/h2>/);
+  assert.match(boards, /<h2 class="group"><span>Dependencies<\/span><span class="m s">depends on 1 module, 0 depend on it<\/span><details class="dep-menu">/);
   assert.match(boards, /<svg class="dep dep-modules"[^>]*aria-label="Boards and the modules it is joined to, those that depend on others first: 1 dependency, none against the order\."/);
   assert.deepEqual([...boards.matchAll(/<a class="dep-node[^"]*" href="#(module-[^"]*)"/g)].map((match) => match[1]), ['module-boards', 'module-shared']);
-  assert.match(boards, /The same is told for every module on <a href="#dependency-analysis">Dependency analysis<\/a>\./);
+  // Nothing is explained between the heading and the drawing: the drawing and its legend tell it.
+  assert.match(boards, /<\/h2>\s*<div class="dep-plain">/);
   // It is before what the module holds: the drawing says where the module stands, and the tables what it says.
   assert.ok(boards.indexOf('dep-modules') < boards.indexOf('<span>Operations'));
   // A module nothing joins to another says so, and draws nothing.
@@ -476,13 +477,25 @@ test('the page of a module draws what is around it: the module, what it depends 
 
 test('the drawing of a module has one switch, which shows it in detail, and both are in the page', () => {
   const boards = page('module-boards');
-  assert.match(boards, /<div class="dep-mode"><label class="dep-switch"><input type="checkbox" role="switch" class="dep-detail-on"><span class="dep-knob" aria-hidden="true"><\/span>In detail<\/label>/);
+  // The switch is in the menu of the heading, which opens with no script and takes no room until it is asked for.
+  assert.match(boards, /<div class="dep-mode"><h2 class="group"><span>Dependencies<\/span><span class="m s">[^<]*<\/span><details class="dep-menu"><summary title="What the drawing shows" aria-label="What the drawing shows">⋯<\/summary><div class="dep-options"><label class="dep-switch"><input type="checkbox" role="switch" class="dep-detail-on"><span class="dep-knob" aria-hidden="true"><\/span>In detail<\/label><\/div><\/details><\/h2>/);
   assert.equal([...boards.matchAll(/class="dep-detail-on"/g)].length, 1);
   assert.match(boards, /<div class="dep-plain"><div class="scroll dep-scroll"><svg class="dep dep-modules"/);
   assert.match(boards, /<div class="dep-detailed"><div class="scroll dep-scroll"><svg class="dep dep-detail"[^>]*aria-label="Boards in detail: 2 citizens joined to the 2 citizens of another module they depend on\."/);
   // In detail, the one arc of the module is the reasons it has: the operation says a condition of what every module says, and a predicate reads its state.
   assert.match(boards, /<g class="dep-wire" data-from="op-CreateBoard" data-to="condition-shared-conditions-1">/);
   assert.match(boards, /<g class="dep-wire state" data-from="predicate-seesBoard" data-to="state-boards">/);
-  // The page of all the modules has both drawings already, and no switch.
-  assert.doesNotMatch(page('dependency-analysis'), /dep-switch/);
+  // The page of all the modules has the same switch, which shows all of them in detail.
+  assert.equal([...page('dependency-analysis').matchAll(/class="dep-detail-on"/g)].length, 1);
+  assert.match(page('dependency-analysis'), /<div class="dep-detailed"><div class="scroll dep-scroll"><svg class="dep dep-detail"[^>]*aria-label="The modules in detail: /);
+  // The page says in one sentence what it is of: how it is read is not explained on it.
+  assert.equal([...page('dependency-analysis').matchAll(/<p class="(lead|sub[^"]*)">/g)].filter((match) => match[1] !== 'lead').length, [...page('dependency-analysis').matchAll(/<p class="sub">None\.<\/p>/g)].length);
+});
+
+test('the document says every use, by the anchors of its two ends: where a citizen is used, within its module too', () => {
+  const html = documentOf(wikiOf(suite, null), BARE, ABOUT);
+  const uses: string[][] = JSON.parse(/<script type="application\/json" id="uses">(.*?)<\/script>/.exec(html)?.[1] ?? '[]');
+  assert.ok(uses.some(([from, to, through]) => from === 'op-CreateBoard' && to === 'condition-shared-conditions-1' && through === 'condition'));
+  assert.ok(uses.some(([from, to, through]) => from === 'predicate-seesBoard' && to === 'state-boards' && through === 'state'));
+  assert.equal(uses.length, wikiOf(suite, null).dependencies.mentions.length);
 });

@@ -331,11 +331,39 @@ svg.dep{display:block;max-width:none;height:auto}
 .dep-word.type{fill:var(--t-type)}
 .dep-word.state{fill:var(--t-key)}
 /* The one switch of the drawing of a module: which of the two is shown is decided here, with no script. */
-.dep-switch{display:inline-flex;align-items:center;gap:10px;margin:14px 0 0;font-size:14px;cursor:pointer;user-select:none}
+.dep-switch{display:inline-flex;align-items:center;gap:10px;margin:0;font-size:14px;cursor:pointer;user-select:none}
 .dep-switch input{position:absolute;opacity:0;width:1px;height:1px}
 .dep-knob{flex:none;position:relative;width:34px;height:20px;border-radius:999px;background:var(--rule)}
 .dep-knob::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--panel);box-shadow:0 0 0 1px var(--rule)}
 .dep-switch input:checked+.dep-knob{background:var(--ink)}
 .dep-switch input:checked+.dep-knob::after{transform:translateX(14px)}
 .dep-switch input:focus-visible+.dep-knob{outline:2px solid var(--link);outline-offset:2px}
+.dep .gone{display:none}
+.dep-mode>.group>span:first-child{margin-right:auto}
+.dep-menu{position:relative;align-self:center;font:400 14px/1.4 var(--sans);font-variation-settings:var(--opsz);letter-spacing:0;text-transform:none}
+.dep-menu summary{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;list-style:none;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;user-select:none}
+.dep-menu summary::-webkit-details-marker{display:none}
+.dep-menu summary:hover,.dep-menu[open] summary{background:var(--hover);color:var(--ink)}
+.dep-menu summary:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.dep-options{position:absolute;z-index:30;right:0;top:calc(100% + 6px);min-width:210px;display:flex;flex-direction:column;gap:12px;background:var(--panel);border-radius:12px;padding:14px 16px;box-shadow:0 12px 40px var(--shade),0 0 0 1px var(--rule)}
+.dep-kinds{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.dep-kinds>.m{font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.dep-switch+.dep-kinds{border-top:1px solid var(--rule);padding-top:12px}
+.dep-mode:not(:has(.dep-detail-on:checked)) .dep-switch+.dep-kinds{display:none}
+.dep-kinds label{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.dep-kinds input{accent-color:var(--ink);margin:0}
+.dep-kinds label:has(input:not(:checked)){color:var(--muted)}
+.rb.us{font-size:14px}
+#usage{max-width:860px;max-height:min(84vh,900px);overflow:auto}
+#usage h2{display:flex;flex-direction:column;gap:2px;font-size:19px;overflow-wrap:anywhere}
+#usage .k{font:600 11.5px var(--sans);color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+#usage h2 a{color:inherit;text-decoration:none}
+#usage h2 a:hover{text-decoration:underline}
+.usage-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 32px;margin-top:10px}
+.usage-lists h3{margin:8px 0 0;font-size:15px;border-bottom:1px solid var(--rule);padding-bottom:6px}
+.usage-lists h4{margin:12px 0 2px;font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.usage-lists ul{list-style:none;margin:0;padding:0}
+.usage-lists li{padding:1px 0;font-size:14px;overflow-wrap:anywhere}
+.usage-lists li .rb{width:22px;height:22px;margin-left:2px;vertical-align:middle}
+.usage-lists li>span:last-child{display:block;padding-left:14px}
 .dep-mode:has(.dep-detail-on:checked) .dep-plain,.dep-mode:not(:has(.dep-detail-on:checked)) .dep-detailed{display:none}

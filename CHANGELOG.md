@@ -2,6 +2,23 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## Unreleased: the dependencies of a specification of some size
+
+On a specification of some size, a drawing of every citizen that depends is too much to read whole, and the question most asked of it is a narrower one: where is this type, this predicate, this function used?
+
+Nothing of a suite changes.
+
+### Added: the explorer
+
+- **A drawing of citizens hides the kinds that are not ticked.** In the menu of the heading over it (⋯), a box for each part it has: State, Predicates, Functions, Conditions, Types, Operations. A kind that is not ticked is hidden with every wire that ends at it, and what is left is placed again. The choice is that of every drawing, and is remembered. [`doc/explorer.md`](doc/explorer.md#the-kinds-a-drawing-shows).
+- **The Dependency analysis page has the switch "In detail"**, as the page of a module has: every citizen that depends, of all the modules, joined to what it depends on, with the same boxes to tick. The drawing by name has them too.
+- **What a drawing shows is chosen in the menu of its heading** (⋯): the switch "In detail" is there, with the boxes under it, and takes no room on the page. It opens with no script.
+- **⇄ at the end of a row says where its citizen is used, and what it uses**, in a dialog: in every module, its own among them, by kind, each name leading to its citizen. A condition is listed with the operations that say it. The document says every use as `#uses`. [`doc/explorer.md`](doc/explorer.md#where-a-citizen-is-used).
+
+### Changed, and breaking nothing
+
+- **The dependencies are explained in one sentence.** The page of a module no longer says, under Dependencies, how its drawing is read, nor does the Dependency analysis page under each of its headings: the drawings and their legends tell it, and [`doc/derived.md`](doc/derived.md#what-a-module-depends-on) how it is derived.
+
 ## 0.7.1, 2026-12-01: the explorer's API, from a container, when the operator says so
 
 A container must listen on every address for its port to be published, and the explorer's API refused any address that is not this machine, since a run empties the database the suite's `config.ts` points at. So `--api` could not be served from a container. **`--allow-api-on-any-host`** is the operator's word that the stack may be emptied, and with it `--api` is accepted on any address, `--host=0.0.0.0` for one.

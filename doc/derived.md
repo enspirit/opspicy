@@ -168,6 +168,8 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
   | a type | it is an operation that exchanges a type the other module declares, a type made of one, or a state told as one, which is of the module that holds it. |
   | a state | its formaldef names a state the other module holds, with no name in between. |
 
+  The same four, between two citizens of one module, are **uses** that make no module depend: the explorer tells both where a citizen is used.
+
   A module depends on another when one of its citizens does. What the formaldef of a condition names, the condition depends on: an operation that says the condition **reaches** it, which is told apart and makes no dependency of its own.
 - **Shown:** the page of each module, which draws the module with those it is joined to, in the order of all of them, and in detail every citizen that depends with what it depends on; and the Dependency analysis page: an arc between two modules, with how many citizens of the one depend on the other, dashed when all do by a state; "Each dependency", which says who and on what; the drawing of names, which joins an operation to each predicate and function of another module that its own formaldefs name; "Each name", which also tells who reaches it through a condition; "Who holds a state", which says of each state the module that says it, and who reads it from another.
 - **Code:** `dependenciesOf` in [`src/explorer/depending.ts`](../src/explorer/depending.ts), drawn by [`src/explorer/diagrams.ts`](../src/explorer/diagrams.ts).

@@ -98,8 +98,8 @@ interface Box {
   rows: Row[];
   y: number;
   height: number;
-  /** Its parts, as they are placed: the name of each, and where its line is. */
-  parts: { title: string; y: number }[];
+  /** Its parts, as they are placed: the kind and the name of each, its rows, and where its line is. */
+  parts: { kind: Named['kind']; title: string; y: number; rows: Row[] }[];
 }
 
 const LINE = 21;
@@ -131,13 +131,13 @@ function placed(boxes: Box[], rows: Map<string, number>): number {
     box.y = y;
     let at = y + HEAD;
     // A part is there when the box has a row of its kind, and the rows of a part keep the order they were given.
-    box.parts = PARTS.map(([kind, title]) => ({ title, of: box.rows.filter((row) => row.kind === kind) }))
+    box.parts = PARTS.map(([kind, title]) => ({ kind, title, of: box.rows.filter((row) => row.kind === kind) }))
       .filter((part) => part.of.length)
       .map((part) => {
         const top = at;
         part.of.forEach((row, n) => rows.set(row.anchor, top + PART + n * LINE + LINE / 2));
         at += PART + part.of.length * LINE;
-        return { title: part.title, y: top };
+        return { kind: part.kind, title: part.title, y: top, rows: part.of };
       });
     box.height = at + 7 - y;
     y += box.height + GAP;
@@ -207,17 +207,18 @@ function joinedDrawn(wires: Use[], order: string[], { title, written }: Naming, 
   };
   const box = (one: Box): string => {
     const x = left;
-    const rows = one.rows
-      .map((row) => {
+    const row = (row: Row): string => {
         const middle = y.get(row.anchor) ?? 0;
         const count = row.count === undefined ? '' : `<text class="dep-count" x="${fixed(x + WIDE - 12)}" y="${fixed(middle + 4)}" text-anchor="end">${row.count}</text>`;
         return `<a class="dep-row" href="#${esc(row.anchor)}" data-dep="${esc(row.anchor)}">${row.whole ? `<title>${esc(row.whole)}</title>` : ''}<rect class="dep-hit" x="${fixed(x + 2)}" y="${fixed(middle - LINE / 2)}" width="${WIDE - 4}" height="${LINE}" rx="4"/><text class="dep-word ${row.kind}" x="${fixed(x + 12)}" y="${fixed(middle + 4)}">${esc(row.label)}</text>${count}</a>`;
-      })
-      .join('');
-    const parts = one.parts.map((part) => `<line class="dep-rule" x1="${fixed(x)}" y1="${fixed(part.y)}" x2="${fixed(x + WIDE)}" y2="${fixed(part.y)}"/><text class="dep-part" x="${fixed(x + 12)}" y="${fixed(part.y + 15)}">${esc(part.title)}</text>`).join('');
-    return `<rect class="dep-box${one.module === here ? ' here' : ''}" x="${fixed(x)}" y="${fixed(one.y)}" width="${WIDE}" height="${fixed(one.height)}" rx="8"/>${parts}<a href="#${esc(idOf('module', one.module))}"><text class="dep-name" x="${fixed(x + 12)}" y="${fixed(one.y + 22)}">${esc(one.title)}</text></a>${rows}`;
+    };
+    // A part is one group, with its rows: the page's script hides those of a kind, and places again what is left (script/depending.js).
+    const parts = one.parts.map((part) => `<g class="dep-partition" data-kind="${part.kind}"><line class="dep-rule" x1="${fixed(x)}" y1="${fixed(part.y)}" x2="${fixed(x + WIDE)}" y2="${fixed(part.y)}"/><text class="dep-part" x="${fixed(x + 12)}" y="${fixed(part.y + 15)}">${esc(part.title)}</text>${part.rows.map(row).join('')}</g>`).join('');
+    return `<g class="dep-module"><rect class="dep-box${one.module === here ? ' here' : ''}" x="${fixed(x)}" y="${fixed(one.y)}" width="${WIDE}" height="${fixed(one.height)}" rx="8"/><a href="#${esc(idOf('module', one.module))}"><text class="dep-name" x="${fixed(x + 12)}" y="${fixed(one.y + 22)}">${esc(one.title)}</text></a>${parts}</g>`;
   };
-  return `<svg class="dep ${cls}" viewBox="0 0 ${fixed(width)} ${fixed(height + 4)}" width="${fixed(width)}" role="img" aria-label="${esc(label)}">${wires.map(wire).join('')}${boxes.map(box).join('')}</svg>`;
+  // How it is placed, for who places it again: where the boxes start, how wide they are, and what a row, a head, a part and a gap take.
+  const places = [left, WIDE, LINE, HEAD, PART, GAP].join(' ');
+  return `<svg class="dep ${cls}" data-places="${places}" viewBox="0 0 ${fixed(width)} ${fixed(height + 4)}" width="${fixed(width)}" role="img" aria-label="${esc(label)}">${wires.map(wire).join('')}${boxes.map(box).join('')}</svg>`;
 }
 
 /**
@@ -234,9 +235,10 @@ export function namesDrawn({ uses, order }: Dependencies, naming: Naming): strin
 /**
  * What is around one module, in detail (`aroundOf`): every citizen that depends, joined to what it
  * depends on, whatever it goes through: a name, a condition, a type, or a state, which is dashed.
- * Each arc of the drawing of the modules is here as many wires as it has reasons.
+ * Each arc of the drawing of the modules is here as many wires as it has reasons. With no module
+ * given, it is of all the modules.
  */
-export function detailDrawn({ uses, order }: Dependencies, naming: Naming, here: string): string {
-  const label = `${naming.title(here)} in detail: ${plural(new Set(uses.map((one) => one.from.anchor)).size, 'citizen')} joined to the ${plural(new Set(uses.map((one) => one.to.anchor)).size, 'citizen')} of another module they depend on.`;
+export function detailDrawn({ uses, order }: Dependencies, naming: Naming, here?: string): string {
+  const label = `${here === undefined ? 'The modules' : naming.title(here)} in detail: ${plural(new Set(uses.map((one) => one.from.anchor)).size, 'citizen')} joined to the ${plural(new Set(uses.map((one) => one.to.anchor)).size, 'citizen')} of another module they depend on.`;
   return joinedDrawn(uses, order, naming, { cls: 'dep-detail', label, here });
 }
