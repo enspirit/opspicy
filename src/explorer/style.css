@@ -288,3 +288,41 @@ table.rn tr.rn-more>td{padding:12px var(--bleed) 18px calc(var(--bleed) + 48px);
   table.rn tr.rn-more>td,.runner[data-scope] table.rn tr.rn-more>td{padding-left:var(--bleed)}
   .rn-told{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Dependencies: two drawings, of the tokens above alone. An arc is ink, dashed where it only reads a state, and warm where it goes against the order. */
+.dep-scroll{margin-top:14px;padding:6px var(--bleed)}
+svg.dep{display:block;max-width:none;height:auto}
+.dep-box{fill:var(--panel);stroke:var(--ink);stroke-width:1.1}
+.dep-name{font:600 14px var(--sans);font-variation-settings:var(--opsz);fill:var(--ink)}
+.dep-sub,.dep-count{font:12px var(--sans);font-variation-settings:var(--opsz);fill:var(--muted)}
+.dep-word{font:12.5px var(--mono);fill:var(--ink)}
+.dep-n{font:600 11.5px var(--mono);fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.dep-hit{fill:transparent}
+.dep a:hover{text-decoration:none}
+.dep-row:hover .dep-hit,.dep-row:focus-visible .dep-hit,.dep-row.lit .dep-hit{fill:var(--hover)}
+.dep-node.here .dep-box{stroke-width:2.4}
+.dep-node:hover .dep-box,.dep-node:focus-visible .dep-box,.dep-node.lit .dep-box{fill:var(--run)}
+.dep .wire{fill:none;stroke:var(--ink);stroke-width:1.2}
+.dep .tip{fill:var(--ink)}
+.dep-wire{opacity:.45}
+.dep-arc.state .wire{stroke-dasharray:5 4}
+.dep-arc.against .wire{stroke:var(--ko);stroke-width:1.8}
+.dep-arc.against .tip,.dep-arc.against .dep-n{fill:var(--ko)}
+.dep-arc:hover .wire,.dep-wire:hover .wire{stroke-width:2.2}
+.dep-wire:hover{opacity:1}
+.dep.lighting :is(.dep-arc,.dep-wire):not(.lit){opacity:.08}
+.dep.lighting :is(.dep-arc,.dep-wire).lit{opacity:1}
+.dep.lighting :is(.dep-node,.dep-row):not(.lit) text{opacity:.35}
+.dep-legend{margin-top:10px;flex-direction:row;flex-wrap:wrap;gap:4px 22px}.dep-legend b{color:var(--ink);font-family:var(--mono);font-size:11.5px}
+.dep-key{display:inline-block;width:26px;border-top:1.5px solid var(--ink);vertical-align:middle;margin-right:4px}
+.dep-key.state{border-top-style:dashed}
+.dep-key.against{border-top:2px solid var(--ko)}
+.dep-box.here{stroke-width:2.4}
+.dep-rule{stroke:var(--ink);stroke-width:1.1}
+.dep-part{font:600 10.5px var(--sans);font-variation-settings:var(--opsz);letter-spacing:.08em;text-transform:uppercase;fill:var(--muted)}
+.dep-wire.state .wire{stroke-dasharray:5 4}
+.dep-wire.against .wire{stroke:var(--ko)}
+.dep-wire.against .tip{fill:var(--ko)}
+.dep-word.condition{font-family:var(--sans);font-variation-settings:var(--opsz);font-size:13px}
+.dep-word.type{fill:var(--t-type)}
+.dep-word.state{fill:var(--t-key)}

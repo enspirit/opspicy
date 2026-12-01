@@ -51,6 +51,7 @@ const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-labe
   <div class="nav">
     ${link('#definitions', 'Formal definitions')}
     ${link('#types', 'Types')}
+    ${link('#dependencies', 'Dependencies')}
   </div>
   <p class="chap">Testing</p>
   <div class="nav">

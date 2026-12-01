@@ -3,6 +3,7 @@
 // nothing of a run: that is in tests.ts. Pure: the wiki is given, markup is what comes out.
 import { isA } from '../suite.ts';
 import type { Agent, Condition, Definition, Home, StateVariable, Type } from '../suite.ts';
+import { dependenciesPage } from './dependencies.ts';
 import type { Refs } from './elo.ts';
 import { citizens, described, elo, esc, link, list, mono, plural, said } from './html.ts';
 import type { Shown } from './html.ts';
@@ -181,5 +182,5 @@ function backgroundsPage(wiki: Wiki): Page {
 /** The pages of the specification, in the order the navigation shows them. */
 export function specPagesOf(wiki: Wiki): Page[] {
   const around = { types: new Map(wiki.areas.flatMap((area) => area.types).map((one) => [one.name, one])), conditions: wiki.areas.flatMap((area) => area.conditions), state: wiki.state, refs: wiki.refs };
-  return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki.refs)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
+  return [overviewPage(wiki), agentsPage(wiki), statePage(wiki), ...wiki.areas.map((area) => areaPage(area, wiki.refs)), ...wiki.operations.map((one) => operationPage(one, around)), ...wiki.agents.map((one) => agentPage(one, wiki)), definitionsPage(wiki), typesPage(wiki), dependenciesPage(wiki), worldPage(wiki), backgroundsPage(wiki)];
 }
