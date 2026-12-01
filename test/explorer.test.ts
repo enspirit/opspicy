@@ -381,7 +381,9 @@ test('the document has its chrome: the sidebar, the bar of tools, where the sear
   assert.match(html, /<input class="find" id="q" type="search"[^>]*aria-keyshortcuts="\/"/);
   assert.match(html, /<a href="#module-boards">Boards<span>1<\/span><\/a>/);
   assert.match(html, /<span class="mk checked" aria-hidden="true">✔<\/span> checked<\/span>[\s\S]*<span class="mk told" aria-hidden="true">○<\/span> told, not checked/);
-  assert.match(html, /<select id="thm" aria-label="Theme">/);
+  // The theme and opspicy's own home are two icons at the end of the bar of tools, and no longer in the sidebar.
+  assert.match(html, /id="pnote"[^>]*>[^\n]*\n\s*<button type="button" class="tb icon" id="thm" title="Switch to the dark theme" aria-label="Switch to the dark theme"><svg class="i-moon"[\s\S]*?<svg class="i-sun"[\s\S]*?<\/button>\s*<a class="tb icon" id="github" href="https:\/\/github\.com\/enspirit\/opspicy" target="_blank" rel="noopener" title="opspicy on GitHub" aria-label="opspicy on GitHub"><svg[\s\S]*?<\/a>\s*<\/div>/);
+  assert.doesNotMatch(html, /<select id="thm"/);
   assert.match(html, /<\/div>\s*<dialog id="conf" aria-labelledby="conf-t"><form method="dialog">[\s\S]*<input type="url" id="c-target"[\s\S]*<input type="password" id="c-token" autocomplete="off">[\s\S]*<textarea id="c-headers"[\s\S]*<\/form><\/dialog>/);
   assert.match(html, /<button type="button" class="tb" id="pnote" aria-keyshortcuts="n"/);
   assert.match(html, /<\/section>\s*<section class="page" id="review-comments"><p class="crumb"><span class="crumb-chap">The process<\/span><span aria-hidden="true">›<\/span><span aria-current="page">Review comments<\/span><\/p><h1>Review comments<\/h1>[\s\S]*id="review-empty"[\s\S]*id="review-list"[\s\S]*id="copy-md"[\s\S]*id="save-md"[\s\S]*id="clear-notes"[\s\S]*<textarea class="export" id="review-md" readonly[\s\S]*<\/section>\s*<\/main>/);

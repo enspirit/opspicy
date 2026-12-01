@@ -3,13 +3,25 @@
 
 const theme = $('#thm');
 
-/** The theme: the system's, unless one of the two is chosen, and then it is remembered. */
+const systemIsDark = matchMedia('(prefers-color-scheme: dark)');
+/** The theme the page is in: the one chosen, or the system's. */
+const themeNow = () => document.documentElement.dataset.theme || (systemIsDark.matches ? 'dark' : 'light');
+
+/** The theme: the system's, unless one of the two is chosen, and then it is remembered. Its button says the other, which a click gives. */
 function setTheme(chosen) {
   const name = ['light', 'dark'].includes(chosen) ? chosen : '';
   if (name) document.documentElement.dataset.theme = name;
   else delete document.documentElement.dataset.theme;
-  theme.value = name;
+  const other = themeNow() === 'dark' ? 'light' : 'dark';
+  theme.title = `Switch to the ${other} theme`;
+  theme.setAttribute('aria-label', theme.title);
   local.set('opspicy.theme', name);
+}
+
+/** The other theme. Where that is the system's own, nothing is chosen any more: the page follows the system again. */
+function switchTheme() {
+  const other = themeNow() === 'dark' ? 'light' : 'dark';
+  setTheme(other === (systemIsDark.matches ? 'dark' : 'light') ? '' : other);
 }
 
 /** Opens or closes every section of a page, from the button at its top. */
@@ -75,7 +87,8 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-theme.addEventListener('change', () => setTheme(theme.value));
+theme.addEventListener('click', switchTheme);
+systemIsDark.addEventListener('change', () => setTheme(document.documentElement.dataset.theme || ''));
 addEventListener('hashchange', route);
 
 setTheme(local.get('opspicy.theme', ''));

@@ -106,30 +106,41 @@ for (const colorScheme of ['light', 'dark'] as const) {
 const background = (r: Reader): Promise<number[]> => r.page.evaluate(() => (getComputedStyle(document.body).backgroundColor.match(/\d+/g) ?? []).map(Number));
 const light = (rgb: number[]): boolean => (rgb[0]! + rgb[1]! + rgb[2]!) / 3 > 200;
 
-test('the theme is the system\'s, light or dark, until one is chosen', async () => {
+/** What the button of the theme says, and which of its two icons shows. */
+const themeButton = (r: Reader): Promise<[string | null, string[]]> => r.page.locator('#thm').evaluate((button) => [button.getAttribute('aria-label'), [...button.querySelectorAll('svg')].filter((icon) => getComputedStyle(icon).display !== 'none').map((icon) => icon.getAttribute('class') ?? '')]);
+
+test('the theme is the system\'s, light or dark, until one is chosen; its button, at the end of the bar, shows the other', async () => {
   const bright = await reader({ colorScheme: 'light' });
   const night = await reader({ colorScheme: 'dark' });
   await bright.open();
   await night.open();
   assert.equal(light(await background(bright)), true);
   assert.equal(light(await background(night)), false);
-  assert.equal(await night.page.locator('#thm').inputValue(), '');
+  assert.deepEqual(await themeButton(bright), ['Switch to the dark theme', ['i-moon']]);
+  assert.deepEqual(await themeButton(night), ['Switch to the light theme', ['i-sun']]);
   assert.equal(await night.page.evaluate(() => document.documentElement.dataset.theme), undefined);
+  // The two icons end the bar of tools, at the right of the page: the theme, then opspicy on GitHub.
+  const at = async (selector: string) => (await bright.page.locator(selector).boundingBox())!;
+  const [note, theme, github, width] = [await at('#pnote'), await at('#thm'), await at('#github'), bright.page.viewportSize()!.width];
+  assert.ok(note.x < theme.x && theme.x < github.x && github.x + github.width > width - 80 && theme.y < 60, JSON.stringify([note, theme, github]));
+  assert.deepEqual([await bright.page.locator('#github').getAttribute('href'), await bright.page.locator('.side select').count()], ['https://github.com/enspirit/opspicy', 0]);
 });
 
-test('the theme chosen overrides the system\'s and is remembered after a reload', async () => {
+test('a click on its button gives the other theme, which is remembered after a reload; back to the system\'s, nothing is chosen any more', async () => {
   const r = await reader({ colorScheme: 'light' });
   await r.open();
-  await r.page.locator('#thm').selectOption('dark');
+  await r.page.click('#thm');
   const dark = await background(r);
   assert.equal(light(dark), false);
   assert.ok(Math.max(...dark) < 60, `dark is really dark: ${dark}`);
   assert.equal(await r.stored('opspicy.theme'), '"dark"');
+  assert.deepEqual(await themeButton(r), ['Switch to the light theme', ['i-sun']]);
   await r.page.reload();
-  assert.equal(await r.page.locator('#thm').inputValue(), 'dark');
+  assert.deepEqual(await themeButton(r), ['Switch to the light theme', ['i-sun']]);
   assert.equal(light(await background(r)), false);
-  await r.page.locator('#thm').selectOption('');
+  await r.page.click('#thm');
   assert.equal(light(await background(r)), true);
+  assert.deepEqual([await r.stored('opspicy.theme'), await r.page.evaluate(() => document.documentElement.dataset.theme)], ['""', undefined]);
   await r.page.reload();
-  assert.equal(await r.page.locator('#thm').inputValue(), '');
+  assert.deepEqual(await themeButton(r), ['Switch to the dark theme', ['i-moon']]);
 });

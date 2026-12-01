@@ -63,7 +63,6 @@ tr.citizen:target>td{background:color-mix(in srgb,var(--yellow) 38%,transparent)
 .foot{margin:auto 0 0;padding:16px 8px 0}
 .legend{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);margin:0}
 .legend>span{display:flex;gap:8px;align-items:center}
-.side select{font-size:12.5px;background:transparent;border:1px solid var(--rule);border-radius:6px;padding:2px 4px;margin-top:10px;color:var(--muted)}
 
 /* Main, and the bar of tools that stays on top of every page */
 main{padding:0 56px 112px}
@@ -79,6 +78,10 @@ body.searching .tools{display:none}body.searching main{padding-top:40px}
 .tb b{font-family:var(--sign);font-weight:400;font-style:italic;font-size:17px;line-height:1}
 .tb.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tb.sm{height:26px;padding:0 10px;font-size:13px}
+.tb.icon{width:32px;padding:0;justify-content:center}.tb.icon:hover{text-decoration:none}
+/* The button of the theme shows the theme a click gives: a moon where the page is light, a sun where it is dark. */
+.i-sun{display:none}:root[data-theme=dark] .i-sun{display:inline}:root[data-theme=dark] .i-moon{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .i-sun{display:inline}:root:not([data-theme=light]) .i-moon{display:none}}
 .tb[disabled]{opacity:.45;cursor:not-allowed}
 
 .crumb{font-size:13px;color:var(--muted);margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px}
