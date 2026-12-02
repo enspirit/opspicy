@@ -180,7 +180,7 @@ A suite written for 0.4 has nothing to change, and neither has who runs it: inst
 ### Added
 
 - **Every case is run from the explorer, of the suite, of an area or of an operation, or one alone, and told as it is run.** `POST /api/runs` takes `{area, mode}`, `{operation, mode}` or `{case, mode}`, an anchor or none for the whole suite, and answers a line of JSON for each message while the run is under way: what is to be run, each case before and after, and the counts. The server keeps what each case told, its log among it, and `GET /api/ran?case=` tells it. A run that ended is written to the report the explorer was given, `--report=`: the whole suite as the runner writes it, less than that in place of what the report told of the same cases. [`doc/explorer.md`](doc/explorer.md#served-with---api).
-- **The example is whole at one address**, in the repository: `npm run training` serves the splitter with the page it gives at its front door under `/app/`, the app as a user has it and what an analyst reads beside it, and the explorer of its suite under `/spec/`, whose cases are run against a splitter of their own. Its suite specifies signing in and out, and a group that spent nothing. [`README.md`](README.md#try-it).
+- **The example is whole at one address**, in the repository: `npm run training` serves the splitter with the page it gives at its front door under `/app/`, the app as a user has it and what an analyst reads beside it, and the explorer of its suite under `/spec/`, whose cases are run against a splitter of their own. Its suite specifies signing in and out, and a group that spent nothing. [`example/README.md`](example/README.md).
 
 ## 0.4.0, 2026-11-29: state variables, and what a case reads
 

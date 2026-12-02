@@ -21,7 +21,7 @@ specification/
 
 Each of the five files of a module may be absent, and so may `operations/` and `observations/`: a module may hold words that others say, and nothing of its own. Every directory of `specification/` but `scenarios/`, which holds [the scenarios](#a-scenario-specificationscenariosnameyml) and is none, is a module, which `system.yml` lists: one with none of the seven keeps the suite from being read, and so does a file that is none of these, in a module or among its operations and its observations (a `.yaml`, a note), since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
 
-A module is a part of the system, and a place to find things, not a model of its own: [what a module says is known to every module](../README.md#status). **The modules are read in the order `system.yml` lists them**, and shown in it: that order is the suite's to choose, so that what many modules say (a refusal, who is signed in) is at home in the module it belongs to, listed before those that say it too. No module has a standing of its own: there is no `_shared`.
+A module is a part of the system, and a place to find things, not a model of its own: [what a module says is known to every module](status.md). **The modules are read in the order `system.yml` lists them**, and shown in it: that order is the suite's to choose, so that what many modules say (a refusal, who is signed in) is at home in the module it belongs to, listed before those that say it too. No module has a standing of its own: there is no `_shared`.
 
 ## The metamodel: citizens
 
