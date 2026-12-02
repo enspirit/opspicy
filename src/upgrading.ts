@@ -20,7 +20,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { YAMLMap, isSeq, parseDocument } from 'yaml';
-import { readSuite } from './files.ts';
+import { misgiven, readSuite } from './files.ts';
 import { meaningOf } from './meaning.ts';
 import { isForType } from './suite.ts';
 import type { Suite } from './suite.ts';
@@ -73,16 +73,22 @@ function worldDescribed(root: string): string[] {
 /**
  * The counterexamples whose input, written as data, is not of the type of their operation's input,
  * and which are for a precondition: in 0.2 they passed, now they violate more than what they are
- * for. Their input is corrected, or they say `for: <the type>`, where that is what they show.
+ * for, and keep the suite from being read. Their input is corrected, or they say `for: <the type>`,
+ * where that is what they show: told so here, rather than as what the reading says of them.
  */
 function inputsOutOfType(read: Suite): string[] {
-  if (read.problems.length) return read.problems.map((problem) => `it cannot be read: ${problem}`);
   const meaning = meaningOf(read.types);
+  const misgivenToo = new Set(read.operations.flatMap((operation) => misgiven(operation, meaning)));
+  const unread = read.problems.filter((problem) => !misgivenToo.has(problem));
+  if (unread.length) return unread.map((problem) => `it cannot be read: ${problem}`);
   return read.operations.flatMap((operation) =>
     operation.cases.flatMap((kase) => {
-      if (kase.kind !== 'counterexample' || !operation.input || isForType(operation, kase) || typeof kase.input === 'string') return [];
+      if (!operation.input || typeof kase.input === 'string') return [];
       const misfit = meaning.misfit(operation.input, kase.input);
-      return misfit ? [`specification/${operation.file}: counterexample "${kase.description}": its input is not a ${operation.input} (${misfit}): correct it, or say \`for: ${operation.input}\` where that is what it shows`] : [];
+      const called = `specification/${operation.file}: ${kase.kind} "${kase.description}"`;
+      if (isForType(operation, kase)) return misfit ? [] : [`${called}: its input is a ${operation.input}, which it is for: give it one that is not`];
+      if (!misfit) return [];
+      return [kase.kind === 'example' ? `${called}: its input is not a ${operation.input} (${misfit}): correct it` : `${called}: its input is not a ${operation.input} (${misfit}): correct it, or say \`for: ${operation.input}\` where that is what it shows`];
     }),
   );
 }
