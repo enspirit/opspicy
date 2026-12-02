@@ -14,7 +14,7 @@ import type { Configuration } from './configuration.ts';
 import type { Finding } from './finding.ts';
 import type { Meaning } from './meaning.ts';
 import type { State } from './observing.ts';
-import { POST, isForType, isPre, sameSentence } from './suite.ts';
+import { POST, isForType, isBefore, isPre, sameSentence } from './suite.ts';
 import type { Case, Clause, Operation } from './suite.ts';
 
 export type { State } from './observing.ts';
@@ -32,13 +32,13 @@ export interface Observed {
 /** What a refusal is, in the system specified: the suite's configuration says. */
 export type Refusals = Configuration['refusal'];
 
-const excerpt = (value: unknown): string => (JSON.stringify(value) ?? 'nothing').slice(0, 300);
+export const excerpt = (value: unknown): string => (JSON.stringify(value) ?? 'nothing').slice(0, 300);
 
 /** Whether a clause holds, or why nobody can tell. */
 function holds(meaning: Meaning, clause: Clause, context: unknown): boolean | Finding {
   const named = `${clause.kind} "${clause.description}"`;
   try {
-    const value = meaning.value(clause.formaldef ?? 'true', context, isPre(clause) ? 'pre' : 'post');
+    const value = meaning.value(clause.formaldef ?? 'true', context, isBefore(clause) ? 'pre' : 'post');
     return typeof value === 'boolean' ? value : { says: `${named} is neither true nor false`, saw: `it gives ${excerpt(value)}` };
   } catch (error) {
     return { says: `${named} could not be decided`, saw: error instanceof Error ? error.message : String(error) };
@@ -46,7 +46,7 @@ function holds(meaning: Meaning, clause: Clause, context: unknown): boolean | Fi
 }
 
 /** What to say of a clause, given whether it should hold. */
-function about(meaning: Meaning, clause: Clause, context: unknown, expected: boolean, otherwise: string): Finding[] {
+export function about(meaning: Meaning, clause: Clause, context: unknown, expected: boolean, otherwise: string): Finding[] {
   if (!clause.formaldef) return [];
   const held = holds(meaning, clause, context);
   if (typeof held !== 'boolean') return [held];

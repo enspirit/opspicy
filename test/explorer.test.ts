@@ -51,7 +51,7 @@ const { operation, problems: inOperation } = operationOf(
   model,
 );
 
-const suite: Suite = { model, types: TYPES, operations: [operation], problems: [] };
+const suite: Suite = { model, types: TYPES, operations: [operation], scenarios: [], problems: [] };
 
 const wire: Exchange[] = [
   { who: 'member', doing: 'signs in', method: 'POST', path: '/api/auth/login', sent: { email: 'm@x.example', password: 'a-password' }, status: 200, body: { token: 'planted-token' } },
@@ -133,7 +133,7 @@ test('the types are indexed by what is written of them: what a state tells or an
   const types = '# A board.\nBoard = { id: Int }\n# The boards.\nBoards = [Board]\n# A name.\nNamed = { name: String }\n# A number.\nCount = Int';
   const { model: typed } = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, system: { modules: [{ name: 'boards', description: 'The boards.' }] }, world: { actors: [actor('member', 'Member', null)] }, words: [{ module: 'boards', state: [state('boards', 'GET /api/boards -> Boards')], types }] });
   const made = operationOf('boards/operations/Rename.yml', { name: 'Rename', description: 'x', agent: 'Member', entry: 'POST /x', input: 'Named', output: 'Board', examples: [{ when: 'x', given: 'test/base, as member', then: 200 }] }, typed).operation;
-  const wiki = wikiOf({ model: typed, types, operations: [made], problems: [] }, null);
+  const wiki = wikiOf({ model: typed, types, operations: [made], scenarios: [], problems: [] }, null);
   // What a state tells is a state type, even where an operation answers it too.
   assert.deepEqual([...wiki.typeKinds], [['Board', 'state'], ['Boards', 'state'], ['Named', 'message'], ['Count', 'data']]);
   const body = specPagesOf(wiki).find((one) => one.id === 'types')!.body;
@@ -324,7 +324,7 @@ test('the page knows how each operation is called, and the type of its input wit
   const typed = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', null)] }, words: [{ module: 'boards', types }] }).model;
   const reading = operationOf('boards/observations/ReadBoards.yml', { name: 'ReadBoards', description: 'Reads.', agent: 'Member', entry: 'GET /api/boards/:id/pages', input: 'Page' }, typed).operation;
   const nothing = operationOf('boards/operations/Leave.yml', { name: 'Leave', description: 'Leaves.', agent: 'Member', entry: 'POST /api/leave' }, typed).operation;
-  assert.deepEqual(callsOf(wikiOf({ model: typed, types, operations: [reading, nothing], problems: [] }, null)), {
+  assert.deepEqual(callsOf(wikiOf({ model: typed, types, operations: [reading, nothing], scenarios: [], problems: [] }, null)), {
     'op-Leave': { method: 'POST', path: '/api/leave', route: [], input: null, actors: ['member'] },
     'op-ReadBoards': { method: 'GET', path: '/api/boards/:id/pages', route: ['id'], input: { type: 'Page', source: 'Named = { id: Int }\nPage = { of: [Named], next :? Int }' }, actors: ['member'] },
   });
@@ -334,7 +334,7 @@ test('the declarations a call needs are in the order the types are read: that of
   const words = [{ module: 'shared', types: '# Why something is refused.\nRefusal = { code: String }' }, { module: 'boards', types: '# Why a board is refused.\nBoardRefusal = { why: Refusal, about: Int }' }];
   const listed = modelOf({ agents: { agents: AGENTS }, backgrounds: { backgrounds: BACKGROUNDS }, world: { actors: [actor('member', 'Member', null)] }, system: { modules: [{ name: 'shared', description: 'What every module says.' }, { name: 'boards', description: 'The boards.' }] }, words: words.toReversed() });
   const refusing = operationOf('boards/operations/Refuse.yml', { name: 'Refuse', description: 'Refuses.', agent: 'Member', entry: 'POST /api/refusals', input: 'BoardRefusal' }, listed.model).operation;
-  const wiki = wikiOf({ model: listed.model, types: '', operations: [refusing], problems: [] }, null);
+  const wiki = wikiOf({ model: listed.model, types: '', operations: [refusing], scenarios: [], problems: [] }, null);
   assert.deepEqual([listed.problems, wiki.modules.map((module) => module.name)], [[], ['shared', 'boards']]);
   assert.deepEqual(callsOf(wiki)['op-Refuse']!.input, { type: 'BoardRefusal', source: 'Refusal = { code: String }\nBoardRefusal = { why: Refusal, about: Int }' });
 });

@@ -139,7 +139,8 @@ const asked = (scope: Scope): string[] => (scope.of === 'suite' ? [] : scope.of 
  * which it still is.
  */
 export function reportAfter(before: Report | null, ran: Ran[], facts: RunFacts, scope: Scope): Report {
-  const now = reportOf(ran, { ...facts, narrowed: asked(scope) });
+  // The explorer runs cases: what a run of the command said of the scenarios is kept as it was.
+  const now = { ...reportOf(ran, { ...facts, narrowed: asked(scope) }), scenarios: before?.scenarios ?? [] };
   if (scope.of === 'suite' || !before) return now;
   const operations = before.operations.map((one) => ({ ...one, cases: [...one.cases] }));
   for (const run of now.operations) {

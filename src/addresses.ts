@@ -13,7 +13,7 @@ export const addressOf = (name: string): string => name.replace(/[^A-Za-z0-9_-]/
 const told = (one: Citizen): string => `"${one.name}"${one.source ? ` (${one.source})` : ''}`;
 
 /** Those of one kind that are at the address of another: each address with all who are there. */
-function together(kind: string, citizens: Citizen[]): string[] {
+export function together(kind: string, citizens: Citizen[]): string[] {
   const at = new Map<string, Citizen[]>();
   for (const one of citizens) at.set(addressOf(one.name), [...(at.get(addressOf(one.name)) ?? []), one]);
   return [...at.values()].filter((all) => all.length > 1).map((all) => `the ${kind}s ${all.map(told).join(' and ')} are at the same address: name one otherwise`);

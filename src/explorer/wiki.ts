@@ -5,9 +5,9 @@
 // "when" and whether a condition gave it. A case the run did not reach is not run, and says so.
 import { addressOf } from '../addresses.ts';
 import { casesOf, gapsOf } from '../planning.ts';
-import type { Report, ReportCase } from '../report-file.ts';
+import type { Report, ReportCase, ReportScenario } from '../report-file.ts';
 import { named, sameSentence } from '../suite.ts';
-import type { Agent, Module, Background, Case, Citizen, Condition, Definition, Operation, StateVariable, Suite, System, Type, Model } from '../suite.ts';
+import type { Agent, Module, Background, Case, Citizen, Condition, Definition, Operation, Scenario, StateVariable, Step, Suite, System, Type, Model } from '../suite.ts';
 import { dependenciesOf } from './depending.ts';
 import type { Dependencies } from './depending.ts';
 import { refsOf } from './elo.ts';
@@ -27,6 +27,22 @@ export interface OperationView extends Omit<Operation, 'cases'> {
   cases: CaseView[];
   gaps: string[];
   result: Result;
+  /** The scenarios that call it, by their name. */
+  calledIn: string[];
+}
+
+/** A step of a scenario, and what the last run decided of it. */
+export interface StepView extends Step {
+  result: Result;
+  findings: string[];
+  ms?: number;
+}
+
+/** A scenario, with what the last run decided of it: what kept it from starting, when something did, and of each of its steps. */
+export interface ScenarioView extends Omit<Scenario, 'steps'> {
+  steps: StepView[];
+  result: Result;
+  findings: string[];
 }
 
 /** A module, and the citizens that are at home in it. */
@@ -64,6 +80,8 @@ export interface Wiki {
   problems: string[];
   modules: ModuleView[];
   operations: OperationView[];
+  /** The scenarios, in the order of their files. */
+  scenarios: ScenarioView[];
   agents: Agent[];
   actors: ActorView[];
   backgrounds: Background[];
@@ -105,7 +123,22 @@ function operationView(operation: Operation, suite: Suite, report: Report | null
   const cases = casesOf(operation, suite.model);
   const matched = joined(cases, reported);
   const views = cases.map((kase, at) => ({ ...kase, result: resultOf([matched[at]]), findings: matched[at]?.findings ?? [], ms: matched[at]?.ms }));
-  return { ...operation, cases: views, gaps: gapsOf(operation, cases), result: resultOf(matched) };
+  const calledIn = suite.scenarios.filter((one) => one.steps.some((step) => step.call === operation.name)).map((one) => one.name);
+  return { ...operation, cases: views, gaps: gapsOf(operation, cases), result: resultOf(matched), calledIn };
+}
+
+/**
+ * A scenario, with what the run reported of it: joined by its file, and its steps by their place,
+ * where the step there says the same sentence. A scenario rewritten since the run is not run.
+ */
+function scenarioView(scenario: Scenario, reported: ReportScenario | undefined): ScenarioView {
+  const same = reported?.steps.length === scenario.steps.length && scenario.steps.every((step, at) => reported.steps[at]?.when === step.description && reported.steps[at]?.call === step.call) ? reported : undefined;
+  const steps = scenario.steps.map((step, at): StepView => {
+    const told = same?.steps[at];
+    return { ...step, result: !told?.ran ? 'notrun' : told.findings.length ? 'failed' : 'passed', findings: told?.findings ?? [], ...(told?.ran ? { ms: told.ms } : {}) };
+  });
+  const result: Result = !same ? 'notrun' : same.findings.length || steps.some((step) => step.result === 'failed') ? 'failed' : 'passed';
+  return { ...scenario, steps, result, findings: same?.findings ?? [] };
 }
 
 function runOf(report: Report, operations: OperationView[]): RunView {
@@ -162,6 +195,7 @@ export function wikiOf(suite: Suite, report: Report | null): Wiki {
     problems: suite.problems,
     modules: modulesOf(suite, operations),
     operations,
+    scenarios: suite.scenarios.map((one) => scenarioView(one, report?.scenarios.find((told) => told.file === one.file))),
     agents: model.agents,
     actors: model.actors.map(({ name, description, source, is, with: held }) => ({ name, description, source, is, signsIn: held !== null })),
     backgrounds: model.backgrounds,

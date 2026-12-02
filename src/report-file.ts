@@ -7,6 +7,7 @@
 // It keeps nothing that went over the wire: a sign-in is sent with a password, and a case's
 // answer is not the suite's to keep. So a finding is kept in what the suite says of it, and not
 // in what was seen of the system that made it so (finding.ts).
+import type { ScenarioOutcome } from './chaining.ts';
 import type { Ran } from './report.ts';
 
 export const FORMAT = 'opspicy-report/1';
@@ -32,6 +33,25 @@ export interface ReportOperation {
   gaps: string[];
 }
 
+/** A step of a scenario, as it ran: the sentence it says, the operation it called, and what did not hold. */
+export interface ReportStep {
+  when: string;
+  call: string;
+  /** Whether it was called: a step after one that fails is not. */
+  ran: boolean;
+  findings: string[];
+  ms: number;
+}
+
+export interface ReportScenario {
+  /** Its file in the specification: the key it is joined on. */
+  file: string;
+  name: string;
+  /** What kept it from starting: nothing when its steps were reached. */
+  findings: string[];
+  steps: ReportStep[];
+}
+
 export interface Report {
   format: typeof FORMAT;
   /** When the run was made, as an ISO time. */
@@ -41,6 +61,8 @@ export interface Report {
   fast: boolean;
   stopped: boolean;
   operations: ReportOperation[];
+  /** The scenarios that were run: none, in a report written before there were any, or by a run that ran none. */
+  scenarios: ReportScenario[];
 }
 
 export interface RunFacts {
@@ -51,10 +73,11 @@ export interface RunFacts {
 }
 
 /** What the run did, as a report. */
-export function reportOf(ran: Ran[], facts: RunFacts): Report {
+export function reportOf(ran: Ran[], facts: RunFacts, scenarios: ScenarioOutcome[] = []): Report {
   return {
     format: FORMAT,
     ...facts,
+    scenarios: scenarios.map(({ scenario, kept, steps }) => ({ file: scenario.file, name: scenario.name, findings: kept, steps: steps.map(({ step, ran: called, kept: findings, ms }) => ({ when: step.description, call: step.call, ran: called, findings, ms })) })),
     operations: ran.map(({ operation, outcomes, gaps }) => ({
       file: operation.file,
       name: operation.name,
@@ -81,8 +104,12 @@ const isCase = (one: unknown): boolean =>
 /** The gaps may be absent: a report written before they were kept says none. */
 const isOperation = (one: unknown): boolean => isRecord(one) && isText(one.file) && isText(one.name) && Array.isArray(one.cases) && one.cases.every(isCase) && (one.gaps === undefined || areTexts(one.gaps));
 
+const isStep = (one: unknown): boolean => isRecord(one) && isText(one.when) && isText(one.call) && typeof one.ran === 'boolean' && areTexts(one.findings) && typeof one.ms === 'number';
+const isScenario = (one: unknown): boolean => isRecord(one) && isText(one.file) && isText(one.name) && areTexts(one.findings) && Array.isArray(one.steps) && one.steps.every(isStep);
+
+/** The scenarios may be absent: a report written before they were run says none. */
 const isReport = (value: unknown): value is Report =>
-  isRecord(value) && value.format === FORMAT && isText(value.when) && areTexts(value.narrowed) && typeof value.fast === 'boolean' && typeof value.stopped === 'boolean' && Array.isArray(value.operations) && value.operations.every(isOperation);
+  isRecord(value) && value.format === FORMAT && isText(value.when) && areTexts(value.narrowed) && typeof value.fast === 'boolean' && typeof value.stopped === 'boolean' && Array.isArray(value.operations) && value.operations.every(isOperation) && (value.scenarios === undefined || (Array.isArray(value.scenarios) && value.scenarios.every(isScenario)));
 
 /**
  * A report as it was written, or nothing when the text is not one. Read, never trusted: it is a
@@ -92,7 +119,7 @@ const isReport = (value: unknown): value is Report =>
 export function parseReport(text: string): Report | null {
   try {
     const value: unknown = JSON.parse(text);
-    return isReport(value) ? { ...value, operations: value.operations.map((one) => ({ ...one, gaps: one.gaps ?? [] })) } : null;
+    return isReport(value) ? { ...value, operations: value.operations.map((one) => ({ ...one, gaps: one.gaps ?? [] })), scenarios: value.scenarios ?? [] } : null;
   } catch {
     return null;
   }

@@ -39,6 +39,7 @@ const GROUP: Record<ClauseKind, string> = {
   ReqPost: 'After the call, required of it',
   ReqTrig: 'When it is performed without being asked',
   and: 'What one example alone also shows',
+  eventually: 'What holds a moment after the call',
 };
 
 /** The chapters of the menu, as a page says the one it is under. */
@@ -132,7 +133,7 @@ export interface Around {
 export function operationPage(operation: OperationView, around: Around): Page {
   const gaps = operation.gaps.length ? fold('Gaps', `<p class="sub">The transition the operation does not say, what no case shows, or no counterexample violates.</p>${list(operation.gaps.map((gap) => `<span class="m">· ${esc(gap)}</span>`))}`) : '';
   const kind = operation.observes ? 'Observation: it only reads, so it is checked to change nothing' : 'Operation';
-  const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Specification', mono(operation.file)), row('Runs', link(`#${idOf('runs', operation.name)}`, 'Results of the last run'))];
+  const meta = [row('Performed by', link(`#${idOf('agent', operation.agent)}`, operation.agent)), row('Route', mono(`${operation.entry.method} ${operation.entry.path}`)), row('Kind', esc(kind)), row('Input', typeLink(operation.input)), row('Output', typeLink(operation.output)), row('Specification', mono(operation.file)), row('Runs', link(`#${idOf('runs', operation.name)}`, 'Results of the last run')), ...(operation.calledIn.length ? [row('Scenarios', operation.calledIn.map((name) => link(`#${idOf('scenario', name)}`, name)).join('<br>'))] : [])];
   const io = `<div class="io">${typeSide('Input', operation.input, around)}<span class="arrow" aria-hidden="true">→</span>${typeSide('Output', operation.output, around)}</div>`;
   const body = `<div class="page-top">${crumbs('specification', [link(`#${idOf('module', operation.module)}`, moduleTitle(operation.module))], operation.name)}<button type="button" class="fold-all" aria-expanded="true">Collapse all</button></div>
     <h1 class="code">${esc(operation.name)}</h1>

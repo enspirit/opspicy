@@ -16,9 +16,10 @@ specification/
     predicates.yml  functions.yml  conditions.yml  types.elo
     operations/<Operation>.yml      what changes the state
     observations/<Observation>.yml  what only reads it
+  scenarios/<name>.yml            user journeys: chains of operations, each from the state the one before left
 ```
 
-Each of the five files of a module may be absent, and so may `operations/` and `observations/`: a module may hold words that others say, and nothing of its own. Every directory of `specification/` is a module, which `system.yml` lists: one with none of the seven keeps the suite from being read, and so does a file that is none of these, in a module or among its operations and its observations (a `.yaml`, a note), since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
+Each of the five files of a module may be absent, and so may `operations/` and `observations/`: a module may hold words that others say, and nothing of its own. Every directory of `specification/` but `scenarios/`, which holds [the scenarios](#a-scenario-specificationscenariosnameyml) and is none, is a module, which `system.yml` lists: one with none of the seven keeps the suite from being read, and so does a file that is none of these, in a module or among its operations and its observations (a `.yaml`, a note), since it would be there and not read. What else a suite needs to run (how its Backgrounds are arrived at, its image) is beside `specification/`, and is not read.
 
 A module is a part of the system, and a place to find things, not a model of its own: [what a module says is known to every module](../README.md#status). **The modules are read in the order `system.yml` lists them**, and shown in it: that order is the suite's to choose, so that what many modules say (a refusal, who is signed in) is at home in the module it belongs to, listed before those that say it too. No module has a standing of its own: there is no `_shared`.
 
@@ -145,7 +146,7 @@ counterexamples:
 | `DomPre`, `DomPost` | The transition the operation makes, every rule aside: what was not there is, or what was there is no more. One of each, nearly always. An operation that says none is told as a gap; an observation makes none. [Dom and Req](#dom-and-req-the-transition-and-the-rules) says what goes where. |
 | `ReqPre`, `ReqPost` | What the rules demand of it: every constraint on what it is given and the state it starts from, every constraint on what it answers and the state it makes. |
 | `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-forms-of-a-sentence). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of a module. A sentence that is a [condition](#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
-| `ReqTrig` | When it is performed without being asked: sentences, told, since one call shows nothing of a trigger. One may say its formaldef, in its long form, of the state before the operation is performed, as a precondition does: it is read, so that a name it misspells is told; nothing checks it. It is how a trigger is said in the state variables another operation's postcondition leaves it in, `mailbox(input.id).lastSyncAt == null`: that the one implies the other is then there to read. It says no `(x)` nor `(+)`. |
+| `ReqTrig` | When it is performed without being asked: sentences, told, since one call shows nothing of a trigger. One may say its formaldef, in its long form, of the state before the operation is performed, as a precondition does: it is read, so that a name it misspells is told; no case checks it, and [a step of a scenario](#a-scenario-specificationscenariosnameyml) that says it is `triggered by` it does. It is how a trigger is said in the state variables another operation's postcondition leaves it in, `mailbox(input.id).lastSyncAt == null`: that the one implies the other is then there to read. It says no `(x)` nor `(+)`. |
 | `(x)`, `(+)`, `( )` | Before a sentence alone, [its short form](#the-forms-of-a-sentence): `(x)` says a condition decides it, `(+)` that one does in the complete run only, `( )` that it is told and that nothing decides it. Said, it must be true: `(x)` or `(+)` on a sentence no condition gives a formaldef, or `( )` on one a condition does, and the file is not read. Neither is it where a sentence starts with what looks like a mark and is none: `(X)`, `[x]`, `()`, or `(x)` with no space after it. A sentence alone with no mark may be checked or told, never `(+)`: one whose condition reads the database, itself or through a predicate or a function, and however it comes to it (`db.boards`, `fetch(db, 'boards')`, a `let`), says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
 | `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence that no other case of its kind says · `given: <Background>, as <actor>`, each named in its file · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, and of a counterexample `then: <status> <code>`: a status of 400 or more, and the code of the refusal, both said. |
 | `for` | Of a counterexample: the precondition it violates, in the operation's own words. A `ReqPre` that no counterexample violates is a gap; the `DomPre` may be shown refused (the expense removed is unknown), and need not. Or the type of the input, by its name, `for: ExpenseGiven`: its input is then not one, on purpose, and that is checked, when the suite is read where the input is said as data; every precondition the operation says holds of it. No type needs one, and one is written to show that the system refuses well what it is not to take, or to point at a case that matters: an amount of nothing. The rest of what a type refuses is [made from the type](#the-counterexamples-a-type-gives), when a run asks. |
@@ -194,6 +195,111 @@ What an operation is and what the rules demand of it are said apart, and the one
 
 A `DomPre` often cannot be checked: before the call, nothing names what is not made yet. It is then told, `( )`, and the `DomPost` that says it is made is checked. An observation makes no transition and says neither: what it tells is its `ReqPost`.
 
+## A scenario: `specification/scenarios/<name>.yml`
+
+A case is one call, from a Background. **A scenario is a user journey**: what somebody does with the system, call after call, and what they find. That what a member makes is there to be read, that a link is good once, that what was asked is done a moment later. It is a chain of operations from one Background, each called from the state the one before left. A file each, in `specification/scenarios/`, which is no module and which `system.yml` does not list.
+
+A scenario is written for somebody to say whether the journey is the right one, so **it says the journey first, in words alone**, a line each, and what each line is, formally, after it:
+
+```yaml
+name: A mailbox is connected, then synchronised
+description: Connecting a mailbox answers at once. Its emails are fetched a moment later, without being asked.
+given: test/base                        # a Background, set once
+
+journey: |
+  When a member connects a mailbox
+  Then it was never synchronised
+  Then eventually its emails are fetched
+
+  When the mailbox is synchronised again, on the clock
+  And a member connects the same mailbox again
+  Then the member is refused: a mailbox is connected once
+
+# The formal part: what each line is, usually in the order of the journey.
+steps:
+  - when: a member connects a mailbox
+    as: member
+    call: ConnectMailbox
+    input: { address: ann@example.org }
+    then: 201
+    within: 15s                         # how long what holds eventually is waited for
+
+  - then: it was never synchronised
+    formaldef: mailbox(output.id).lastSyncAt == null
+
+  - then: its emails are fetched
+    formaldef: mailbox(output.id).lastSyncAt != null
+
+  - when: the mailbox is synchronised again, on the clock
+    as: member
+    call: SyncMailbox
+    triggered by: it was synchronised long ago    # a ReqTrig of SyncMailbox: checked of the state before the call
+    input: "{ id: first(mailboxes).id }"          # Elo, of the state the journey has reached
+    then: 200
+
+  - when: a member connects the same mailbox again
+    as: member
+    call: ConnectMailbox
+    for: the mailbox is not connected yet         # refused: a counterexample, where the journey has arrived
+    input: { address: ann@example.org }
+    then: 409 mailboxes.alreadyConnected
+```
+
+| Key | Says |
+| --- | --- |
+| `name`, `description` | Its name, which no other scenario has, and the journey it is, in a few words. |
+| `given` | The Background it starts from, by its name in `backgrounds.yml`: set once, before the first step. Whoever calls or looks on in one of its steps is signed in then, once. |
+| `journey` | The journey, a text written under `journey: \|`, [a line each](#the-lines-of-a-journey). |
+| `steps` | The formal part of the journey: what each of its lines is, an entry each, in one list. An entry that says `when` is what a `When` is, [a step](#a-step): the operation called, and with what, and its `then` is what is answered. An entry that says `then` and no `when` is what a `Then` is: its sentence, and its `formaldef`. They are usually written in the order of the journey, which reads the two side by side, and need not be: a line finds its entry by its sentence. |
+
+#### The lines of a journey
+
+| A line | Says |
+| --- | --- |
+| `When <sentence>` | A step: somebody does something, which is an operation called. |
+| `Then <sentence>` | What is found right after the step before it: a sentence of the state after its call, as the `and` of an example. |
+| `Then eventually <sentence>` | What is found a moment later. The state is observed again and again, at an interval that grows from 25 ms to a second, until every such sentence of the step holds of one same observation, or the time they are given has passed: what was last seen is then told. |
+| `And <sentence>`, `But <sentence>` | Carries on with what the line before it is: another step after a `When`, another thing found after a `Then`. `And eventually <sentence>`, after a `Then`, is found a moment later. |
+
+An empty line and a line that starts with `#` say nothing, and set the steps apart for whoever reads. A journey starts with `When`: where it starts from is its Background, which `given` names, and nothing is found before somebody did something.
+
+**A line finds its formal part by its words**, as a clause finds the condition that says its sentence:
+
+- **A `When`** is the entry of `steps` that says the same `when`. Every `When` has one: what somebody does is an operation called, and the entry says which, by whom and with what. A sentence a case of an operation says is not that case: a scenario says its own steps.
+- **A `Then`** takes its formaldef from the entry that says the same `then`, and no `when`. Where none does, it is a sentence in [its short form](#the-forms-of-a-sentence), as under the `and` of an example: decided by the condition that says it, with `(x)` or `(+)` before it or without, or told and not checked.
+
+Every entry of `steps` is said by a line of the journey, and no two say the same `When`, nor the same `Then`: one the journey does not say, or that two say, keeps the file from being read. A sentence may be said by several lines, which are then the same step called again, or the same thing found after another step.
+
+#### A step
+
+| Key | Says |
+| --- | --- |
+| `when` | The sentence of the `When` it is the formal part of. |
+| `call`, `as` | The operation called, by its name, and who calls it: an actor of the world, who is its agent, as [of a case](#an-operation-specificationmoduleoperationsoperationyml-and-an-observation-beside-it). |
+| `input`, `then`, `for` | As of a case: what is given, as data or as a text holding an Elo expression; the status answered, and the code of a refusal; the precondition a refused step violates. |
+| `triggered by` | What has the operation performed without being asked: a `ReqTrig` of the operation called, in its words, which says its formaldef. **It is checked of the state the step before left.** Where it does not hold, the operation is not called and the step fails: nothing triggers it there. |
+| `within` | How long what is found `eventually` is waited for: `15s`, `500ms`, `2m`. The configuration's otherwise, `eventually: { within: '30s' }`, and 10 seconds where neither says. |
+
+**A step is a case, where the journey has arrived.** Everything a case checks is checked of it: its input is of the type of the operation, every precondition holds before its call, its answer has the status and the type said, every `DomPost` and `ReqPost` holds after it, and what the journey says is found. `old` is the state right before that step's call, not the Background. A step that says what it is `for` is a counterexample there: the precondition does not hold in the state the journey has reached, every other does, and it is refused with the status and the code said. A refusal changes nothing: a `Then` after such a step says it in words, `Then the member is refused`, and is told; it has no formaldef, and nothing is found `eventually`. What a scenario says is read with the suite, by `--check` too: a line that is none of a journey, a `When` no entry says, a step that names no operation, an input said as data that is not of its type.
+
+**A step reads the state, and nothing else of the steps before it.** What it needs of what was made earlier, the number a mailbox was given, it finds where the journey has arrived: its `input` is then an Elo expression, `"{ id: first(mailboxes).id }"`, as that of a case may be, and the formaldef of a `Then` reads the state as any clause does. A step has no name, and what one answered is said by the `Then` right after it.
+
+**A scenario stops at its first step that fails**: those after it would start from a state nobody said, and are told as not run.
+
+```
+A mailbox is connected, then synchronised — a scenario · from test/base · scenarios/a-mailbox-is-connected.yml
+  ✓ step: a member connects a mailbox  — member · ConnectMailbox  eventually, after 840 ms
+  ✗ step: the mailbox is synchronised again, on the clock  — member · SyncMailbox, triggered
+      ReqTrig "it was synchronised long ago" does not hold before the call: nothing triggers SyncMailbox in the state the scenario has reached
+  · step: a member connects the same mailbox again  (not run)
+
+1 scenarios: 0 pass, 1 fail; 3 steps, 1 pass, 1 fail, 1 not run, in 1 s
+```
+
+**A run takes the scenarios after the cases**, or alone: `--scenarios` runs them and no case, `SCENARIO=<text>` those whose name or file holds that text. A run narrowed to some cases (`O=`, `METHOD=`, `CASE=`, `ROBUST=`) runs none. The fast run leaves out their `(+)` sentences, as it does those of a case; `FAILFAST=yes` stops at the first scenario that fails; `LOG_LEVEL=DEBUG` shows under each step what it sent and was answered. A step that fails is a run that fails, and the report keeps what each step decided. [The explorer](explorer.md) shows a scenario as its journey says it, a line each, with the formal part of each line under it, folded.
+
+**What is found `eventually` is said in a scenario alone.** A case is of the state right after its call, and waits for nothing: under an example of an operation, the key keeps its file from being read.
+
 ## A formaldef
 
 Of a clause, a condition, a predicate or a function: an expression in [Elo](https://elo-lang.org), over the names of the moment it is said at. That of a clause is true or false. A precondition speaks of the state the call starts from, a postcondition of the state it reaches: the state has no prefix, and a postcondition reads what there was through `old`.
@@ -216,6 +322,7 @@ Of a clause, a condition, a predicate or a function: an expression in [Elo](http
 | as a precondition, or as what triggers the operation | `input`, `world`, and the state before. Neither `output` nor `old`. |
 | as a postcondition, or the `and` of an example | Everything. |
 | as the `input` of a case | `world`, and the state before. |
+| in a scenario | As the `input` of a step, what the `input` of a case reads; as the formaldef of a `Then`, what the `and` of an example reads. What is found `eventually` reads the state observed last, and `old` the one before the call. |
 
 A name that names nothing at its moment keeps the file from being read: a state misspelt, `output` in a precondition, a predicate or a function nobody said, a member of `old` or of `db` the suite does not have, a state the database alone shows read without `db.`.
 
@@ -387,6 +494,7 @@ export default configure;
 | `background` | Sets the Background of a case, by its name in `backgrounds.yml`: everything the case starts from. `dbagent(url)` asks [dbagent](https://github.com/enspirit/dbagent) to install the seed of that name, which is the database; a suite whose system meets something else that keeps what it is handed (a mail server, say) has it put back in the same function, `async (seed) => { await mailboxPutBack(); await seeded(seed); }`. |
 | `signIn` | Signs an actor in, on their browser, with what `world.yml` says they sign in `with`; throws when they cannot. A scheme is either the cookies a `browser.call` gets (a session), a cookie the browser is given (`browser.cookie('sid', …)`), or a header the browser holds (`browser.header('authorization', 'Bearer …')`, sent with every call it makes: a token of software, say). Every case signs in who calls and whoever looks on, so a sign-in that costs a call costs one per browser per case: [signing in without a call](#signing-in-without-a-call) says how a suite does without. What it throws is told nowhere, since it may hold what they sign in with: the case says that they could not be signed in. |
 | `refusal` | The type every refusal has, and the code it carries. And `notOfItsType`, optional: how what is not of the type of an input is refused, a status and a code, `'400 request.invalid'`, which [the counterexamples a type gives](#the-counterexamples-a-type-gives) are held to. |
+| `eventually` | Optional: `{ within: '30s' }`, how long what [a scenario](#a-scenario-specificationscenariosnameyml) says is found `eventually` is waited for, where its step does not say: 10 seconds otherwise. |
 | `database` | Optional: where what the database shows of the state is read, and never written. |
 | `originHeader` | Optional: the header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. |
 | `atRest` | Optional: whether the system has nothing under way, asked of the database. `noKeyHeld` is true when no advisory lock is held. Waited for before a Background is set, and after a call that changed something. |

@@ -26,7 +26,7 @@ import type { Answer, Browser, Called, Hears, Reach } from './world.ts';
 /** A call made for a case: by whom, and what for. */
 export interface Exchange extends Called {
   who: string;
-  doing: 'signs in' | 'observes, before' | 'calls' | 'observes, after';
+  doing: 'signs in' | 'observes, before' | 'calls' | 'observes, after' | 'observes, later';
 }
 
 /**
@@ -83,7 +83,7 @@ function ears(listening: boolean): Ears {
 const rested = (reach: Reach, heard: Ears): Promise<void> => (reach.database && reach.config.atRest ? heard.step({ doing: 'waits for the server' }, () => atRest(reach)) : atRest(reach));
 
 /** An origin nobody called from before: where a system counts by origin (wrong guesses, say), a case answers for its own only. */
-const originOf = (run: number, n: number): string => `10.${run % 256}.${Math.floor(n / 256) % 256}.${n % 256}`;
+export const originOf = (run: number, n: number): string => `10.${run % 256}.${Math.floor(n / 256) % 256}.${n % 256}`;
 
 /** What a formaldef reads as `world`: what the suite says of it, what each actor signs in with, and who calls. */
 export function worldOf(model: Model, kase: Case): Record<string, unknown> {
@@ -92,7 +92,7 @@ export function worldOf(model: Model, kase: Case): Record<string, unknown> {
   return { ...model.world, actors, requester: { ...actors[kase.given.actor], name: kase.given.actor } };
 }
 
-async function call(api: Browser, operation: Operation, input: unknown): Promise<Answer> {
+export async function call(api: Browser, operation: Operation, input: unknown): Promise<Answer> {
   const { path, rest } = addressed(operation.entry.path, input);
   if (operation.entry.method === 'GET') return api.call('GET', `${path}${queryOf(rest)}`);
   // Nothing left to say is said as an empty object: what is sent is JSON, whatever the method.
@@ -124,7 +124,7 @@ async function browsers(reach: Reach, callers: ReturnType<typeof callersOf>, ori
 }
 
 /** Setting a Background empties the database. Whoever runs a case asks before; it is asked again here, where it is done, so that no caller sets one by forgetting to. */
-function mayEmpty(config: Reach['config']): void {
+export function mayEmpty(config: Reach['config']): void {
   if (config.mayEmptyTheDatabase !== true) throw new Unrunnable('the configuration does not say that the database may be emptied, and setting a Background empties it');
 }
 
@@ -132,7 +132,7 @@ function mayEmpty(config: Reach['config']): void {
 const NOTHING = { seenBy: {}, db: {} };
 
 /** What a key gives for a case: an expression of what the operation is given, answers and knows of the world. Nothing while what it reads is not there. */
-const deciding = (meaning: Meaning, said: { input: unknown; world: unknown; output?: unknown }): Decides => (source) => meaning.value(source, { ...said, before: NOTHING, after: NOTHING }, 'post');
+export const deciding = (meaning: Meaning, said: { input: unknown; world: unknown; output?: unknown; steps?: unknown }): Decides => (source) => meaning.value(source, { ...said, before: NOTHING, after: NOTHING }, 'post');
 
 /**
  * The operation as a case holds it. A counterexample made from the type of the input shows that

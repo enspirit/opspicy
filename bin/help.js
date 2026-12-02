@@ -23,6 +23,9 @@ Options:
                      door alone, of what each case reads
   --fuzzed           also run the counterexamples made from the type of each input:
                      an attribute left out, a value of another kind, a constraint broken
+  --scenarios        run the scenarios alone: user journeys, each step called from
+                     the state the one before left; a run of the whole suite takes
+                     them after its cases
   --report=<file>    also write what the run decided, as JSON, for the explorer
   -h, --help         show this help
   -v, --version      show the version
@@ -35,14 +38,15 @@ Environment, to narrow a run or tell more of it:
                      generated: only the counterexamples the conditions give ·
                      fuzzed: only those made from the types, as --fuzzed makes them
   FUZZED=yes         also the counterexamples made from the types, as --fuzzed
-  FAILFAST=yes       stop at the first case that fails
+  SCENARIO=<text>    only the scenarios whose name or file holds it, and no case
+  FAILFAST=yes       stop at the first case that fails, or the first scenario
   FAST=yes           the fast run, as --fast
   LOG_LEVEL=<level>  WARN: only what fails · INFO (default) · DEBUG: what each case
                      sent and was answered · TRACE: every step, timed
 
 Exit status:
-  0  every case that was run passes
-  1  a case does not pass
+  0  every case that was run passes, and every step of every scenario
+  1  a case does not pass, or a step
   2  nothing could be run: the suite cannot be read, its config.ts fails or does
      not say the database may be emptied, or its system does not answer
 

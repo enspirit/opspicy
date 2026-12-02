@@ -1,0 +1,79 @@
+name: The group spends, then settles
+description: >-
+  A group that spent nothing spends twice, and is square again once who owes has paid back
+  whom is owed. What Bob may pay back, and to whom, is what the two expenses made it.
+given: test/empty
+
+journey: |
+  When Cy pays the first expense of the group
+  And Ann pays a dinner for Bob and herself
+  Then Cy is owed 20.00 and Ann 5.00, which Bob owes
+
+  When Bob takes back the dinner, which Ann paid
+  Then Bob is refused: only who paid an expense takes it back
+  When Bob pays Cy back more than Cy is owed
+  Then Bob is refused: nobody is paid back more than they are owed
+
+  When Bob pays Cy back all that Cy is owed
+  And Bob pays Ann back the rest
+  Then the dinner is kept, as Ann paid it
+
+  When Ann reads the balances
+  Then each of the three is square
+
+# What each line of the journey is, formally, in its order: of a When, the operation called and
+# with what; of a Then, its formaldef. A Then that has none is told: that Bob is refused is
+# checked by what his step is `for`, and is answered.
+steps:
+  - when: Cy pays the first expense of the group
+    as: cy
+    call: AddExpense
+    input: { label: Tickets, amount: 3000, sharedBy: [ann, bob, cy] }
+    then: 201
+
+  - when: Ann pays a dinner for Bob and herself
+    as: ann
+    call: AddExpense
+    input: { label: Dinner, amount: 3000, sharedBy: [ann, bob] }
+    then: 201
+
+  - then: Cy is owed 20.00 and Ann 5.00, which Bob owes
+    formaldef: owed('cy') == 2000 && owed('ann') == 500 && owed('bob') == -2500
+
+  # A step that is refused is a counterexample, in the state the journey has reached.
+  - when: Bob takes back the dinner, which Ann paid
+    as: bob
+    call: RemoveExpense
+    for: the requester paid it
+    input: "{ id: first(filter(expenses, e ~> e.label == 'Dinner')).id }"
+    then: 403 expenses.notTheirs
+
+  - when: Bob pays Cy back more than Cy is owed
+    as: bob
+    call: SettleUp
+    for: whom it is paid to is owed at least that much
+    input: { to: cy, amount: 2500 }
+    then: 400 settlements.notOwed
+
+  - when: Bob pays Cy back all that Cy is owed
+    as: bob
+    call: SettleUp
+    input: "{ to: 'cy', amount: owed('cy') }"
+    then: 201
+
+  - when: Bob pays Ann back the rest
+    as: bob
+    call: SettleUp
+    input: { to: ann, amount: 500 }
+    then: 201
+
+  - then: the dinner is kept, as Ann paid it
+    formaldef: count(expenses) == 2 && any(expenses, e ~> e.label == 'Dinner' && e.paidBy == 'ann' && e.amount == 3000)
+
+  - when: Ann reads the balances
+    as: ann
+    call: ListBalances
+    then: 200
+
+  - then: each of the three is square
+    formaldef: count(output) == 3 && all(output, b ~> b.balance == 0)

@@ -1,5 +1,6 @@
 // What a run is told as: each operation with its clauses, what checks them, and its cases.
 // Pure: lines of text.
+import type { ScenarioOutcome, StepOutcome } from './chaining.ts';
 import type { Exchange, Heard, Outcome, Step } from './running.ts';
 import type { Asked } from './selecting.ts';
 import { isForType } from './suite.ts';
@@ -71,8 +72,41 @@ export function operationLines({ operation, outcomes, gaps }: Ran, log: Level = 
 
 export const failed = (ran: Ran[]): Outcome[] => ran.flatMap((one) => one.outcomes).filter((outcome) => outcome.findings.length > 0);
 
-/** The run in three lines: the cases, the clauses, the gaps. */
-export function summaryLines(ran: Ran[]): string[] {
+/** Whether a scenario fails: it could not start, or a step of it does not pass. */
+export const failedScenario = (one: ScenarioOutcome): boolean => one.findings.length > 0 || one.steps.some((step) => step.findings.length > 0);
+
+/** A step, as it ran: who called what, how long what it says holds eventually took, and what did not hold. One that was not reached says so. */
+function stepLines({ step, ran, findings, ms, waited, wire }: StepOutcome, log: Level): string[] {
+  const what = `${step.description}${dim(`  — ${step.kase.given.actor} · ${step.call}${step.kase.for ? `, refused for "${step.kase.for}"` : ''}${step.triggered ? ', triggered' : ''}`)}`;
+  if (!ran) return log === 'warn' ? [] : [dim(`  · step: ${step.description}  (not run)`)];
+  const later = waited === undefined ? '' : dim(`  eventually, after ${took(waited)}`);
+  if (findings.length) return [`  ${red('✗')} step: ${what}${slow(ms)}`, ...findings.map((finding) => `      ${red(finding)}`), ...wireLines(wire, log)];
+  return log === 'warn' ? [] : [`  ${green('✓')} step: ${what}${later}${slow(ms)}`, ...wireLines(wire, log)];
+}
+
+/** One scenario, as it ran: where it starts, then its steps. Asked for what fails only, one that passes is not told. */
+export function scenarioLines(one: ScenarioOutcome, log: Level = 'info'): string[] {
+  if (log === 'warn' && !failedScenario(one)) return [];
+  const { scenario } = one;
+  return ['', `${scenario.name} ${dim(`— a scenario · from ${scenario.given} · ${scenario.file}`)}`, ...wireLines(one.wire, log), ...one.findings.map((finding) => `  ${red('✗')} ${red(finding)}`), ...one.steps.flatMap((step) => stepLines(step, log))];
+}
+
+/** The scenarios of a run in a line: how many, and what became of their steps. */
+function scenariosLine(scenarios: ScenarioOutcome[]): string {
+  const steps = scenarios.flatMap((one) => one.steps);
+  const lost = scenarios.filter(failedScenario).length;
+  const unrun = steps.filter((step) => !step.ran).length;
+  const fell = steps.filter((step) => step.ran && step.findings.length).length;
+  const seconds = Math.round(scenarios.reduce((sum, one) => sum + one.ms, 0) / 1000);
+  return `${scenarios.length} scenarios: ${scenarios.length - lost} pass${lost ? red(`, ${lost} fail`) : ''}; ${steps.length} steps, ${steps.filter((step) => step.ran && !step.findings.length).length} pass${fell ? `, ${fell} fail` : ''}${unrun ? `, ${unrun} not run` : ''}, in ${seconds} s`;
+}
+
+/** The run in its last lines: the cases, the clauses and the gaps of the operations that ran, then the scenarios. */
+export function summaryLines(ran: Ran[], scenarios: ScenarioOutcome[] = []): string[] {
+  return ['', ...(ran.length || !scenarios.length ? casesLines(ran) : []), ...(scenarios.length ? [scenariosLine(scenarios)] : [])];
+}
+
+function casesLines(ran: Ran[]): string[] {
   const outcomes = ran.flatMap((one) => one.outcomes);
   const observing = ran.filter((one) => one.operation.observes).length;
   const clauses = ran.flatMap((one) => one.operation.clauses);
@@ -83,7 +117,6 @@ export function summaryLines(ran: Ran[]): string[] {
   const lost = failed(ran).length;
   const seconds = Math.round(outcomes.reduce((sum, outcome) => sum + outcome.ms, 0) / 1000);
   return [
-    '',
     `${ran.length - observing} operations, ${observing} observations, ${outcomes.length} cases: ${outcomes.length - lost} pass${lost ? red(`, ${lost} fail`) : ''}, in ${seconds} s`,
     `${clauses.length} clauses: ${checked} checked${only}, ${left ? `${left} checked in the complete run only, ` : ''}${clauses.length - checked - left} told and not checked`,
     `${ran.reduce((sum, one) => sum + one.gaps.length, 0)} gaps: an operation that does not say its transition, a ReqPre no counterexample violates, an operation no example shows`,

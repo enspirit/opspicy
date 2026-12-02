@@ -6,10 +6,10 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 
 | | Derived | Shown |
 | --- | --- | --- |
-| [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what a formaldef reads](#what-a-formaldef-reads), [what a case reads](#what-a-case-reads), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
-| [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [counterexamples a type gives](#counterexamples-a-type-gives), [who looks on](#who-looks-on), [what a case observes](#what-a-case-observes), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
-| [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input) | the findings of a case |
-| [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [what a module depends on](#what-a-module-depends-on), [the order of the modules](#the-order-of-the-modules), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
+| [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what a formaldef reads](#what-a-formaldef-reads), [what a case reads](#what-a-case-reads), [the name of the specification](#the-name-of-the-specification), [the case a step is](#the-case-a-step-is) | the explorer, and the problems a suite is told |
+| [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [counterexamples a type gives](#counterexamples-a-type-gives), [who looks on](#who-looks-on), [what a case observes](#what-a-case-observes), [the fast run](#the-fast-run), [gaps](#gaps), [the scenarios a run takes](#the-scenarios-a-run-takes), [what a step observes](#what-a-step-observes) | the run, its report, the explorer |
+| [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input), [a step of a scenario](#a-step-of-a-scenario), [what holds eventually](#what-holds-eventually) | the findings of a case, and of a step |
+| [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [what a module depends on](#what-a-module-depends-on), [the order of the modules](#the-order-of-the-modules), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the result of a scenario and of a step](#the-result-of-a-scenario-and-of-a-step), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
 
 ## Reading the suite
 
@@ -23,7 +23,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 ### The address of a sentence
 
 - **From:** where a clause, a condition or a case stands, unless it says a `name`.
-- **Rule:** it is named after its place: `CreateBoard/ReqPre/2` (the second `ReqPre` of CreateBoard), `boards/conditions/1`, `CreateBoard/examples/1`, `CreateBoard/examples/1/and/1`; a counterexample a condition gives, `CreateBoard/ReqPre/1/violated`. Its address in the explorer is that name made safe for an anchor, `clause-CreateBoard-ReqPre-2`, and two that would share one keep the suite from being read: `a b` and `a-b` are one address.
+- **Rule:** it is named after its place: `CreateBoard/ReqPre/2` (the second `ReqPre` of CreateBoard), `boards/conditions/1`, `CreateBoard/examples/1`, `CreateBoard/examples/1/and/1`; a counterexample a condition gives, `CreateBoard/ReqPre/1/violated`; a step of a scenario, `<the name of the scenario>/steps/2`, and what it says, `…/steps/2/and/1`, `…/steps/2/eventually/1`. Its address in the explorer is that name made safe for an anchor, `clause-CreateBoard-ReqPre-2`, and two that would share one keep the suite from being read: `a b` and `a-b` are one address.
 - **Shown:** every anchor of the explorer, the review file, the report.
 - **Code:** [`src/reading.ts`](../src/reading.ts), [`src/addresses.ts`](../src/addresses.ts).
 
@@ -86,6 +86,14 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **Rule:** the first of those three that is said. The explorer itself goes by the system's name when `system.yml` says one, and by the specification's otherwise. The served page and its API compute it the same way: the notes of a reader are kept under it.
 - **Code:** `nameOf` in [`src/explorer/site.ts`](../src/explorer/site.ts), and in [`src/explorer/document.ts`](../src/explorer/document.ts).
 
+### The case a step is
+
+- **From:** the journey of a scenario, its `steps`, and the conditions of the suite.
+- **Rule:** each `When` of the journey is a step, and so is an `And` or a `But` right after one. It is the entry of `steps` that says its sentence as its `when`, and the case that entry says: an example, or a counterexample when it says what it is `for`, whose Background is the scenario's. A `When` no entry says keeps the suite from being read: a case of an operation that says the same sentence is not taken for it.
+  Each `Then` after it, and each `And` or `But` after one, is what the step shows: right after its call, or a moment later when it says `eventually`. It takes its formaldef from the entry of `steps` that says its sentence as its `then`, and says no `when`, otherwise from the condition that does, as a clause in its short form; with neither, it is told. The entries are found by their sentence, in whatever order they are written.
+- **Shown:** the problems a suite is told; the page of a scenario.
+- **Code:** `journeyOf`, `formalOf`, `calledBy`, `checkOf` and `stepOf` in [`src/scenarios.ts`](../src/scenarios.ts).
+
 ## Planning a run
 
 ### Counterexamples a condition gives
@@ -133,8 +141,8 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 ### The fast run
 
 - **From:** the marks of the clauses, and the mode of the run.
-- **Rule:** there are two runs. The complete run checks every clause that has a formaldef, `(+)` included, and reads the database. The fast run gives each operation without its `(+)` clauses, as if they had no formaldef, so they are told and not checked; every other clause is checked as in the complete run, and nothing is read behind the front door. In both, each case observes [what it reads](#what-a-case-observes), as narrowly as it is named, rather than every state: a run is as long as what its cases touch, and not as the whole system. What `nothingChanged` says is then said of what was looked at, before and after the call.
-- **Code:** `mustOnly` in [`src/planning.ts`](../src/planning.ts), `asking` in [`src/world.ts`](../src/world.ts), `planOf` in [`src/observing.ts`](../src/observing.ts).
+- **Rule:** there are two runs. The complete run checks every clause that has a formaldef, `(+)` included, and reads the database. The fast run gives each operation without its `(+)` clauses, as if they had no formaldef, so they are told and not checked, and each step of a scenario without its `(+)` sentences; every other clause is checked as in the complete run, and nothing is read behind the front door. In both, each case observes [what it reads](#what-a-case-observes), as narrowly as it is named, rather than every state: a run is as long as what its cases touch, and not as the whole system. What `nothingChanged` says is then said of what was looked at, before and after the call.
+- **Code:** `mustOnly` and `mustOnlySteps` in [`src/planning.ts`](../src/planning.ts), `asking` in [`src/world.ts`](../src/world.ts), `planOf` in [`src/observing.ts`](../src/observing.ts).
 
 ### Gaps
 
@@ -145,6 +153,20 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
   3. for each `ReqPre` no counterexample is `for` (a `DomPre` need not be shown refused).
 - **Shown:** under the operation in the run, in the report, on the page of the operation, and counted in the last line of a run. A gap is told, and never fails a run.
 - **Code:** `gapsOf` in [`src/planning.ts`](../src/planning.ts).
+
+### The scenarios a run takes
+
+- **From:** what the run was asked.
+- **Rule:** a run of the whole suite takes every scenario, after its cases. `--scenarios` takes them alone, and `SCENARIO=<text>` those whose name or file holds that text, alone too. A run narrowed to some cases (`O=`, `METHOD=`, `CASE=`, `ROBUST=`) takes none. A scenario signs in, once, whoever calls one of its steps and whoever looks on in one.
+- **Shown:** the run, after the cases; its last lines; its report.
+- **Code:** `scenariosAsked` and `casesRun` in [`src/selecting.ts`](../src/selecting.ts), `actorsOf` in [`src/chaining.ts`](../src/chaining.ts).
+
+### What a step observes
+
+- **From:** the formaldefs of the clauses of the operation it calls, of its `and` and its `eventually`, of what triggers it, and an input that is an Elo expression.
+- **Rule:** as [a case observes](#what-a-case-observes) what it reads, before and after its call: what holds `eventually` is observed with what the step shows right after its call, since it reads the same state, later. What is observed again, while it is waited for, is what the `eventually` sentences read, and nothing else.
+- **Shown:** what a run asks of the system, at `LOG_LEVEL=TRACE`.
+- **Code:** `stepped` and `eventually` in [`src/chaining.ts`](../src/chaining.ts), `readByCase` and `readByClauses` in [`src/reach.ts`](../src/reach.ts).
 
 ## Judging a case
 
@@ -159,6 +181,20 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **From:** `for` of a counterexample, and the `input` of its operation.
 - **Rule:** a counterexample whose `for` is the name of the operation's input type is for the type: its input must *not* be of that type, and every precondition the operation says must hold, of one the suite writes; of one [the type gives](#counterexamples-a-type-gives), none is asked. Any other case's input must be of the type: an example's, and a counterexample's for a precondition, which otherwise violates more than what it is for.
 - **Code:** `isForType` in [`src/suite.ts`](../src/suite.ts), `inputMisfit` in [`src/judging.ts`](../src/judging.ts).
+
+### A step of a scenario
+
+- **From:** the step, the operation it calls, and the state the steps before it left.
+- **Rule:** a step is judged as the case it is, of the state right before and right after its own call: `old` is the state the step before left, and never the Background. What triggers its operation, when it says so, is asked first, of the state before the call: where it does not hold the operation is not called, and the step fails. A step reads the state, and nothing else of the steps before it: what one made is found there, by an `input` that is an Elo expression or by the formaldef of a `Then`. A scenario stops at its first step that fails, and those after it are not run.
+- **Shown:** the findings of a step; "(not run)".
+- **Code:** `stepped` and `runScenario` in [`src/chaining.ts`](../src/chaining.ts), `judge` in [`src/judging.ts`](../src/judging.ts).
+
+### What holds eventually
+
+- **From:** the `eventually` of a step, its `within`, and that of the configuration.
+- **Rule:** once a step has passed as a case, what its sentences read is observed again: 25 ms later, then at an interval that doubles up to a second. They hold when they all hold of one same observation. When the time they are given has passed (the step's `within`, the configuration's `eventually.within`, 10 seconds), those that do not hold of the last observation are told, with what was last seen.
+- **Shown:** "eventually, after 840 ms" beside a step that passed; the findings of one that did not.
+- **Code:** `eventually` and `WITHIN` in [`src/chaining.ts`](../src/chaining.ts), `withinOf` in [`src/scenarios.ts`](../src/scenarios.ts).
 
 ## The explorer
 
@@ -204,6 +240,12 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **From:** the cases of the specification, and those of a report.
 - **Rule:** each case of the specification is joined to the first case of the report not joined yet with the same kind, the same `when` and the same origin (written, or given by a condition). A case with no report is *not run*; one with findings *failed*, otherwise *passed*. An operation failed when one of its cases did, passed when every case run passed, and was not run when none was.
 - **Code:** `joined` and `resultOf` in [`src/explorer/wiki.ts`](../src/explorer/wiki.ts).
+
+### The result of a scenario and of a step
+
+- **From:** the scenarios of the specification, and those of a report.
+- **Rule:** a scenario is joined to the one the report has for its file, when that one has as many steps, each saying the same sentence and calling the same operation as the step at its place: a scenario rewritten since the run is *not run*. A step the run did not call is *not run*, one with findings *failed*, otherwise *passed*; a scenario failed when it could not start or one of its steps failed.
+- **Code:** `scenarioView` in [`src/explorer/wiki.ts`](../src/explorer/wiki.ts).
 
 ### The lead of a section
 
