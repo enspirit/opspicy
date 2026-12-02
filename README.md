@@ -210,16 +210,16 @@ A system that stops answering during the run is not that: each case then could n
 
 | Tag | Is |
 | --- | --- |
-| `0.7.2` | The version tagged `v0.7.2`: the image of that commit, as it was tested. Name one of these. |
+| `0.8.0` | The version tagged `v0.8.0`: the image of that commit, as it was tested. Name one of these. |
 | `latest`, `sha-<commit>` | The main branch, and one commit of it. |
 
 **As a tool**, on a suite that is mounted:
 
 ```sh
-docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.7.2 opspicy --check
-docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.7.2 tsc -p .          # type-checks its config.ts
-docker run --rm -v "$PWD":/suite enspirit/opspicy:0.7.2 opspicy explorer --out=explorer.html
-docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy:0.7.2 opspicy serve --host=0.0.0.0
+docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.8.0 opspicy --check
+docker run --rm -v "$PWD":/suite:ro enspirit/opspicy:0.8.0 tsc -p .          # type-checks its config.ts
+docker run --rm -v "$PWD":/suite enspirit/opspicy:0.8.0 opspicy explorer --out=explorer.html
+docker run --rm -v "$PWD":/suite:ro -p 127.0.0.1:8080:8080 enspirit/opspicy:0.8.0 opspicy serve --host=0.0.0.0
 ```
 
 The last one is read-only: `--api` is offered on the machine the server runs on, which a container is not. With `--allow-api-on-any-host` it is offered from the container too, for a stack whose database may be emptied: [the explorer's API](doc/explorer.md#served-with---api).
@@ -227,7 +227,7 @@ The last one is read-only: `--api` is offered on the machine the server runs on,
 **As the base of a suite's image**, where the system is reached: on the network of its stack, say.
 
 ```dockerfile
-FROM enspirit/opspicy:0.7.2
+FROM enspirit/opspicy:0.8.0
 COPY . /suite
 CMD ["tail", "-f", "/dev/null"]   # it sleeps, and `opspicy` is run in it
 ```

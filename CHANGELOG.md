@@ -2,7 +2,7 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased: a formaldef is said in the long form
+## 0.8.0, 2026-12-02: a formaldef is said in the long form
 
 A sentence said its formaldef in two forms, after it as `- (x) it has a name: "!isBlank(input.name)"`, or in its long form. **The first is no longer read**: a formaldef of its own is said in the long form, as `description` and `formaldef`, and nowhere else. A sentence that has none, which a condition decides or that is told, is still said alone, with its mark.
 
