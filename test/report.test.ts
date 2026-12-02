@@ -13,7 +13,7 @@ const { operation } = operationOf('boards/operations/CreateBoard.yml', {
   description: 'A member makes a board.',
   agent: 'Member',
   entry: 'POST /api/boards',
-  ReqPost: [{ '(x) it is listed': 'true' }],
+  ReqPost: [{ description: 'it is listed', formaldef: 'true' }],
   examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }, { when: 'a member makes another', given: 'test/base, as member', input: { name: 'y' }, then: 201 }],
 }, modelOf(SAID).model);
 

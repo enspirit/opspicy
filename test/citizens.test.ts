@@ -1,4 +1,4 @@
-// The forms a citizen is written in: the long form every one has, and the short forms of a sentence.
+// The forms a citizen is written in: the long form every one has, and the short form of a sentence.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { citizenOf, sentenceOf } from '../src/citizens.ts';
@@ -27,22 +27,31 @@ test('what a citizen lacks is told, and it is read as far as it goes', () => {
   assert.equal(citizenOf('agent', { name: 'Member' }, []).name, 'Member');
 });
 
-test('a sentence is said alone, with its formaldef, or in its long form: each says the same', () => {
+test('a sentence is said alone, or in its long form, which alone says its formaldef', () => {
   assert.deepEqual(sentenceOf('ReqPre', ' it has a name '), { description: 'it has a name', long: false, raw: {} });
-  assert.deepEqual(sentenceOf('ReqPre', { 'it has a name': ' !isBlank(input.name) ' }), { description: 'it has a name', formaldef: '!isBlank(input.name)', long: false, raw: {} });
-  const long = sentenceOf('ReqPre', { name: 'named', description: 'it has a name', formaldef: '!isBlank(input.name)' });
+  const long = sentenceOf('ReqPre', { name: 'named', description: ' it has a name ', formaldef: ' !isBlank(input.name) ' });
   assert.deepEqual([long.name, long.description, long.formaldef, long.long], ['named', 'it has a name', '!isBlank(input.name)', true]);
   assert.deepEqual([sentenceOf('ReqPost', { description: 'the filter is kept reduced' }).formaldef, sentenceOf('a condition', { description: 'x', formaldef: 'true', violated: 'as visitor -> 401' }, ['violated']).raw.violated], [undefined, 'as visitor -> 401']);
 });
 
-test('only a short form says a mark', () => {
-  assert.deepEqual(sentenceOf('ReqPre', { '(x) it has a name': 'true' }), { description: 'it has a name', mark: 'checked', formaldef: 'true', long: false, raw: {} });
+test('only the short form says a mark: in the long form, one is told', () => {
+  assert.deepEqual(sentenceOf('ReqPre', '(x) it has a name'), { description: 'it has a name', mark: 'checked', long: false, raw: {} });
   assert.deepEqual(sentenceOf('ReqPre', '( ) it has a name'), { description: 'it has a name', mark: 'told', long: false, raw: {} });
-  assert.equal(sentenceOf('ReqPre', { description: '(x) it has a name', formaldef: 'true' }).mark, undefined);
+  assert.equal(sentenceOf('ReqPre', { description: 'it has a name', formaldef: 'true' }).mark, undefined);
+  for (const marked of ['(x) it has a name', '(+) it has a name', '( ) it has a name', '[x] it has a name', '(x)it has a name']) {
+    assert.throws(() => sentenceOf('ReqPre', { description: marked, formaldef: 'true' }), /^Error: ReqPre: its long form says no mark, and ".*it has a name" starts with one: a mark is said before a sentence alone, its short form$/, marked);
+  }
+  // What only has a parenthesis further on is a sentence as any other.
+  assert.equal(sentenceOf('ReqPre', { description: 'it has a name (or two)' }).description, 'it has a name (or two)');
+});
+
+test('a sentence that says its formaldef after it is told: the form of an earlier opspicy', () => {
+  const told = /^Error: ReqPre: ".*it has a name" says its formaldef in its long form, as "description" and "formaldef", no longer as "sentence: formaldef": the form of opspicy 0\.7, which `opspicy upgrade` rewrites$/;
+  for (const earlier of [{ 'it has a name': ' !isBlank(input.name) ' }, { '(x) it has a name': 'true' }, { '( ) it has a name': 'true' }]) assert.throws(() => sentenceOf('ReqPre', earlier), told);
 });
 
 test('a sentence that cannot be read says what is wrong with it', () => {
-  for (const wrong of ['', 3, { a: 'x', b: 'y' }, { a: true }, ['a']]) assert.throws(() => sentenceOf('ReqPre', wrong), /ReqPre: expected a sentence, one sentence with its formaldef in Elo, or its long form/);
+  for (const wrong of ['', 3, { a: 'x', b: 'y' }, { a: true }, { a: ' ' }, ['a']]) assert.throws(() => sentenceOf('ReqPre', wrong), /ReqPre: expected a sentence, or its long form \(name, description, formaldef\), got /);
   assert.throws(() => sentenceOf('ReqPre', { description: 'x', violated: 'as visitor -> 401' }), /ReqPre: "violated" is not something it says in its long form/);
   assert.throws(() => sentenceOf('ReqPre', { description: ' ', formaldef: 'true' }), /its long form says its "description"/);
   assert.throws(() => sentenceOf('ReqPre', { description: 'x', formaldef: 3 }), /its long form says its "description"/);

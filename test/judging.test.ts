@@ -14,8 +14,8 @@ const meaning = meaningOf('Refusal = { error: String, code: String, params: . }\
 const { model } = modelOf({ ...SAID, words: [kept([state('me', 'GET /api/me'), state('boards', 'GET /api/boards')])] });
 const { operation } = operationOf('boards/CreateBoard.yml', {
   name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', input: 'BoardGiven', output: 'Board',
-  DomPost: [{ 'the member has one more board': 'count(_.after.boards) == count(_.before.boards) + 1 && any(_.after.boards, b ~> b.id == _.output.id)' }],
-  ReqPre: [{ 'the requester is signed in': '_.before.me != null' }, { 'it has a name': "!isBlank(_.input.name | '')" }],
+  DomPost: [{ description: 'the member has one more board', formaldef: 'count(_.after.boards) == count(_.before.boards) + 1 && any(_.after.boards, b ~> b.id == _.output.id)' }],
+  ReqPre: [{ description: 'the requester is signed in', formaldef: '_.before.me != null' }, { description: 'it has a name', formaldef: "!isBlank(_.input.name | '')" }],
   examples: [{ when: 'made', given: 'test/base, as member', then: 201 }],
   counterexamples: [{ when: 'no name', for: 'it has a name', given: 'test/base, as member', then: '400 boards.nameRequired' }],
 }, model);
@@ -66,7 +66,7 @@ test('a counterexample from a condition answers only for the condition it violat
 });
 
 test('a formaldef that cannot be decided, or gives something else than true or false, is told', () => {
-  const { operation: odd } = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'a number': 'count(_.after.boards)' }, { unreadable: 'upper(1)' }], examples: [{ when: 'x', given: 'test/base, as member', then: 201 }] }, model);
+  const { operation: odd } = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ description: 'a number', formaldef: 'count(_.after.boards)' }, { description: 'unreadable', formaldef: 'upper(1)' }], examples: [{ when: 'x', given: 'test/base, as member', then: 201 }] }, model);
   const told = judge(odd, odd.cases[0]!, made, meaning, refusal).join('\n');
   assert.match(told, /ReqPost "a number" is neither true nor false: it gives 1/);
   assert.match(told, /"unreadable" could not be decided/);
@@ -92,7 +92,7 @@ test('a refused call that changes the state changes nothing that is told: a coun
 });
 
 test('a frame a formaldef says itself is checked like any other clause: a postcondition that says a state is unchanged fails when it is', () => {
-  const { operation: framed } = operationOf('boards/operations/Framed.yml', { name: 'Framed', description: 'x', agent: 'Member', entry: 'POST /api/boards', ReqPost: [{ 'nothing else moved': '_.after.boards == _.before.boards' }], examples: [{ when: 'x', given: 'test/base, as member', then: 201 }] }, model);
+  const { operation: framed } = operationOf('boards/operations/Framed.yml', { name: 'Framed', description: 'x', agent: 'Member', entry: 'POST /api/boards', ReqPost: [{ description: 'nothing else moved', formaldef: '_.after.boards == _.before.boards' }], examples: [{ when: 'x', given: 'test/base, as member', then: 201 }] }, model);
   assert.deepEqual(judge(framed, framed.cases[0]!, made, meaning, refusal), ['ReqPost "nothing else moved" does not hold after the call']);
   assert.deepEqual(judge(framed, framed.cases[0]!, { ...made, after: made.before }, meaning, refusal), []);
 });

@@ -7,12 +7,15 @@ output: Board
 DomPre:
   - ( ) the board is not made yet
 DomPost:
-  - (x) the board is made: board(output.id) != null
+  - description: the board is made
+    formaldef: board(output.id) != null
 ReqPre:
   - (x) the requester is signed in
-  - (x) it has a name: "!isBlank(input.name | '')"
+  - description: it has a name
+    formaldef: "!isBlank(input.name | '')"
 ReqPost:
-  - (x) it is one board more, of this name: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
+  - description: it is one board more, of this name
+    formaldef: count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
 examples:
   - when: a member makes a board
     given: test/base, as member

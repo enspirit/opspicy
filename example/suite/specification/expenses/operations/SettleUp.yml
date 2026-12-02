@@ -5,24 +5,32 @@ entry: POST /api/settlements
 input: Repayment
 output: Repaid
 DomPre:
-  - (x) the requester has a debt: owed(me) < 0
+  - description: the requester has a debt
+    formaldef: owed(me) < 0
 DomPost:
-  - (x) the debt of the requester is smaller: owed(me) > old.owed(me)
+  - description: the debt of the requester is smaller
+    formaldef: owed(me) > old.owed(me)
 ReqPre:
   - (x) the requester is signed in
-  - (x) the requester owes at least that much: owed(me) + input.amount <= 0
-  - (x) whom it is paid to is owed at least that much: owed(input.to) >= input.amount
+  - description: the requester owes at least that much
+    formaldef: owed(me) + input.amount <= 0
+  - description: whom it is paid to is owed at least that much
+    formaldef: owed(input.to) >= input.amount
 ReqPost:
-  - (x) the requester owes that much less: owed(me) == old.owed(me) + input.amount
-  - (x) whom it is paid to is owed that much less: owed(input.to) == old.owed(input.to) - input.amount
-  - (x) the balances still sum to zero: balanced
+  - description: the requester owes that much less
+    formaldef: owed(me) == old.owed(me) + input.amount
+  - description: whom it is paid to is owed that much less
+    formaldef: owed(input.to) == old.owed(input.to) - input.amount
+  - description: the balances still sum to zero
+    formaldef: balanced
 examples:
   - when: Bob pays Ann back all that Bob owes
     given: test/base, as bob
     input: { to: ann, amount: 2400 }
     then: 201
     and:
-      - Bob is square: owed('bob') == 0
+      - description: Bob is square
+        formaldef: owed('bob') == 0
 
 counterexamples:
   - when: Bob pays Ann nothing

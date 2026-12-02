@@ -7,17 +7,22 @@
 //     description: The board of this number.
 //     formaldef: find(boards, b ~> b.id == id)
 //
-// A sentence (a clause, a condition) is its own description, so it has shorter forms, which say
-// the same and nothing more: the sentence alone, or `sentence: formaldef`.
+// A sentence (a clause, a condition) is its own description, so one that says no formaldef of
+// its own has a short form, the sentence alone, which may say a mark. A formaldef is said in the
+// long form, and nowhere else: `sentence: formaldef` was read up to opspicy 0.7, and is told.
 //
 //   - the filter is kept reduced to the attributes we know
-//   - it has a name: "!isBlank(input.name | '')"
+//   - (x) the requester is signed in
+//   - description: it has a name
+//     formaldef: "!isBlank(input.name | '')"
 import { marked } from './notation.ts';
 import type { Mark } from './suite.ts';
 
 export type Raw = Record<string, unknown>;
 
 const LONG = ['name', 'description', 'formaldef'];
+/** How a sentence said its formaldef up to opspicy 0.7: after it, as `sentence: formaldef`. */
+const EARLIER = 'the form of opspicy 0.7, which `opspicy upgrade` rewrites';
 
 const isRecord = (value: unknown): value is Raw => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 export const record = (value: unknown): Raw => (isRecord(value) ? value : {});
@@ -66,7 +71,7 @@ export function citizenOf(what: string, item: unknown, problems: string[], { for
   return { name, description: text(raw.description), formaldef: text(raw.formaldef) || undefined, raw };
 }
 
-/** A sentence as it is written: only a short form says a mark, and only the long form a name. */
+/** A sentence as it is written: only the short form says a mark, and only the long form a name or a formaldef. */
 export interface Sentence {
   name?: string;
   description: string;
@@ -80,16 +85,31 @@ function longSentence(what: string, raw: Raw, also: string[]): Sentence {
   const known = [...LONG, ...also];
   const unknown = Object.keys(raw).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`${what}: "${unknown[0]}" is not something it says in its long form (${known.join(', ')})`);
-  if (!text(raw.description) || (raw.formaldef !== undefined && !text(raw.formaldef))) throw new Error(`${what}: its long form says its "description", a sentence, and its "formaldef" in Elo if any, got ${told(raw)}`);
-  return { name: text(raw.name) || undefined, description: text(raw.description), formaldef: text(raw.formaldef) || undefined, long: true, raw };
+  const description = text(raw.description);
+  if (!description || (raw.formaldef !== undefined && !text(raw.formaldef))) throw new Error(`${what}: its long form says its "description", a sentence, and its "formaldef" in Elo if any, got ${told(raw)}`);
+  if (startsMarked(description)) throw new Error(`${what}: its long form says no mark, and "${description}" starts with one: a mark is said before a sentence alone, its short form`);
+  return { name: text(raw.name) || undefined, description, formaldef: text(raw.formaldef) || undefined, long: true, raw };
 }
 
-/** A sentence: alone, with its formaldef as `sentence: formaldef`, or in its long form. Throws what is wrong with it. */
+/**
+ * Whether a description starts with a mark, or with what looks like one. Kept as the start of
+ * the sentence, it would make another sentence of it: one no condition decides, and that no
+ * counterexample can be for.
+ */
+function startsMarked(description: string): boolean {
+  try {
+    return marked(description).mark !== undefined;
+  } catch {
+    return true;
+  }
+}
+
+/** A sentence: alone, or in its long form, which alone says a formaldef. Throws what is wrong with it. */
 export function sentenceOf(what: string, item: unknown, also: string[] = []): Sentence {
   if (typeof item === 'string' && item.trim()) return { ...marked(item), long: false, raw: {} };
   const raw = record(item);
   if ('description' in raw) return longSentence(what, raw, also);
   const [[sentence, formaldef] = [], ...others] = Object.entries(raw);
-  if (others.length || !sentence || typeof formaldef !== 'string' || !formaldef.trim()) throw new Error(`${what}: expected a sentence, one sentence with its formaldef in Elo, or its long form (${LONG.join(', ')}), got ${told(item)}`);
-  return { ...marked(sentence), formaldef: formaldef.trim(), long: false, raw: {} };
+  if (sentence && !others.length && typeof formaldef === 'string' && formaldef.trim()) throw new Error(`${what}: "${sentence}" says its formaldef in its long form, as "description" and "formaldef", no longer as "sentence: formaldef": ${EARLIER}`);
+  throw new Error(`${what}: expected a sentence, or its long form (${LONG.join(', ')}), got ${told(item)}`);
 }

@@ -41,16 +41,19 @@ const OPERATION = [
   'output: Board',
   'ReqPre:',
   '  - (x) the requester is signed in',
-  '  - (x) it has a name: "input.name != \'\'"',
+  '  - description: it has a name',
+  '    formaldef: "input.name != \'\'"',
   'ReqPost:',
-  '  - (x) the board is listed: ownsBoard(output.id)',
+  '  - description: the board is listed',
+  '    formaldef: ownsBoard(output.id)',
   'examples:',
   '  - when: a member makes one',
   '    given: test/base, as member',
   '    input: { name: Invoices }',
   '    then: 201',
   '    and:',
-  '      - it has its name: board(output.id).name == input.name',
+  '      - description: it has its name',
+  '        formaldef: board(output.id).name == input.name',
   'counterexamples:',
   '  - when: the name is empty',
   '    for: it has a name',
@@ -60,7 +63,7 @@ const OPERATION = [
   '',
 ].join('\n');
 
-const LISTING = ['name: ListMembers', 'description: A member sees who is a member.', 'agent: Member', 'entry: GET /api/members', 'output: Owner', 'ReqPost:', '  - (x) it is a list: members != null', ''].join('\n');
+const LISTING = ['name: ListMembers', 'description: A member sees who is a member.', 'agent: Member', 'entry: GET /api/members', 'output: Owner', 'ReqPost:', '  - description: it is a list', '    formaldef: members != null', ''].join('\n');
 
 /** What a run reported: the example and the generated counterexample passed, the other one did not. */
 const REPORT = {

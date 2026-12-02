@@ -36,7 +36,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 ### What reads the database
 
 - **From:** the formaldef of a clause, and of the predicates and functions it names.
-- **Rule:** an expression reads the database when Elo's parser finds the name `db` where the expression does not bind it itself, or `old.db`, `_.before.db`, `_.after.db`, or `fetch(old, 'db')`: never a member `.db` of something else, a text or a comment. A clause that reads it, itself or through a word, must be marked `(+)`: what it reads is a state variable all the same, which the fast run does not read.
+- **Rule:** an expression reads the database when Elo's parser finds the name `db` where the expression does not bind it itself, or `old.db`, `_.before.db`, `_.after.db`, or `fetch(old, 'db')`: never a member `.db` of something else, a text or a comment. A clause that reads it, itself or through a word, is checked in the complete run only: in its long form it is so of itself, and a sentence alone, which a condition decides, must say `(+)`. What it reads is a state variable all the same, which the fast run does not read.
 - **Shown:** the mark of a clause; which clauses the fast run leaves out.
 - **Code:** [`src/behind.ts`](../src/behind.ts).
 

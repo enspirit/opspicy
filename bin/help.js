@@ -116,6 +116,10 @@ From 0.6: the areas of areas.yml become the modules of system.yml, in the order 
 and areas.yml is removed. Each state of state.yml is said by the module that keeps it, in its own
 state.yml: the one module whose words read it, where there is one.
 
+From 0.7: a sentence that said its formaldef after it, as "sentence: formaldef", says it in its
+long form, as "description" and "formaldef", and says no mark there. One that said (+) of a
+formaldef that reads no database is told: it is now checked in the fast run too.
+
 Documentation: ${DOCUMENTATION}/blob/main/CHANGELOG.md`;
 
 const TEXTS = { opspicy: OPSPICY, explorer: EXPLORER, serve: SERVE, upgrade: UPGRADE };

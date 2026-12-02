@@ -14,13 +14,18 @@
 // From 0.6: areas.yml described the areas, read by name, and one state.yml said the state. The
 // areas are the modules of system.yml, read in its order, and each says the state it keeps
 // (upgrading-modules.ts).
+//
+// From 0.7: a sentence said its formaldef after it, as `sentence: formaldef`. It says it in its
+// long form (upgrading-sentences.ts).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { YAMLMap, isSeq, parseDocument } from 'yaml';
 import { readSuite } from './files.ts';
 import { meaningOf } from './meaning.ts';
 import { isForType } from './suite.ts';
+import type { Suite } from './suite.ts';
 import { modulesUpgraded } from './upgrading-modules.ts';
+import { noLongerComplete, sentencesUpgraded } from './upgrading-sentences.ts';
 import { stateUpgraded } from './upgrading-state.ts';
 
 /** The files that were a list, and the key their list is now under. */
@@ -70,8 +75,7 @@ function worldDescribed(root: string): string[] {
  * and which are for a precondition: in 0.2 they passed, now they violate more than what they are
  * for. Their input is corrected, or they say `for: <the type>`, where that is what they show.
  */
-function inputsOutOfType(suite: string): string[] {
-  const read = readSuite(suite);
+function inputsOutOfType(read: Suite): string[] {
   if (read.problems.length) return read.problems.map((problem) => `it cannot be read: ${problem}`);
   const meaning = meaningOf(read.types);
   return read.operations.flatMap((operation) =>
@@ -96,6 +100,8 @@ export function upgrade(suite: string): Upgraded {
   });
   const state = stateUpgraded(root);
   const modules = modulesUpgraded(root);
+  const sentences = sentencesUpgraded(root);
+  const read = readSuite(suite);
   // What a suite of an earlier form said its own way is told when it is rewritten from that form, and once.
-  return { rewritten: [...rewritten, ...state.rewritten, ...modules.rewritten], found: [...(rewritten.length ? worldDescribed(root) : []), ...state.found, ...modules.found, ...inputsOutOfType(suite)], unseen: [...(rewritten.length ? UNSEEN : []), ...state.unseen, ...modules.unseen] };
+  return { rewritten: [...rewritten, ...state.rewritten, ...modules.rewritten, ...sentences.rewritten], found: [...(rewritten.length ? worldDescribed(root) : []), ...state.found, ...modules.found, ...sentences.found, ...noLongerComplete(sentences.complete, read), ...inputsOutOfType(read)], unseen: [...(rewritten.length ? UNSEEN : []), ...state.unseen, ...modules.unseen, ...sentences.unseen] };
 }

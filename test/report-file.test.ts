@@ -49,7 +49,7 @@ test('a report holds nothing of the wire: neither what was sent, nor what was an
 // The real path: what a case is judged to show, and what could not be run, as the runner makes an outcome of them.
 const meaning = meaningOf('Refusal = { code: String }\nBoard = { id: Int, name: String }');
 const refusal = { type: 'Refusal', code: (body: unknown) => (body as { code?: unknown } | null)?.code };
-const { operation: typed } = operationOf('boards/operations/CreateBoard.yml', { name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', output: 'Board', ReqPost: [{ 'it is a number': 'output.token' }], examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }] }, model);
+const { operation: typed } = operationOf('boards/operations/CreateBoard.yml', { name: 'CreateBoard', description: 'A member makes a board.', agent: 'Member', entry: 'POST /api/boards', output: 'Board', ReqPost: [{ description: 'it is a number', formaldef: 'output.token' }], examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }] }, model);
 const state = { boards: [], seenBy: {}, db: {} };
 const observed = (status: number, body: unknown) => ({ input: { name: 'x' }, world: {}, before: state, after: state, status, body });
 

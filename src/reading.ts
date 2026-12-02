@@ -30,16 +30,16 @@ function unknownKeys(raw: Raw, known: string[], where: string, problems: Problem
   for (const key of Object.keys(raw)) if (!known.includes(key)) problems.push(`${where}: "${key}" is not something a specification says (${known.join(', ')})`);
 }
 
-/** What a mark says wrong of its sentence. A long form says none: what it is, is what the sentence is. */
-function mismarked(kind: ClauseKind, says: string, mark: Mark | undefined, long: boolean, has: { own: boolean; shared: boolean; behind: boolean }): Problems {
+/** What the mark of a short form says wrong of its sentence, which a condition decides or nothing does. A long form says none. */
+function mismarked(kind: ClauseKind, says: string, mark: Mark | undefined, has: { shared: boolean; behind: boolean }): Problems {
   const found: Problems = [];
-  if (has.behind && mark !== 'complete' && !long) found.push(`${kind} "${says}" reads the database, behind the front door: it is checked in the complete run only, and says so with (+)`);
-  if (mark && mark !== 'told' && !has.own && !has.shared) found.push(`${kind} "${says}" is marked (${MARKED[mark]}), and nothing gives it a formaldef: neither here nor a condition`);
-  if (mark === 'told' && (has.own || has.shared)) found.push(`${kind} "${says}" is marked ( ), and ${has.own ? 'has a formaldef here' : 'a condition gives it a formaldef'}: it is checked`);
+  if (has.behind && mark !== 'complete') found.push(`${kind} "${says}" reads the database, behind the front door: it is checked in the complete run only, and says so with (+)`);
+  if (mark && mark !== 'told' && !has.shared) found.push(`${kind} "${says}" is marked (${MARKED[mark]}), and no condition gives it a formaldef: one of its own is said in its long form, which says no mark`);
+  if (mark === 'told' && has.shared) found.push(`${kind} "${says}" is marked ( ), and a condition gives it a formaldef: it is checked`);
   return found;
 }
 
-/** A clause with its formaldef: its own, or the one a condition gives the same sentence. Named after where it stands, unless it names itself. */
+/** A clause with its formaldef: its own, which its long form says, or the one a condition gives the same sentence. Named after where it stands, unless it names itself. */
 function meant(kind: ClauseKind, item: unknown, where: string, { conditions, definitions }: Model, problems: Problems, source: string): Clause | null {
   const said = attempt(problems, () => sentenceOf(kind, item), null);
   if (!said) return null;
@@ -50,7 +50,7 @@ function meant(kind: ClauseKind, item: unknown, where: string, { conditions, def
   // What triggers an operation may say what it means, of the state before it is performed: it is told all the same.
   if (kind === TRIGGER) return triggering({ ...said, formaldef }, where, Boolean(shared), problems, source);
   if (shared && said.formaldef) problems.push(`${kind} "${description}" has a formaldef here and another as a condition: keep one`);
-  problems.push(...mismarked(kind, description, said.mark, long, { own: Boolean(said.formaldef), shared: Boolean(shared), behind }));
+  if (!long) problems.push(...mismarked(kind, description, said.mark, { shared: Boolean(shared), behind }));
   const mark = long ? (!formaldef ? 'told' : behind ? 'complete' : 'checked') : said.mark;
   return { kind, name: said.name ?? where, source, description, ...(formaldef ? { formaldef } : {}), from: said.formaldef ? 'here' : shared ? 'shared' : 'nowhere', mark };
 }
