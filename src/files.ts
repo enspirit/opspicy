@@ -12,10 +12,11 @@
 //     <module>/predicates.yml, functions.yml, conditions.yml, types.elo    what it says
 //     <module>/operations/<Operation>.yml     what changes the state
 //     <module>/observations/<Observation>.yml what only reads it
+//     scenarios/<scenario>.yml              a chain of operations, from one Background: no module
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { sharedAddresses } from './addresses.ts';
+import { sharedAddresses, together } from './addresses.ts';
 import { whole } from './finding.ts';
 import { inputMisfit } from './judging.ts';
 import { linesOf } from './lines.ts';
@@ -28,8 +29,9 @@ import { misnamed } from './naming.ts';
 import { crowded } from './notation.ts';
 import type { Names } from './naming.ts';
 import { operationOf } from './reading.ts';
+import { SCENARIOS, scenarioOf, unreadableSteps } from './scenarios.ts';
 import { NOTHING_SAID, isBefore, observedBy } from './suite.ts';
-import type { Definition, Model, Operation, Suite } from './suite.ts';
+import type { Definition, Model, Operation, Scenario, Suite } from './suite.ts';
 import type { ModuleSaid } from './words.ts';
 
 /**
@@ -37,10 +39,10 @@ import type { ModuleSaid } from './words.ts';
  * is nothing: under the name the file is told by, which of an operation is its file from the
  * specification, as every problem of it begins. A run narrowed to others tells them apart by it.
  */
-function written(path: string, problems: string[], as = path): { data: unknown; lines?: Lines } {
+function written(path: string, problems: string[], as = path): { data: unknown; lines?: Lines; text?: string } {
   try {
     const text = readFileSync(path, 'utf8');
-    return { data: parse(text), lines: linesOf(text) };
+    return { data: parse(text), lines: linesOf(text), text };
   } catch (error) {
     problems.push(`${as}: ${String(error instanceof Error ? error.message : error).split('\n')[0]}`);
     return { data: {} };
@@ -93,12 +95,12 @@ function strays(root: string, module: string, problems: string[]): void {
   }
 }
 
-/** The directories of a specification, each a module, by name. What is there and is not read is told. */
+/** The directories of a specification, each a module, by name, but the one of its scenarios. What is there and is not read is told. */
 function directoriesOf(root: string, problems: string[]): string[] {
   const held = (directory: string): string[] => readdirSync(join(root, directory), { withFileTypes: true }).map((entry) => entry.name).sort();
-  const modules = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  const modules = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== SCENARIOS).map((entry) => entry.name).sort();
   for (const name of held('')) {
-    if (modules.includes(name) || HELD.includes(name)) continue;
+    if (modules.includes(name) || HELD.includes(name) || name === SCENARIOS) continue;
     problems.push(EARLIER[name] ? `${name} is no longer read: ${EARLIER[name]}: the form of opspicy 0.6, which \`opspicy upgrade\` rewrites` : `${name} is not read: a specification holds ${HELD.join(', ')} and its modules`);
   }
   for (const module of modules) {
@@ -191,11 +193,29 @@ function untyped(model: Model, declared: string[]): string[] {
   return problems;
 }
 
+/** The scenarios of a suite, each from its file, in the order of their names; and what is filed with them that is none. */
+function scenariosIn(root: string, model: Model, operations: Operation[], problems: string[]): { scenarios: Scenario[]; unread: string[] } {
+  const directory = join(root, SCENARIOS);
+  if (!existsSync(directory)) return { scenarios: [], unread: [] };
+  if (!statSync(directory).isDirectory()) return { scenarios: [], unread: [`${SCENARIOS} is not read: the scenarios of a suite are a file each, in ${SCENARIOS}/`] };
+  const filed = readdirSync(directory, { recursive: true, encoding: 'utf8' }).sort();
+  const strays = filed.filter((file) => !file.endsWith('.yml') && !statSync(join(directory, file)).isDirectory()).map((file) => `${join(SCENARIOS, file)} is not read: what is filed in ${SCENARIOS}/ is a file each, <name>.yml`);
+  const read = filed.filter((file) => file.endsWith('.yml')).map((file) => {
+    const { data, lines, text } = written(join(directory, file), problems, join(SCENARIOS, file));
+    return scenarioOf(join(SCENARIOS, file), data, model, operations, lines, text);
+  });
+  const names = read.map((one) => one.scenario.name);
+  const twice = [...new Set(names.filter((name, at) => names.indexOf(name) !== at))].map((name) => `two files say the scenario "${name}"`);
+  // Two names that are not one, and one address: the explorer has a page for each scenario, at the address of its name.
+  const alike = together('scenario', read.map((one) => one.scenario).filter((one, at) => names.indexOf(one.name) === at));
+  return { scenarios: read.map((one) => one.scenario), unread: [...strays, ...read.flatMap((one) => one.problems), ...twice, ...alike] };
+}
+
 /** Reads the suite of a directory. */
 export function readSuite(suite: string): Suite {
   const root = join(suite, SPECIFICATION);
   const problems: string[] = [];
-  if (!existsSync(root)) return { model: NOTHING_SAID, types: '', operations: [], problems: [`${suite} holds no ${SPECIFICATION}/: nothing is specified`] };
+  if (!existsSync(root)) return { model: NOTHING_SAID, types: '', operations: [], scenarios: [], problems: [`${suite} holds no ${SPECIFICATION}/: nothing is specified`] };
   const said = saidIn(root, directoriesOf(root, problems), problems);
   const { model, problems: inModel } = modelOf(said);
   const words = inOrder(said.words ?? [], model.modules);
@@ -211,7 +231,9 @@ export function readSuite(suite: string): Suite {
   });
   const operations = read.map(({ operation }) => operation);
   const inWords = unreadableWords(model, meaning);
-  problems.push(...inModel, ...(typesProblem ? [`the types: ${typesProblem}`] : []), ...inWords, ...read.flatMap((one) => one.problems));
+  const { scenarios, unread } = scenariosIn(root, model, operations, problems);
+  problems.push(...inModel, ...(typesProblem ? [`the types: ${typesProblem}`] : []), ...inWords, ...read.flatMap((one) => one.problems), ...unread);
   if (!typesProblem && !inWords.length) problems.push(...operations.flatMap((operation) => unreadable(operation, meaning, typesDeclared(types))));
-  return { model, types, operations, problems: [...problems, ...duplicates(operations), ...sharedAddresses(operations, model), ...files.flatMap((file) => unaired(root, file))] };
+  if (!typesProblem && !inWords.length && !unread.length) problems.push(...scenarios.flatMap((scenario) => unreadableSteps(scenario, operations, meaning, typesDeclared(types))));
+  return { model, types, operations, scenarios, problems: [...problems, ...duplicates(operations), ...sharedAddresses(operations, model), ...files.flatMap((file) => unaired(root, file))] };
 }

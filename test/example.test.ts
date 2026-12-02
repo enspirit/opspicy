@@ -41,7 +41,7 @@ test('started without its fault, the splitter does what its suite says: a run of
 test('the suite of the example reads, and nothing is called', async () => {
   const seeded = running.seeded();
   const { code, out } = await opspicy([SUITE, '--check']);
-  assert.deepEqual([code, out.trim()], [0, '6 specifications read, 2 conditions, 8 predicates and functions']);
+  assert.deepEqual([code, out.trim()], [0, '6 specifications read, 2 conditions, 8 predicates and functions, 1 scenarios']);
   assert.equal(running.seeded(), seeded);
 });
 

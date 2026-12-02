@@ -7,6 +7,7 @@ import { indexOf } from './index.ts';
 import { crumbs, moduleTitle } from './operation.ts';
 import type { Page } from './operation.ts';
 import { specPagesOf } from './pages.ts';
+import { scenarioPagesOf } from './scenarios.ts';
 import { testPagesOf } from './tests.ts';
 import { idOf } from './wiki.ts';
 import type { Wiki } from './wiki.ts';
@@ -58,7 +59,7 @@ const navOf = (wiki: Wiki, about: About): string => `<nav class="side" aria-labe
     <button type="button" class="work" data-conf>Connection <span id="conf-state"></span></button>
     ${link('#world', 'World')}
     ${link('#backgrounds', 'Backgrounds')}
-    <a href="#runs">Runs${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>
+    <a href="#runs">Runs${wiki.run ? `<span>${wiki.run.failed ? '✗' : '✓'} ${esc(plural(wiki.run.ran, 'case'))}</span>` : ''}</a>${wiki.scenarios.length ? `\n    <a href="#scenarios">Scenarios<span>${wiki.scenarios.length}</span></a>` : ''}
   </div>
   <p class="chap">The process</p>
   <div class="nav">
@@ -129,7 +130,7 @@ const safeJson = (value: unknown): string => JSON.stringify(value).replace(/</g,
 
 /** The whole explorer, as one HTML document, from the wiki of a suite and what it is dressed with. */
 export function documentOf(wiki: Wiki, { css, script, form }: Dress, about: About): string {
-  const pages = [...specPagesOf(wiki), ...testPagesOf(wiki)];
+  const pages = [...specPagesOf(wiki), ...testPagesOf(wiki), ...scenarioPagesOf(wiki)];
   const section = (page: Page): string => `<section class="page" id="${esc(page.id)}" data-kind="${esc(page.kind)}"${page.nav ? ` data-nav="${esc(page.nav)}"` : ''}${page.source ? ` data-source="${esc(page.source)}"` : ''}>${page.body}</section>`;
   const sections = pages.map(section).join('\n');
   return `<!doctype html>

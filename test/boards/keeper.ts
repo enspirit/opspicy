@@ -4,6 +4,9 @@
 //
 //   node test/boards/keeper.ts [port]     listens on 4000, or on the port given
 //
+// What it counts of its boards, its tally, it brings up to date a moment after a board is made, and
+// not in the answer that makes it: what a scenario waits for.
+//
 // It has one fault, on purpose: renaming a board answers as if it had, and renames nothing. The
 // suite beside it (suite/) says what renaming is, so a run of it finds the fault. And it lets any
 // page call it, as a system that is called from an explorer opened as a file must.
@@ -34,14 +37,17 @@ const NOT_OF_ITS_TYPE: [number, unknown] = [400, { code: 'request.invalid' }];
 /** The keeper of boards: started on the port given, or on one of its own, it tells its origin and how many times it was put back in a seed. */
 export async function boardKeeper(port = 0): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
   let boards: Board[] = [];
+  let tally = 0;
   let seeds = 0;
+  // A tally that is brought up to date belongs to the seed it was started in: one of a seed since put back is dropped.
+  const tallied = (seed: number): void => void setTimeout(() => (seed === seeds ? (tally = boards.length) : undefined), 60);
   const answer = async (request: IncomingMessage): Promise<[number, unknown, Record<string, string>?]> => {
     const { pathname } = new URL(request.url ?? '/', 'http://x');
     if (request.method === 'OPTIONS') return [204, null];
     const who = /who=(\w+)/.exec(request.headers.cookie ?? '')?.[1];
     const sent = request.method === 'GET' ? {} : await sentTo(request);
     const named = /^\/api\/boards\/([^/]+)$/.exec(pathname)?.[1];
-    if (pathname === '/seed') return [200, { installed: ((boards = [{ id: 1, name: 'Invoices' }]), ++seeds) }];
+    if (pathname === '/seed') return [200, { installed: ((boards = [{ id: 1, name: 'Invoices' }]), (tally = 1), ++seeds) }];
     if (pathname === '/login') {
       // It takes a name and a password, which a suite's configuration may call `pass`.
       if (!isOf(sent, ['name'], ['pass', 'password']) || (sent.pass ?? sent.password) === undefined) return NOT_OF_ITS_TYPE;
@@ -49,9 +55,11 @@ export async function boardKeeper(port = 0): Promise<{ origin: string; seeded():
     }
     if (!who) return [401, { code: 'auth.signedOut' }];
     if (pathname === '/api/boards' && request.method === 'GET') return [200, boards];
+    if (pathname === '/api/tally' && request.method === 'GET') return [200, { boards: tally }];
     if (pathname === '/api/boards') {
       if (!isOf(sent, [], ['name'])) return NOT_OF_ITS_TYPE;
       if ((sent.name ?? '').trim() === '') return [400, { code: 'boards.nameRequired' }];
+      tallied(seeds);
       return [201, boards[boards.push({ id: boards.length + 1, name: sent.name! }) - 1]];
     }
     // A board is renamed by its number, to a name: what says another thing is refused, whether the board is known or not.

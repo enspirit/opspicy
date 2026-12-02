@@ -140,6 +140,9 @@ table.t th{font-size:12px;font-weight:600;color:var(--muted);padding:6px 14px 6p
 table.t td{padding:8px 14px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:break-word}
 table.t td:has(.j-p){overflow-wrap:anywhere}
 table.t td .m.s{white-space:nowrap}
+table.t td .m.s.wraps{white-space:normal}
+.gk{font-weight:600}
+.journey .formaldef dl.meta{margin:0}
 table.t th:first-child,table.t td:first-child{padding-left:var(--bleed)}
 table.t th:last-child,table.t td:last-child{padding-right:var(--bleed)}
 table.t tr.has-fd{cursor:pointer}

@@ -37,6 +37,7 @@ test('a report keeps what each case decided, its time, and what the run was aske
   assert.deepEqual(report, {
     format: 'opspicy-report/1',
     ...facts,
+    scenarios: [],
     operations: [{ file: 'boards/operations/CreateBoard.yml', name: 'CreateBoard', cases: [{ kind: 'example', when: 'a member makes one', generated: false, findings: ['it is not listed'], ms: 42 }], gaps: [] }],
   });
 });

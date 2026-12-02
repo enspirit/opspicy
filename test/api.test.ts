@@ -338,7 +338,7 @@ test('one operation, and one case, are run the same way; less than the suite is 
 
 test('a case run alone takes the place of that case in the report, by what it is, and of no other', () => {
   const kase = (when: string, findings: string[] = [], kind: 'example' | 'counterexample' = 'example') => ({ kind, when, generated: false, findings, ms: 1 });
-  const before = { format: 'opspicy-report/1' as const, when: '2026-11-01T00:00:00.000Z', narrowed: [], fast: true, stopped: false, operations: [{ file: 'boards/operations/RenameBoard.yml', name: 'RenameBoard', cases: [kase('a member renames a board', ['it failed']), kase('the name is empty', [], 'counterexample')], gaps: ['a gap'] }] };
+  const before = { format: 'opspicy-report/1' as const, when: '2026-11-01T00:00:00.000Z', narrowed: [], fast: true, stopped: false, operations: [{ file: 'boards/operations/RenameBoard.yml', name: 'RenameBoard', cases: [kase('a member renames a board', ['it failed']), kase('the name is empty', [], 'counterexample')], gaps: ['a gap'] }], scenarios: [] };
   const suite = readSuite(root);
   const operation = suite.operations.find((one) => one.name === 'RenameBoard')!;
   const outcome = { kase: operation.cases[0]!, findings: [], kept: [], wire: [], ms: 9 };

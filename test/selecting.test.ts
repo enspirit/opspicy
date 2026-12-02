@@ -25,7 +25,7 @@ const asking = (env: Record<string, string>) => askedOf(env).asked;
 
 test('nothing asked is the whole suite, told as usual', () => {
   const { asked, problems } = askedOf({});
-  assert.deepEqual([problems, asked], [[], { operation: '', method: '', kase: '', robust: 'all', failfast: false, fast: false, fuzzed: false, log: 'info' }]);
+  assert.deepEqual([problems, asked], [[], { operation: '', method: '', kase: '', robust: 'all', failfast: false, fast: false, fuzzed: false, scenarios: false, scenario: '', log: 'info' }]);
   assert.deepEqual(narrowed(asked), []);
   assert.deepEqual(operations.filter((operation) => operationAsked(operation, asked)).length, 3);
 });
@@ -92,11 +92,11 @@ test('what is asked is understood, or nothing is run', () => {
 
 test('the command is given one suite, and the flags it knows: any other is told, and nothing is run on a guess', () => {
   assert.deepEqual(commandOf([]), { command: { suite: '.', check: false }, problems: [] });
-  assert.deepEqual(commandOf(['a/suite', '--check', '--fast', '--fuzzed', '--report=out/last.json']), { command: { suite: 'a/suite', check: true, report: 'out/last.json' }, problems: [] });
+  assert.deepEqual(commandOf(['a/suite', '--check', '--fast', '--fuzzed', '--scenarios', '--report=out/last.json']), { command: { suite: 'a/suite', check: true, report: 'out/last.json' }, problems: [] });
   assert.deepEqual(commandOf(['--report=one.json', 'a/suite']).command, { suite: 'a/suite', check: false, report: 'one.json' });
   const cases: [string[], RegExp][] = [
-    [['a/suite', '--chek'], /^--chek: one of --check, --fast, --fuzzed, --report=<file>$/],
-    [['--report', 'out.json', 'a/suite'], /^--report: one of --check, --fast, --fuzzed, --report=<file>\nout\.json a\/suite: one suite, a directory$/],
+    [['a/suite', '--chek'], /^--chek: one of --check, --fast, --fuzzed, --scenarios, --report=<file>$/],
+    [['--report', 'out.json', 'a/suite'], /^--report: one of --check, --fast, --fuzzed, --scenarios, --report=<file>\nout\.json a\/suite: one suite, a directory$/],
     [['a/suite', '--report='], /^--report=: the file the report is written to$/],
     [['a/suite', '-h'], /^-h: one of/],
     [['a/suite', 'another'], /^a\/suite another: one suite, a directory$/],

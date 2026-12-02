@@ -7,14 +7,15 @@
 //   ROBUST=no           the examples only · only: the counterexamples · generated: those the conditions give
 //                       · fuzzed: those made from the type of each input, which are made when asked only
 //   FUZZED=yes          also the counterexamples made from the type of each input (or --fuzzed)
+//   SCENARIO=fetched    the scenarios whose name or file holds that text, and no case
 //   FAILFAST=yes        stops at the first case that fails
 //   FAST=yes            the fast run: (+) clauses are told, nothing is read behind the front door,
 //                       and each case observes what its clauses read
 //   LOG_LEVEL=DEBUG     also tells what each case sent and was answered · TRACE: every call, the
 //                       sign-ins and the observations too · WARN: only what fails
 //
-// And what the command is given: one suite, --check, --fast, --fuzzed, --report=<file>.
-import type { Case, Operation } from './suite.ts';
+// And what the command is given: one suite, --check, --fast, --fuzzed, --scenarios, --report=<file>.
+import type { Case, Operation, Scenario } from './suite.ts';
 
 export const ROBUST = ['all', 'no', 'only', 'generated', 'fuzzed'] as const;
 export const LEVELS = ['warn', 'info', 'debug', 'trace'] as const;
@@ -29,6 +30,9 @@ export interface Asked {
   fast: boolean;
   /** Whether the counterexamples the type of each input gives are made, and run: asked for, never by default, since they are many. */
   fuzzed: boolean;
+  /** The scenarios alone: all of them (`--scenarios`), or those whose name or file holds a text (`SCENARIO=`). */
+  scenarios: boolean;
+  scenario: string;
   log: (typeof LEVELS)[number];
 }
 
@@ -54,7 +58,7 @@ export function askedOf(env: Environment, flags: string[] = []): { asked: Asked;
   if (method && !METHODS.includes(method)) problems.push(`METHOD=${said('METHOD')}: one of ${METHODS.join(', ')}`);
   const robust = among('ROBUST', ROBUST, 'all');
   const fuzzed = yes('FUZZED') || flags.includes('--fuzzed') || robust === 'fuzzed';
-  const asked: Asked = { operation: said('O'), method, kase: said('CASE'), robust, failfast: yes('FAILFAST'), fast: yes('FAST') || flags.includes('--fast'), fuzzed, log: among('LOG_LEVEL', LEVELS, 'info') };
+  const asked: Asked = { operation: said('O'), method, kase: said('CASE'), robust, failfast: yes('FAILFAST'), fast: yes('FAST') || flags.includes('--fast'), fuzzed, scenarios: flags.includes('--scenarios') || Boolean(said('SCENARIO')), scenario: said('SCENARIO'), log: among('LOG_LEVEL', LEVELS, 'info') };
   return { asked, problems };
 }
 
@@ -67,7 +71,7 @@ export interface Command {
   report?: string;
 }
 
-const FLAGS = ['--check', '--fast', '--fuzzed'];
+const FLAGS = ['--check', '--fast', '--fuzzed', '--scenarios'];
 const REPORT = '--report=';
 
 /**
@@ -120,9 +124,25 @@ export const casesAsked = (cases: Case[], asked: Asked): Case[] => cases.filter(
  */
 export const toldWithNoCase = (all: Case[], asked: Asked): boolean => all.length === 0 && !asked.kase && asked.robust === 'all';
 
-/** Whether a run is of the whole suite: one that is not says so, since it passes less. */
-export const narrowed = (asked: Asked): string[] =>
+/** What narrows a run to some cases: asked for, the scenarios are not run with them. */
+const toCases = (asked: Asked): string[] =>
   [asked.operation && `O=${asked.operation}`, asked.method && `METHOD=${asked.method}`, asked.kase && `CASE=${asked.kase}`, asked.robust !== 'all' && `ROBUST=${asked.robust}`].filter((one): one is string => Boolean(one));
+
+/** Whether a run is of the whole suite: one that is not says so, since it passes less. */
+export const narrowed = (asked: Asked): string[] => [...toCases(asked), ...(asked.scenario ? [`SCENARIO=${asked.scenario}`] : asked.scenarios ? ['--scenarios'] : [])];
+
+/** Whether the cases of the operations are run: not when the scenarios are asked for alone. */
+export const casesRun = (asked: Asked): boolean => !asked.scenarios;
+
+/**
+ * The scenarios asked for. All of them, after the cases, in a run of the whole suite; those asked
+ * for alone, all or by a text their name or their file holds; and none in a run narrowed to some
+ * cases, which says nothing of a chain.
+ */
+export const scenariosAsked = (scenarios: Scenario[], asked: Asked): Scenario[] => {
+  if (asked.scenarios) return scenarios.filter((scenario) => holds(`${scenario.file} ${scenario.name}`, asked.scenario));
+  return toCases(asked).length ? [] : scenarios;
+};
 
 /** How a configuration says what is not of its type is refused, and what a run that makes cases from the types cannot do without. */
 export const NO_TYPE_REFUSAL = 'the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status and a code, as in "400 request.invalid"';

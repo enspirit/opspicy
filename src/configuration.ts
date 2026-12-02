@@ -69,6 +69,8 @@ export interface Configuration {
   originHeader?: string;
   /** Whether the server has nothing under way, for work that outlives the answer that started it. */
   atRest?(ask: Ask): Promise<boolean>;
+  /** How long what a step of a scenario says holds `eventually` is waited for, where the step does not say: `{ within: '10s' }`. Ten seconds, when nothing says. */
+  eventually?: { within: string };
 }
 
 /** What a configuration is handed, so that it imports nothing. */

@@ -106,7 +106,7 @@ Its six specifications are small. Each operation says first the transition it ma
 | [`RemoveExpense`](example/suite/specification/expenses/operations/RemoveExpense.yml) | The expense is kept; then it is not. | Only who paid it, and who shared it owes their share less. |
 | [`ListBalances`](example/suite/specification/expenses/observations/ListBalances.yml) | None: an observation makes no transition. | What it tells is the state, and sums to zero. |
 
-Started so, the splitter has one fault, on purpose: an amount that does not split evenly leaves a cent over, which nobody is made to owe. Its answer is right, and so is every share, to the cent: only the sum of the balances shows it, and only on an uneven split, which is what a run finds. Started without `SPLITTER_FAULT=yes`, it does what its suite says, the cents left over owed by the first of those who share the expense, and a run finds nothing. Then, to read the suite rather than its files:
+Started so, the splitter has one fault, on purpose: an amount that does not split evenly leaves a cent over, which nobody is made to owe. Its answer is right, and so is every share, to the cent: only the sum of the balances shows it, and only on an uneven split, which is what a run finds. Started without `SPLITTER_FAULT=yes`, it does what its suite says, the cents left over owed by the first of those who share the expense, and a run finds nothing. The suite also says [one scenario](example/suite/specification/scenarios/the-group-spends-then-settles.yml), a journey run after the cases: the group spends twice, Bob is refused what he may not do, and everybody is square once he has paid back whom is owed, each step from the state the one before left. Then, to read the suite rather than its files:
 
 ```sh
 bin/opspicy example/suite --report=last.json                    # the same run, kept
@@ -143,6 +143,8 @@ The cases are run against a splitter of their own, which nothing else reaches: a
 
 Nothing is instrumented: a precondition is never *made* to hold. A case chooses its Background, and what is checked is that the preconditions are what the case says they are.
 
+**[A scenario](doc/suite.md#a-scenario-specificationscenariosnameyml) is a user journey**: what somebody does with the system, call after call, and what they find, from one Background, set once. It says the journey first, in words, a line each (`When …`, `Then …`), for somebody to say whether it is the right one; and after it what each line is, formally, in one list: the operation a `When` calls, the formaldef of a `Then`. Each step is a case where the journey has arrived, called from the state the step before left, and checked as a case is. A `Then eventually` is asked of the state observed again and again until it holds or its time has passed; and what triggers the operation a step calls is asked of the state before the call. A scenario stops at its first step that fails.
+
 ### Two runs
 
 | | Checks | Observes |
@@ -164,6 +166,7 @@ opspicy <suite>                      # runs the suite of that directory: `opspic
 opspicy [<suite>] --check            # reads it, and says what cannot be read, a case whose input is not of its type among it: no system needed
 opspicy [<suite>] --fast             # the fast run
 opspicy [<suite>] --fuzzed           # also the counterexamples made from the type of each input
+opspicy [<suite>] --scenarios        # the scenarios alone: user journeys, each step from the state the one before left
 opspicy [<suite>] --report=<file>    # also writes what the run decided, as JSON, for the explorer
 opspicy explorer [<suite>] [--report=<file>] [--out=explorer.html] [--name=<name>] [--version=<version>] [--runner=<command>]
                                      # the wiki of the suite, one standalone HTML file, offline
@@ -196,13 +199,14 @@ What of the suite is run, and how much of it is told, is asked through the envir
 | `CASE=blank` | Only the cases whose `when` holds that text. |
 | `ROBUST=no\|only\|generated\|fuzzed` | Only the examples; only the counterexamples; only those the conditions give; only those [made from the type of each input](doc/suite.md#the-counterexamples-a-type-gives), which are then made. |
 | `FUZZED=yes` | Also the counterexamples made from the type of each input, with the cases the suite says: an attribute left out, a value of another kind, a constraint broken. They are many, and made when asked only; `--fuzzed` says the same. |
-| `FAILFAST=yes` | Stops at the first case that fails. |
+| `SCENARIO=mailbox` | Only [the scenarios](doc/suite.md#a-scenario-specificationscenariosnameyml) whose name or file holds that text, and no case; `--scenarios` runs them all, alone. A run of the whole suite takes them after its cases, and one narrowed to some cases takes none. |
+| `FAILFAST=yes` | Stops at the first case that fails, or the first scenario. |
 | `FAST=yes` | [The fast run](#two-runs); `--fast` says the same. |
 | `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest, who signed in, and what each route of the state told whom, before and after: what a case asked of the system to be judged. Each of these lines begins with how long that step took: putting the database in the seed, a wait, a call. What the runner sends and is answered to sign an actor in is never shown; a case that is itself a sign-in is shown as any case is. `WARN` tells only the cases that fail. |
 
-They combine: `O=expenses ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood stops the run before anything is called: `ROBUST=maybe`, a `LOG_LEVEL` that is none of `WARN`, `INFO`, `DEBUG` and `TRACE`, a flag the command does not have, a second directory. So does asking for what no case is. A run that was narrowed says so in its last lines.
+They combine: `O=expenses ROBUST=no FAILFAST=yes LOG_LEVEL=DEBUG`. What is not understood stops the run before anything is called: `ROBUST=maybe`, a `LOG_LEVEL` that is none of `WARN`, `INFO`, `DEBUG` and `TRACE`, a flag the command does not have, a second directory. So does asking for what no case is, nor any scenario. A run that was narrowed says so in its last lines.
 
-It answers 0 when every case that was run passes, 1 when one does not, and 2 when nothing could be run, with a sentence saying why and before any case is: the suite cannot be read; it has no `config.ts`, or one that fails; the configuration does not say the database may be emptied; the report cannot be written where it is asked; the database or the system does not answer. The system is asked once for that, `GET` on its front door, whatever it answers.
+It answers 0 when every case that was run passes, and every step of every scenario, 1 when one does not, and 2 when nothing could be run, with a sentence saying why and before any case is: the suite cannot be read; it has no `config.ts`, or one that fails; the configuration does not say the database may be emptied; the report cannot be written where it is asked; the database or the system does not answer. The system is asked once for that, `GET` on its front door, whatever it answers.
 
 A system that stops answering during the run is not that: each case then could not be run, which is a case that does not pass.
 
@@ -248,6 +252,7 @@ specification/
   <module>/   state.yml  predicates.yml  functions.yml  conditions.yml  types.elo
     operations/<Operation>.yml                                   the specification
     observations/<Observation>.yml
+  scenarios/<name>.yml                                           user journeys: chains of operations
 ```
 
 Everything it says is a **citizen**: a name, a description, and for some a formaldef. **[`doc/suite.md`](doc/suite.md) is the reference**: [the metamodel](doc/suite.md#the-metamodel-citizens), [an operation's file](doc/suite.md#an-operation-specificationmoduleoperationsoperationyml-and-an-observation-beside-it), [what a formaldef reads](doc/suite.md#a-formaldef), [the files at the root, one section each](doc/suite.md#the-files-at-the-root-one-file-one-section), [what a module says](doc/suite.md#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo), and [the configuration](doc/suite.md#the-configuration-configts).
@@ -318,7 +323,7 @@ One suite uses it: [the operations of saras](https://github.com/enspirit/saras/t
 
 What the notation cannot say yet:
 
-- **One call per case.** That a new password opens the account, that a link is good once: each is shown by what the one call left in the state, or told.
+- **One call per case, and a chain of them per [scenario](doc/suite.md#a-scenario-specificationscenariosnameyml).** A scenario says its journey in sentences of its own, each with a formal part of its own: no sentence takes a parameter, none is taken from a case of an operation, and a sentence is a line. A step is a call: nothing is found with no call before it. And what is found `eventually` holds at the end of a wait: that something holds all along one is not said.
 - **One precondition violated per counterexample**, so the order of two refusals is said nowhere.
 - **What is answered is its status and its body.** A cookie cleared, a header set, a file that is neither JSON nor text: told only.
 - **A member is checked where a type says what there is.** Elo's checker reads a formaldef under the types of the suite, and only a member that no type has is told: what may be `null` and is read as if it were not is left to the run. What a function is given has no type, so `withId(expenses, 1).amout` is read, and gives nothing.
@@ -326,7 +331,7 @@ What the notation cannot say yet:
 - **A view is compared whole where nothing else is read through it.** `seenBy.admin == old.seenBy.admin` and `db == old.db` compare what was told and shown. In a formaldef that also names an item, a predicate or a function (`board(1)`, `seesBoard(1)`), a view holds what reads it too, and two are never the same: such a formaldef compares the states it means, `seenBy.admin.boards == old.seenBy.admin.boards`.
 - **A predicate or a function is said in Elo, which decides and does not ask.** What a formaldef reads was observed before it is decided: neither can call the system.
 - **What a module says is known to every module**: a condition by its sentence, a state, a predicate, a function and a type by their name. The directory says where a word is at home, not who may say it. The same words written elsewhere with a formaldef of their own make that file unreadable, and the same words written with none take the formaldef silently.
-- **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it. It may say its formaldef, which is read and not checked: that the postcondition of the operation that leaves the state so implies it is for a reader to see, in the same state variables.
+- **A trigger is told.** `ReqTrig` says when an operation is performed without being asked, and one call shows nothing of it. It may say its formaldef, which is read, and checked where a step of a scenario says it is `triggered by` it, of the state the step before left; no case checks it: that the postcondition of the operation that leaves the state so implies it is for a reader to see, in the same state variables.
 - **An agent is who calls.** What performs an operation without being asked (the server on its clock, say) has no entry to call, and is not an agent of `agents.yml`.
 - **An operation with no example gets no counterexample from a condition**, which gives its first example to who violates it. And one written by hand does not stand in for it: who is not signed in violates more than the one precondition a counterexample is `for`. So that such an operation refuses a visitor is shown by no case.
 - **`PATCH` is not a method an `entry` says.**

@@ -17,7 +17,7 @@ const CASE_KEYS = ['name', 'when', 'for', 'given', 'input', 'then', 'and'];
 const MARKED: Record<Mark, string> = { checked: 'x', complete: '+', told: ' ' };
 
 /** What a reader gives, or the fallback with the reason told. */
-function attempt<T>(problems: Problems, read: () => T, fallback: T): T {
+export function attempt<T>(problems: Problems, read: () => T, fallback: T): T {
   try {
     return read();
   } catch (error) {
@@ -26,7 +26,7 @@ function attempt<T>(problems: Problems, read: () => T, fallback: T): T {
   }
 }
 
-function unknownKeys(raw: Raw, known: string[], where: string, problems: Problems): void {
+export function unknownKeys(raw: Raw, known: string[], where: string, problems: Problems): void {
   for (const key of Object.keys(raw)) if (!known.includes(key)) problems.push(`${where}: "${key}" is not something a specification says (${known.join(', ')})`);
 }
 
@@ -40,7 +40,7 @@ function mismarked(kind: ClauseKind, says: string, mark: Mark | undefined, has: 
 }
 
 /** A clause with its formaldef: its own, which its long form says, or the one a condition gives the same sentence. Named after where it stands, unless it names itself. */
-function meant(kind: ClauseKind, item: unknown, where: string, { conditions, definitions }: Model, problems: Problems, source: string): Clause | null {
+export function meant(kind: ClauseKind, item: unknown, where: string, { conditions, definitions }: Pick<Model, 'conditions' | 'definitions'>, problems: Problems, source: string): Clause | null {
   const said = attempt(problems, () => sentenceOf(kind, item), null);
   if (!said) return null;
   const { description, long } = said;
@@ -65,13 +65,15 @@ const clausesOf = (raw: Raw, name: string, model: Model, problems: Problems, pla
   SAID.flatMap((kind) => listOf(`"${kind}"`, raw[kind], problems).map((item, at) => meant(kind, item, `${name}/${kind}/${at + 1}`, model, problems, place(kind, at)))).filter((clause) => clause !== null);
 
 /** The precondition a counterexample is for, in the operation's words: with its mark or without. */
-const forOf = (written: unknown, problems: Problems): string => attempt(problems, () => marked(text(written)).description, text(written));
+export const forOf = (written: unknown, problems: Problems): string => attempt(problems, () => marked(text(written)).description, text(written));
 
 function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, problems: Problems, place: Place): Case {
   const raw = record(item);
   const when = text(raw.when) || '(a case that does not say when)';
   const mine: Problems = [];
-  unknownKeys(raw, CASE_KEYS, 'a case', mine);
+  // What holds a moment after a call is said of a step of a scenario: a case is of the state right after its call.
+  if ('eventually' in raw) mine.push('"eventually" is said in a scenario alone: a case is of the state right after its call, and waits for nothing');
+  unknownKeys(Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'eventually')), CASE_KEYS, 'a case', mine);
   if (!text(raw.when)) mine.push('a case says "when"');
   const given = attempt(mine, () => givenOf(raw.given), { seed: '', actor: '' });
   const then = attempt(mine, () => thenOf(raw.then), { status: 0 });
@@ -81,8 +83,8 @@ function caseOf(kind: Case['kind'], item: unknown, where: string, model: Model, 
   return { kind, name: text(raw.name) || where, source: place(), description: when, for: violated || undefined, given, input: raw.input ?? null, then, and, generated: false };
 }
 
-/** What a case says that its operation or the world does not bear out. */
-function caseProblems(kase: Case, operation: Pick<Operation, 'agent' | 'clauses' | 'input'>, model: Model): Problems {
+/** What a case says that its operation or the world does not bear out, each as it is: a step of a scenario is a case too, told under its own name. */
+export function saidAmiss(kase: Case, operation: Pick<Operation, 'agent' | 'clauses' | 'input'>, model: Model): Problems {
   const found: Problems = [];
   const actor = named(model.actors, kase.given.actor);
   if (kase.given.actor && !actor) found.push(`nobody is called "${kase.given.actor}" in the world`);
@@ -94,8 +96,10 @@ function caseProblems(kase: Case, operation: Pick<Operation, 'agent' | 'clauses'
   // A status of 0 is a `then` that could not be read, which is told already.
   if (kase.kind === 'counterexample' && kase.then.status && !refuses(kase.then)) found.push(`"then": ${NO_REFUSAL}`);
   if (kase.kind === 'counterexample' && kase.and.length) found.push('a refusal changes nothing: there is no "and" to a counterexample');
-  return found.map((problem) => `${kase.kind} "${kase.description}": ${problem}`);
+  return found;
 }
+
+const caseProblems = (kase: Case, operation: Pick<Operation, 'agent' | 'clauses' | 'input'>, model: Model): Problems => saidAmiss(kase, operation, model).map((problem) => `${kase.kind} "${kase.description}": ${problem}`);
 
 /** Two cases of a kind that say the same `when`: a case is known by what it says. */
 const twice = (cases: Case[]): Problems =>

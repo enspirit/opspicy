@@ -38,7 +38,7 @@ const written = (name: string, entry: string, example: string, more: object = {}
   );
 
 const [create, rename] = [written('CreateBoard', 'POST /api/boards', 'happy path'), written('RenameBoard', 'PUT /api/boards', 'another path')];
-const suite: Suite = { model, types: '# A board.\nBoard = { id: Int }', operations: [create.operation, rename.operation], problems: [] };
+const suite: Suite = { model, types: '# A board.\nBoard = { id: Int }', operations: [create.operation, rename.operation], scenarios: [], problems: [] };
 const html = documentOf(wikiOf(suite, null), { css: '', script: '' }, { name: 'boards', generated: 'now', runner: 'opspicy .' });
 const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]!);
 const index: Entry[] = JSON.parse(html.slice(html.indexOf('id="index">') + 'id="index">'.length, html.indexOf('</script>', html.indexOf('id="index">'))));

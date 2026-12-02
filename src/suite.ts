@@ -79,8 +79,8 @@ export interface Type extends Citizen {
   module: string;
 }
 
-/** The clauses of an operation: the four that can be checked, what triggers it, and what one example alone also shows. */
-export type ClauseKind = 'DomPre' | 'ReqPre' | 'DomPost' | 'ReqPost' | 'ReqTrig' | 'and';
+/** The clauses of an operation: the four that can be checked, what triggers it, and what one example alone also shows. And, of a step of a scenario, what holds a moment after its call. */
+export type ClauseKind = 'DomPre' | 'ReqPre' | 'DomPost' | 'ReqPost' | 'ReqTrig' | 'and' | 'eventually';
 
 export const PRE: ClauseKind[] = ['DomPre', 'ReqPre'];
 export const POST: ClauseKind[] = ['DomPost', 'ReqPost'];
@@ -97,6 +97,8 @@ export interface Clause extends Citizen {
   from: 'here' | 'shared' | 'nowhere';
   /** `(x)` checked, `(+)` checked in the complete run only, `( )` told only: what the short form says of it, and it must be true. The long form says none, and it is what the sentence is. */
   mark?: Mark;
+  /** Of what a journey says a step shows: the word its line starts with, `Then`, `And` or `But`. */
+  word?: string;
 }
 
 export type Mark = 'checked' | 'complete' | 'told';
@@ -225,11 +227,42 @@ export interface Model {
   types: Type[];
 }
 
+/**
+ * A step of a scenario: an operation called where the chain has arrived. It is a case, an example
+ * or, when it says what it is `for`, a counterexample, whose Background is the scenario's and
+ * whose state is the one the steps before it left.
+ */
+export interface Step extends Citizen {
+  /** The word its line of the journey starts with: `When`, `And` or `But`. */
+  word: string;
+  /** The operation called, by its name. */
+  call: string;
+  /** The case it is: who calls, what is given, what is answered, and what it alone also shows. Its seed is the scenario's Background. */
+  kase: Case;
+  /** What triggers the operation called, in its words: checked of the state before the call. */
+  triggered?: Clause;
+  /** What holds a moment after the call: sentences of a state observed again and again, until they all hold of one observation. */
+  eventually: Clause[];
+  /** How long what holds eventually is waited for, in milliseconds, when the step says it: the configuration's otherwise. */
+  within?: number;
+}
+
+/** A chain of operations, from one Background: each step starts from the state the one before left. */
+export interface Scenario extends Citizen {
+  /** Its file, in the specification of the suite: `scenarios/<name>.yml`. */
+  file: string;
+  /** The Background it starts from, by its name: set once. */
+  given: string;
+  steps: Step[];
+}
+
 export interface Suite {
   model: Model;
   /** The types of what is exchanged, as one text Elo reads: every module's, in the order of the modules. */
   types: string;
   operations: Operation[];
+  /** The scenarios: chains of operations, read from `scenarios/`, which is no module. */
+  scenarios: Scenario[];
   /** What could not be read, and why: a suite with one does not run. */
   problems: string[];
 }

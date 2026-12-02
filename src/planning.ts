@@ -1,7 +1,7 @@
 // What is run for an operation, and what its specification leaves unsaid. Pure.
 import { witnessesNamed } from './naming.ts';
 import { TRIGGER, isPre, sameSentence } from './suite.ts';
-import type { Case, Clause, Operation, Model } from './suite.ts';
+import type { Case, Clause, Operation, Model, Scenario } from './suite.ts';
 
 /** The counterexample a condition gives an operation that says it: its first example, called by who violates it. */
 function generated(operation: Operation, clause: Clause, model: Model): Case[] {
@@ -15,11 +15,16 @@ function generated(operation: Operation, clause: Clause, model: Model): Case[] {
 /** The cases of an operation: those it writes, then those its conditions give it. */
 export const casesOf = (operation: Operation, model: Model): Case[] => [...operation.cases, ...operation.clauses.filter(isPre).flatMap((clause) => generated(operation, clause, model))];
 
+/** A clause as the fast run has it: one that is checked in the complete run only is told, as if it had no formaldef. */
+const toldWhenFast = (clause: Clause): Clause => (clause.mark === 'complete' ? { ...clause, formaldef: undefined } : clause);
+
 /** An operation as the fast run checks it: what is checked in the complete run only is told, as if it had no formaldef. */
 export function mustOnly(operation: Operation): Operation {
-  const told = (clause: Clause): Clause => (clause.mark === 'complete' ? { ...clause, formaldef: undefined } : clause);
-  return { ...operation, clauses: operation.clauses.map(told), cases: operation.cases.map((kase) => ({ ...kase, and: kase.and.map(told) })) };
+  return { ...operation, clauses: operation.clauses.map(toldWhenFast), cases: operation.cases.map((kase) => ({ ...kase, and: kase.and.map(toldWhenFast) })) };
 }
+
+/** A scenario as the fast run checks it: the same of what its steps say, right after their call and a moment later. */
+export const mustOnlySteps = (scenario: Scenario): Scenario => ({ ...scenario, steps: scenario.steps.map((step) => ({ ...step, kase: { ...step.kase, and: step.kase.and.map(toldWhenFast) }, eventually: step.eventually.map(toldWhenFast) })) });
 
 /** Who else must be signed in for a case: those through whose eyes a formaldef that is checked looks, `seenBy.admin.boards`. What triggers the operation is told, and has nobody look on. */
 export function witnessesOf(operation: Operation, kase: Case): string[] {
