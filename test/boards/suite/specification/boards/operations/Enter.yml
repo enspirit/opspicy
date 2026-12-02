@@ -11,7 +11,8 @@ DomPost:
 ReqPre:
   - ( ) the password is theirs
 ReqPost:
-  - (x) who entered is told: output.name == input.name
+  - description: who entered is told
+    formaldef: output.name == input.name
 examples:
   # What a member signs in with is the world's to know: the case reads it there, and says none of it.
   - when: a visitor enters as the member they are

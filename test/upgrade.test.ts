@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
 import { readSuite } from '../src/files.ts';
+import { sentencesLong } from '../src/upgrading-sentences.ts';
 import { upgraded } from '../src/upgrading.ts';
 import { opspicy } from './command.ts';
 import { boardsSuite } from './system.ts';
@@ -221,4 +222,126 @@ test('a state goes to the one module whose words read it, by its name or by its 
   assert.doesNotMatch(out, /move it to the state\.yml/);
   assert.deepEqual(readSuite(suite).problems, []);
   assert.deepEqual(readSuite(suite).model.state.map((one) => [one.module, one.name]), [['_shared', 'me'], ['boards', 'boards']]);
+});
+
+/** An operation as opspicy 0.7 read it: its sentences say their formaldef after them, some with a mark, one in a block, one in a line. */
+const OPERATION_07 = [
+  'name: RenameBoard',
+  'description: A member gives a board another name.',
+  'agent: Member',
+  'entry: PUT /api/boards/:id',
+  'input: BoardRenamed',
+  'DomPre:',
+  '  - (x) the board has another name: board(input.id).name != input.name   # of the board there is',
+  'DomPost:',
+  '  - the board has the name given: >-',
+  '      board(input.id).name',
+  '        == input.name',
+  'ReqPre:',
+  '  - (x) the requester is signed in',
+  '  # Of a board that is there.',
+  '  - "(x) the board is known: to the member": "!isBlank(input.name)"',
+  '  - ( ) the name is no insult',
+  '  - name: short',
+  '    description: the name is short',
+  '    formaldef: length(input.name) < 99',
+  'ReqPost:',
+  '  - { "(+) no: other board moved": "count(boards) == count(old.boards)" }',
+  'ReqTrig:',
+  '  - ( ) a board has no name: board(input.id).name == null',
+  'examples:',
+  '  - when: a member renames a board',
+  '    given: test/base, as member',
+  '    input: { id: 1, name: Bills }',
+  '    then: 200',
+  '    and:',
+  '      - it is answered',
+  "      - 'true': board(input.id) != null",
+  '',
+].join('\n');
+
+test('a sentence that says its formaldef after it says it in its long form, the file being as it was written otherwise', () => {
+  const long = sentencesLong(OPERATION_07);
+  assert.equal(long?.text, [
+    'name: RenameBoard',
+    'description: A member gives a board another name.',
+    'agent: Member',
+    'entry: PUT /api/boards/:id',
+    'input: BoardRenamed',
+    'DomPre:',
+    '  - description: the board has another name',
+    '    formaldef: board(input.id).name != input.name   # of the board there is',
+    'DomPost:',
+    '  - description: the board has the name given',
+    '    formaldef: >-',
+    '      board(input.id).name',
+    '        == input.name',
+    'ReqPre:',
+    // A sentence alone says no formaldef of its own: it is left as it is, with its mark.
+    '  - (x) the requester is signed in',
+    '  # Of a board that is there.',
+    // What a sentence could say as a key and cannot as it is, is quoted.
+    '  - description: "the board is known: to the member"',
+    '    formaldef: "!isBlank(input.name)"',
+    '  - ( ) the name is no insult',
+    '  - name: short',
+    '    description: the name is short',
+    '    formaldef: length(input.name) < 99',
+    'ReqPost:',
+    '  - { description: "no: other board moved", formaldef: "count(boards) == count(old.boards)" }',
+    'ReqTrig:',
+    '  - description: a board has no name',
+    '    formaldef: board(input.id).name == null',
+    'examples:',
+    '  - when: a member renames a board',
+    '    given: test/base, as member',
+    '    input: { id: 1, name: Bills }',
+    '    then: 200',
+    '    and:',
+    '      - it is answered',
+    // A sentence that reads as something else than a text is quoted too.
+    '      - description: "true"',
+    '        formaldef: board(input.id) != null',
+    '',
+  ].join('\n'));
+  // The mark goes with the short form, and (+) is the one that said what a long form cannot.
+  assert.deepEqual([long?.count, long?.complete], [6, ['no: other board moved']]);
+  assert.deepEqual(parse(long?.text ?? ''), { ...(parse(OPERATION_07) as object), ...(parse(long?.text ?? '') as Record<string, unknown>) });
+  assert.equal(sentencesLong(long?.text ?? ''), null);
+});
+
+test('the conditions of a module say their formaldef in their long form too, and what is no sentence with its formaldef is left to be told', () => {
+  assert.deepEqual(sentencesLong('# What many say.\n- the requester is signed in: boards != null\n\n- description: it is known\n  formaldef: "true"\n', true), { text: '# What many say.\n- description: the requester is signed in\n  formaldef: boards != null\n\n- description: it is known\n  formaldef: "true"\n', count: 1, complete: [] });
+  // A file of operations is not read as a list, nor a conditions.yml as an operation.
+  assert.equal(sentencesLong('- the requester is signed in: boards != null\n'), null);
+  // What looks like a mark and is none, a value that is no text, two keys, a list in a line without braces: the suite says what is wrong with each.
+  for (const left of ['ReqPre:\n  - (X) it has a name: "true"\n', 'ReqPre:\n  - it has a name: true\n', 'ReqPre:\n  - it has a name: "true"\n    violated: as visitor -> 401 x\n', 'ReqPre: [it has a name: "true"]\n', 'ReqPre:\n  - [\n']) assert.equal(sentencesLong(left), null, left);
+});
+
+test('a suite of opspicy 0.7 is upgraded: a sentence says its formaldef in its long form, and a (+) that read no database is told', async () => {
+  const earlier = (file: string): string => {
+    const text = readFileSync(join(boardsSuite(), 'specification', file), 'utf8').replace(/^(\s*)- description: (.*)\n\s*formaldef: (.*)$/gm, '$1- (x) $2: $3');
+    assert.doesNotMatch(text, /formaldef/);
+    return text;
+  };
+  const suite = boardsSuite({
+    'specification/shared/conditions.yml': '- the requester is signed in: boards != null\n',
+    'specification/boards/operations/CreateBoard.yml': earlier('boards/operations/CreateBoard.yml'),
+    'specification/boards/operations/RenameBoard.yml': earlier('boards/operations/RenameBoard.yml').replace('(x) the board has the name given', '(+) the board has the name given'),
+  });
+  const at = (file: string): string => readFileSync(join(suite, 'specification', file), 'utf8');
+  assert.match(readSuite(suite).problems.join('\n'), /^shared\/conditions\.yml: a condition: "the requester is signed in" says its formaldef in its long form, as "description" and "formaldef", no longer as "sentence: formaldef": the form of opspicy 0\.7, which `opspicy upgrade` rewrites$/m);
+  assert.match(readSuite(suite).problems.join('\n'), /^boards\/operations\/RenameBoard\.yml: DomPost: "\(\+\) the board has the name given" says its formaldef in its long form, [^\n]*`opspicy upgrade` rewrites$/m);
+  const once = await opspicy(['upgrade', suite]);
+  assert.deepEqual([once.code, once.err], [0, '']);
+  assert.match(once.out, /is upgraded:\n {2}specification\/boards\/operations\/CreateBoard\.yml: 3 sentences say their formaldef in the long form, as "description" and "formaldef"\n {2}specification\/boards\/operations\/RenameBoard\.yml: 3 sentences say their formaldef in the long form[^\n]*\n {2}specification\/shared\/conditions\.yml: a sentence says its formaldef in the long form, as "description" and "formaldef"\n/);
+  assert.match(once.out, /\n\nTo look at, which it cannot decide:\n {2}specification\/boards\/operations\/RenameBoard\.yml: "the board has the name given" said \(\+\), and reads no database: in its long form it is checked in the fast run too; to keep it for the complete run, say its formaldef as a condition, and the sentence alone with \(\+\)\n\nAnd what no file shows:\n {2}A sentence in its long form says no mark: /);
+  // Each is as the suite of this opspicy says it, but for what a condition also says there.
+  assert.equal(at('shared/conditions.yml'), '- description: the requester is signed in\n  formaldef: boards != null\n');
+  for (const file of ['boards/operations/CreateBoard.yml', 'boards/operations/RenameBoard.yml']) assert.equal(at(file), readFileSync(join(boardsSuite(), 'specification', file), 'utf8'), file);
+  assert.deepEqual(readSuite(suite).problems, []);
+  // What a suite of an earlier form is told is not told a suite of 0.7.
+  assert.doesNotMatch(once.out, /The modules are read in the order|`opspicy` alone now says how it is used/);
+  const twice = await opspicy(['upgrade', suite]);
+  assert.deepEqual([twice.code, twice.out.trim()], [0, `${suite} is already in the form this opspicy reads: nothing to rewrite.`]);
 });

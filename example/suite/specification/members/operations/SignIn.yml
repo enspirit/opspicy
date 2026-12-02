@@ -9,16 +9,19 @@ DomPre:
 DomPost:
   - (x) the requester is signed in
 ReqPre:
-  - (x) the password is theirs: passwordOf(input.name) == input.password
+  - description: the password is theirs
+    formaldef: passwordOf(input.name) == input.password
 ReqPost:
-  - (x) they are who they said they are: session.name == input.name && output.name == input.name
+  - description: they are who they said they are
+    formaldef: session.name == input.name && output.name == input.name
 examples:
   - when: Bob signs in
     given: test/base, as visitor
     input: { name: bob, password: bob-s3cret }
     then: 200
     and:
-      - Bob is told the balances, which a visitor is not: "!old.seesBalances && seesBalances"
+      - description: Bob is told the balances, which a visitor is not
+        formaldef: "!old.seesBalances && seesBalances"
 
 counterexamples:
   # No password is not a password that is wrong: what is given is no Credentials, and is refused

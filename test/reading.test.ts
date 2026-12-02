@@ -9,7 +9,11 @@ import { SAID, state } from './said.ts';
 
 const { model } = modelOf({
   ...SAID,
-  words: [{ module: 'shared', state: [state('me', 'GET /api/me')], conditions: [{ description: 'the requester is signed in', formaldef: '_.before.me != null', violated: 'as visitor -> 401 auth.signedOut' }] }],
+  words: [{
+    module: 'shared',
+    state: [state('me', 'GET /api/me')],
+    conditions: [{ description: 'the requester is signed in', formaldef: '_.before.me != null', violated: 'as visitor -> 401 auth.signedOut' }, { description: 'the row is kept', formaldef: 'db.boards != null' }],
+  }],
 });
 
 const WRITTEN = {
@@ -17,7 +21,7 @@ const WRITTEN = {
   description: 'A member makes a board.',
   agent: 'Member',
   entry: 'POST /api/boards',
-  ReqPre: ['The requester is  signed in', { 'it has a name': '!isBlank(_.input.name)' }],
+  ReqPre: ['The requester is  signed in', { description: 'it has a name', formaldef: '!isBlank(_.input.name)' }],
   ReqPost: ['the filter is kept reduced to the attributes we know'],
   examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { name: 'x' }, then: 201 }],
   counterexamples: [{ when: 'no name', for: 'it has a name', given: 'test/base, as member', input: {}, then: '400 boards.nameRequired' }],
@@ -36,7 +40,7 @@ test('a clause takes its formaldef from where it is written, from a condition se
 });
 
 test('a sentence is named after where it stands, unless its long form names it', () => {
-  const written = { ...WRITTEN, ReqPost: [{ name: 'reduced', description: 'the filter is kept reduced' }], examples: [{ ...WRITTEN.examples[0], and: [{ 'it is answered': 'true' }] }] };
+  const written = { ...WRITTEN, ReqPost: [{ name: 'reduced', description: 'the filter is kept reduced' }], examples: [{ ...WRITTEN.examples[0], and: [{ description: 'it is answered', formaldef: 'true' }] }] };
   const { operation, problems } = operationOf('f.yml', written, model);
   assert.deepEqual(problems, []);
   assert.deepEqual(operation.clauses.map((clause) => clause.name), ['CreateBoard/ReqPre/1', 'CreateBoard/ReqPre/2', 'reduced']);
@@ -61,13 +65,13 @@ test('what a specification says wrong is told, with its file', () => {
     [{ agent: 'Membre' }, /"Membre" is not an agent of agents\.yml/],
     [{ operation: 'CreateBoard' }, /"operation" is not something a specification says/],
     [{ preconditions: [] }, /"preconditions" is not something a specification says/],
-    [{ ReqPre: [{ 'the requester is signed in': 'true' }] }, /has a formaldef here and another as a condition/],
-    [{ ReqPost: ['(x) the filter is kept reduced'] }, /ReqPost "the filter is kept reduced" is marked \(x\), and nothing gives it a formaldef/],
-    [{ ReqPre: ['( ) the requester is signed in', { 'it has a name': 'true' }] }, /is marked \( \), and a condition gives it a formaldef/],
-    [{ ReqPre: [{ '( ) it has a name': 'true' }] }, /is marked \( \), and has a formaldef here/],
-    [{ ReqPost: ['(+) the filter is kept reduced'] }, /ReqPost "the filter is kept reduced" is marked \(\+\), and nothing gives it a formaldef/],
-    [{ ReqPost: [{ '(x) nobody else has one more': 'count(db.boards) == count(old.db.boards) + 1' }] }, /ReqPost "nobody else has one more" reads the database, behind the front door: .* says so with \(\+\)/],
-    [{ examples: [{ ...WRITTEN.examples[0], and: [{ 'it is kept': '_.after.db.boards != null' }] }] }, /example "a member makes one": and "it is kept" reads the database/],
+    [{ ReqPre: [{ description: 'the requester is signed in', formaldef: 'true' }] }, /has a formaldef here and another as a condition/],
+    [{ ReqPost: ['(x) the filter is kept reduced'] }, /ReqPost "the filter is kept reduced" is marked \(x\), and no condition gives it a formaldef: one of its own is said in its long form, which says no mark/],
+    [{ ReqPre: ['( ) the requester is signed in', { description: 'it has a name', formaldef: 'true' }] }, /is marked \( \), and a condition gives it a formaldef/],
+    [{ ReqPost: ['(+) the filter is kept reduced'] }, /ReqPost "the filter is kept reduced" is marked \(\+\), and no condition gives it a formaldef/],
+    [{ ReqPost: ['(x) the row is kept'] }, /ReqPost "the row is kept" reads the database, behind the front door: .* says so with \(\+\)/],
+    [{ ReqPost: ['the row is kept'] }, /ReqPost "the row is kept" reads the database, behind the front door: .* says so with \(\+\)/],
+    [{ examples: [{ ...WRITTEN.examples[0], and: ['the row is kept'] }] }, /example "a member makes one": and "the row is kept" reads the database/],
     [{ examples: [{ when: 'x', given: 'test/base, as nobody', then: 201 }] }, /nobody is called "nobody"/],
     [{ examples: [{ when: 'x', given: 'test/bse, as member', then: 201 }] }, /example "x": "test\/bse" is not a Background of backgrounds\.yml/],
     [{ agent: 'Administrator' }, /example "a member makes one": it is called by "member", who is a Member: the operation is performed by an Administrator/],
@@ -77,20 +81,26 @@ test('what a specification says wrong is told, with its file', () => {
     [{ counterexamples: [{ when: 'x', for: 'something else', given: 'test/base, as member', then: 400 }] }, /is not a precondition of the operation/],
     [{ input: 'BoardGiven', counterexamples: [{ when: 'x', for: 'Board', given: 'test/base, as member', then: 400 }] }, /it is for "Board", which is not a precondition of the operation, nor the type of its input, BoardGiven/],
     [{ entry: 'PUT /api/boards/:id' }, /takes id from the input/],
-    [{ ReqTrig: [{ '(x) on the clock': 'true' }] }, /ReqTrig "on the clock" is marked \(x\): what triggers an operation is told, with a formaldef or without, since one call shows nothing of it/],
-    [{ ReqTrig: [{ '(+) a board is kept unnamed': 'any(db.boards, b ~> b.name == null)' }] }, /ReqTrig "a board is kept unnamed" is marked \(\+\): what triggers an operation is told/],
+    [{ ReqTrig: ['(x) on the clock'] }, /ReqTrig "on the clock" is marked \(x\): what triggers an operation is told, with a formaldef or without, since one call shows nothing of it/],
+    [{ ReqTrig: ['(+) the row is kept'] }, /ReqTrig "the row is kept" is marked \(\+\): what triggers an operation is told/],
     [{ ReqPost: [{ description: 'x', means: 'true' }] }, /ReqPost: "means" is not something it says in its long form/],
+    // A formaldef is said in the long form, and nowhere else: after its sentence, it is the form of an earlier opspicy.
+    [{ ReqPre: [{ '(x) it has a name': 'true' }] }, /f\.yml: ReqPre: "\(x\) it has a name" says its formaldef in its long form, as "description" and "formaldef", no longer as "sentence: formaldef": the form of opspicy 0\.7, which `opspicy upgrade` rewrites/],
+    [{ examples: [{ ...WRITTEN.examples[0], and: [{ 'it is kept': 'true' }] }] }, /example "a member makes one": and: "it is kept" says its formaldef in its long form/],
+    // And the long form says no mark: one kept as the start of the sentence would make another sentence of it.
+    [{ ReqPre: [{ description: '(x) it has a name', formaldef: 'true' }] }, /f\.yml: ReqPre: its long form says no mark, and "\(x\) it has a name" starts with one: a mark is said before a sentence alone, its short form/],
+    [{ ReqPre: [{ description: '( ) the requester is signed in' }] }, /ReqPre: its long form says no mark, and "\( \) the requester is signed in" starts with one/],
   ];
   for (const [change, told] of cases) assert.match(problemsOf(change).join('\n'), told);
 });
 
 test('a list that is none, a mark that is none and a refusal that is none are told, and the file is not read', () => {
   const cases: [Record<string, unknown>, RegExp][] = [
-    [{ ReqPost: [{ '(x) nobody else has one more': "fetch(db, 'boards') == fetch(old.db, 'boards')" }] }, /ReqPost "nobody else has one more" reads the database, behind the front door/],
     [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: 400 }] }, /f\.yml: counterexample "no name": "then": what is answered is a refusal: a status of 400 or more, and its code, as in "400 boards\.nameRequired"/],
     [{ counterexamples: [{ ...WRITTEN.counterexamples[0], then: '200 boards.nameRequired' }] }, /counterexample "no name": "then": what is answered is a refusal/],
     [{ ReqPre: ['(X) the requester is signed in'] }, /f\.yml: "\(X\) the requester is signed in": a sentence is marked \(x\), \(\+\) or \( \), then a space/],
-    [{ ReqPost: [{ '[x] it is kept': 'true' }] }, /f\.yml: "\[x\] it is kept": a sentence is marked/],
+    [{ ReqPost: ['[x] it is kept'] }, /f\.yml: "\[x\] it is kept": a sentence is marked/],
+    [{ ReqPost: [{ description: '[x] it is kept', formaldef: 'true' }] }, /f\.yml: ReqPost: its long form says no mark, and "\[x\] it is kept" starts with one/],
     [{ counterexamples: [{ ...WRITTEN.counterexamples[0], for: '(x)it has a name' }] }, /f\.yml: counterexample "no name": "\(x\)it has a name": a sentence is marked/],
     [{ ReqPre: { '(x) it has a name': 'true' } }, /f\.yml: "ReqPre" says a list, got \{"\(x\) it has a name":"true"\}/],
     [{ DomPost: 'the member has one more board' }, /f\.yml: "DomPost" says a list, got "the member has one more board"/],
@@ -120,7 +130,7 @@ test('an example is called by somebody who is the agent of the operation, or one
 });
 
 test('a sentence marked as what it is reads as the same sentence, and a counterexample may be for it either way', () => {
-  const written = { ...WRITTEN, ReqPre: ['(x) the requester is signed in', { '(x) it has a name': '!isBlank(_.input.name)' }], ReqPost: ['( ) the filter is kept reduced to the attributes we know'], counterexamples: [{ ...WRITTEN.counterexamples[0], for: '(x) it has a name' }] };
+  const written = { ...WRITTEN, ReqPre: ['(x) the requester is signed in', { description: 'it has a name', formaldef: '!isBlank(_.input.name)' }], ReqPost: ['( ) the filter is kept reduced to the attributes we know'], counterexamples: [{ ...WRITTEN.counterexamples[0], for: '(x) it has a name' }] };
   const { operation, problems } = operationOf('f.yml', written, model);
   assert.deepEqual(problems, []);
   assert.deepEqual(operation.clauses.map((clause) => [clause.description, clause.mark, clause.from]), [['the requester is signed in', 'checked', 'shared'], ['it has a name', 'checked', 'here'], ['the filter is kept reduced to the attributes we know', 'told', 'nowhere']]);
@@ -128,22 +138,35 @@ test('a sentence marked as what it is reads as the same sentence, and a countere
 });
 
 test('a clause that reads the database says it is checked in the complete run only', () => {
-  const written = { ...WRITTEN, ReqPost: [{ '(+) nobody else has one more': 'count(db.boards) == count(old.db.boards) + 1' }], examples: [{ ...WRITTEN.examples[0], and: [{ '(+) it is kept': 'db.boards != null' }] }] };
+  const written = { ...WRITTEN, ReqPost: ['(+) the row is kept'], examples: [{ ...WRITTEN.examples[0], and: ['(+) the row is kept'] }] };
   const { operation, problems } = operationOf('f.yml', written, model);
   assert.deepEqual(problems, []);
   assert.deepEqual([operation.clauses.at(-1)?.mark, operation.cases[0]?.and[0]?.mark], ['complete', 'complete']);
 });
 
+test('a clause may say (+) of a condition that reads no database: it is kept for the complete run', () => {
+  const { operation, problems } = operationOf('f.yml', { ...WRITTEN, ReqPre: ['(+) the requester is signed in'], counterexamples: [] }, model);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(operation.clauses.map((clause) => [clause.description, clause.from, clause.mark]), [['the requester is signed in', 'shared', 'complete'], ['the filter is kept reduced to the attributes we know', 'nowhere', undefined]]);
+});
+
 test('a long form says no mark: it is what the sentence is', () => {
-  const written = { ...WRITTEN, ReqPre: [{ description: 'the requester is signed in' }, { description: 'it has a name', formaldef: 'true' }], ReqPost: [{ description: 'nobody else has one more', formaldef: 'count(db.boards) == 1' }, { description: 'the filter is kept reduced' }] };
+  const written = {
+    ...WRITTEN,
+    ReqPre: [{ description: 'the requester is signed in' }, { description: 'it has a name', formaldef: 'true' }],
+    // Read behind the front door however it comes to it, it is checked in the complete run only.
+    ReqPost: [{ description: 'nobody else has one more', formaldef: 'count(db.boards) == 1' }, { description: 'nor less', formaldef: "fetch(db, 'boards') == fetch(old.db, 'boards')" }, { description: 'the row is kept' }, { description: 'the filter is kept reduced' }],
+    examples: [{ ...WRITTEN.examples[0], and: [{ description: 'it is kept', formaldef: '_.after.db.boards != null' }, { description: 'it is answered', formaldef: 'true' }] }],
+  };
   const { operation, problems } = operationOf('f.yml', written, model);
   assert.deepEqual(problems, []);
-  assert.deepEqual(operation.clauses.map((clause) => [clause.from, clause.mark]), [['shared', 'checked'], ['here', 'checked'], ['here', 'complete'], ['nowhere', 'told']]);
+  assert.deepEqual(operation.clauses.map((clause) => [clause.from, clause.mark]), [['shared', 'checked'], ['here', 'checked'], ['here', 'complete'], ['here', 'complete'], ['shared', 'complete'], ['nowhere', 'told']]);
+  assert.deepEqual(operation.cases[0]?.and.map((clause) => [clause.from, clause.mark]), [['here', 'complete'], ['here', 'checked']]);
 });
 
 test('what triggers an operation is read, and told: nothing checks it', () => {
   // It may say what it means, of the state before the operation is performed, in the database too: it is told all the same.
-  const said = ['( ) on the clock, for every mailbox', 'when a member asks', { 'a board has no name yet': 'board(input.id).name == null' }, { '( ) a board is kept unnamed': 'any(db.boards, b ~> b.name == null)' }, { description: 'the boards are many', formaldef: 'count(boards) > 9' }];
+  const said = ['( ) on the clock, for every mailbox', 'when a member asks', { description: 'a board has no name yet', formaldef: 'board(input.id).name == null' }, { description: 'a board is kept unnamed', formaldef: 'any(db.boards, b ~> b.name == null)' }, { description: 'the boards are many', formaldef: 'count(boards) > 9' }];
   const { operation, problems } = operationOf('f.yml', { ...WRITTEN, ReqTrig: said }, model);
   assert.deepEqual(problems, []);
   assert.deepEqual(operation.clauses.filter((clause) => clause.kind === 'ReqTrig').map((clause) => [clause.name, clause.description, clause.formaldef, clause.mark, clause.from]), [
@@ -162,25 +185,27 @@ const FILE = [
   'entry: POST /api/boards', // 4
   'ReqPre:', // 5
   '  - The requester is signed in', // 6
-  '  - (x) it has a name: "!isBlank(_.input.name)"', // 7
-  'ReqPost:', // 8
-  '  - name: reduced', // 9
-  '    description: the filter is kept reduced', // 10
-  'examples:', // 11
-  '  - when: a member makes one', // 12
-  '    given: test/base, as member', // 13
-  '    input: { name: x }', // 14
-  '    then: 201', // 15
-  '    and:', // 16
-  '      - it is answered', // 17
-  '      - (x) it is kept: "true"', // 18
-  '', // 19
-  'counterexamples:', // 20
-  '  - when: no name', // 21
-  '    for: it has a name', // 22
-  '    given: test/base, as member', // 23
-  '    input: {}', // 24
-  '    then: 400 boards.nameRequired', // 25
+  '  - description: it has a name', // 7
+  '    formaldef: "!isBlank(_.input.name)"', // 8
+  'ReqPost:', // 9
+  '  - name: reduced', // 10
+  '    description: the filter is kept reduced', // 11
+  'examples:', // 12
+  '  - when: a member makes one', // 13
+  '    given: test/base, as member', // 14
+  '    input: { name: x }', // 15
+  '    then: 201', // 16
+  '    and:', // 17
+  '      - it is answered', // 18
+  '      - description: it is kept', // 19
+  '        formaldef: "true"', // 20
+  '', // 21
+  'counterexamples:', // 22
+  '  - when: no name', // 23
+  '    for: it has a name', // 24
+  '    given: test/base, as member', // 25
+  '    input: {}', // 26
+  '    then: 400 boards.nameRequired', // 27
 ].join('\n');
 
 test('each citizen of an operation knows where it is written: its file and its line', () => {
@@ -189,9 +214,9 @@ test('each citizen of an operation knows where it is written: its file and its l
   assert.deepEqual(problems, []);
   const at = (line: number): string => `${file}:${line}`;
   assert.equal(operation.source, at(1));
-  assert.deepEqual(operation.clauses.map((clause) => [clause.name, clause.source]), [['CreateBoard/ReqPre/1', at(6)], ['CreateBoard/ReqPre/2', at(7)], ['reduced', at(9)]]);
-  assert.deepEqual(operation.cases.map((kase) => [kase.name, kase.source]), [['CreateBoard/examples/1', at(12)], ['CreateBoard/counterexamples/1', at(21)]]);
-  assert.deepEqual(operation.cases[0]?.and.map((clause) => [clause.name, clause.source]), [['CreateBoard/examples/1/and/1', at(17)], ['CreateBoard/examples/1/and/2', at(18)]]);
+  assert.deepEqual(operation.clauses.map((clause) => [clause.name, clause.source]), [['CreateBoard/ReqPre/1', at(6)], ['CreateBoard/ReqPre/2', at(7)], ['reduced', at(10)]]);
+  assert.deepEqual(operation.cases.map((kase) => [kase.name, kase.source]), [['CreateBoard/examples/1', at(13)], ['CreateBoard/counterexamples/1', at(23)]]);
+  assert.deepEqual(operation.cases[0]?.and.map((clause) => [clause.name, clause.source]), [['CreateBoard/examples/1/and/1', at(18)], ['CreateBoard/examples/1/and/2', at(19)]]);
 });
 
 test('read as plain data, each citizen of an operation is in its file, and no line is made up', () => {

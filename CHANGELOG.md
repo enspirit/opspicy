@@ -2,6 +2,36 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## Unreleased: a formaldef is said in the long form
+
+A sentence said its formaldef in two forms, after it as `- (x) it has a name: "!isBlank(input.name)"`, or in its long form. **The first is no longer read**: a formaldef of its own is said in the long form, as `description` and `formaldef`, and nowhere else. A sentence that has none, which a condition decides or that is told, is still said alone, with its mark.
+
+A suite of 0.7 is not read as it is where a sentence says its formaldef after it, and is rewritten by `opspicy upgrade`: [how to upgrade from 0.7](#how-to-upgrade-from-07) is below. Who runs a suite has nothing else to change, and neither has who reads its explorer: a clause is shown as it was.
+
+### Changed, and breaking: the suite
+
+- **`sentence: formaldef` is no longer read**, under `DomPre`, `DomPost`, `ReqPre`, `ReqPost` and `ReqTrig`, under the `and` of a case, and in a `conditions.yml`. A file that still says one is told so, with the sentence, and names `opspicy upgrade`. [`doc/suite.md`](doc/suite.md#the-forms-of-a-sentence) says every form a sentence is written in, with a mark and without, and what each makes of it.
+
+  ```yaml
+  ReqPre:
+    - (x) the requester is signed in         # a condition decides it: the sentence alone, with its mark
+    - description: it has a name             # was: - (x) it has a name: "!isBlank(input.name | '')"
+      formaldef: "!isBlank(input.name | '')"
+  ```
+
+- **The long form says no mark, as before, and one at the start of its description is now told**: `description: (x) it has a name` keeps the file from being read. It was read as a sentence that starts with `(x)`, which no condition decides and no counterexample can be for, so that what was meant to be checked was told, and nothing said so.
+- **A mark is said before a sentence alone only**, so `(x)` and `(+)` say that a condition decides the sentence, and `( )` that nothing does. What the long form is, is derived as it was: checked when it has a formaldef, its own or a condition's, in the complete run only when that reads the database, and told when it has none.
+- **`(+)` can no longer be chosen for a formaldef said beside its sentence.** In 0.7, `- (+) others see it: seenBy.admin.me != null` kept for the complete run a clause that reads no database. In its long form that clause is checked in the fast run too. To keep it for the complete run, its formaldef is said as a condition, and the sentence alone with `(+)`.
+
+### How to upgrade from 0.7
+
+`opspicy upgrade` rewrites a suite of 0.7 in place, and says what it did:
+
+- **Each sentence that says its formaldef after it says it in its long form**, in the operations and the observations of every module, their cases included, and in its `conditions.yml`. The formaldef is kept as it was written, in a line or in a block, with its quotes and the comment after it, and so is the rest of the file. A sentence alone is left as it is.
+- **Its mark goes.** `(x)` said what the long form is of itself. A `(+)` whose formaldef reads the database too. **One whose formaldef reads no database is told**, with its file: it is now checked in the fast run too, and is the suite's to say as a condition if it is to be kept for the complete run.
+
+Commit before, and read the difference after. Run again, it finds nothing to do.
+
 ## 0.7.2, 2026-12-01: the dependencies of a specification of some size
 
 On a specification of some size, a drawing of every citizen that depends is too much to read whole, and the question most asked of it is a narrower one: where is this type, this predicate, this function used?

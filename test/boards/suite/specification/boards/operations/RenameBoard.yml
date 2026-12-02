@@ -5,12 +5,15 @@ entry: PUT /api/boards/:id
 input: BoardRenamed
 output: Board
 DomPre:
-  - (x) the board has another name: board(input.id).name != input.name
+  - description: the board has another name
+    formaldef: board(input.id).name != input.name
 DomPost:
-  - (x) the board has the name given: board(input.id).name == input.name
+  - description: the board has the name given
+    formaldef: board(input.id).name == input.name
 ReqPre:
   - (x) the requester is signed in
-  - (x) the board is known: board(input.id) != null
+  - description: the board is known
+    formaldef: board(input.id) != null
 examples:
   - when: a member renames a board
     given: test/base, as member

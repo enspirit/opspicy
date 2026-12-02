@@ -131,7 +131,7 @@ test('each citizen knows where it is written: its file and its line', () => {
   const state = file('- name: me\n  description: Who looks.\n  web: GET /api/me\n\n- name: users\n  description: The accounts.\n  item: user(email)\n  db:\n    table: users\n    attributes: [name]\n');
   const predicates = file('- name: signedIn\n  description: Who looks is signed in.\n  formaldef: me != null\n');
   const functions = file('\n- name: board(id)\n  description: The board.\n  formaldef: find(boards, b ~> b.id == id)\n');
-  const conditions = file('- it is signed in: signedIn\n\n- name: managed\n  description: it is managed\n  formaldef: signedIn\n');
+  const conditions = file('- description: it is signed in\n  formaldef: signedIn\n\n- name: managed\n  description: it is managed\n  formaldef: signedIn\n');
   const { model, problems } = modelOf({
     system: system.data, agents: agents.data, backgrounds: backgrounds.data, world: world.data,
     lines: { system: system.lines, agents: agents.lines, backgrounds: backgrounds.lines, world: world.lines },
@@ -145,12 +145,12 @@ test('each citizen knows where it is written: its file and its line', () => {
   assert.deepEqual(sources(model.actors), ['world.yml:2', 'world.yml:5']);
   assert.deepEqual(sources(model.state), ['boards/state.yml:1', 'boards/state.yml:5']);
   assert.deepEqual(sources(model.definitions), ['boards/predicates.yml:1', 'boards/functions.yml:2']);
-  assert.deepEqual(sources(model.conditions), ['boards/conditions.yml:1', 'boards/conditions.yml:3']);
+  assert.deepEqual(sources(model.conditions), ['boards/conditions.yml:1', 'boards/conditions.yml:4']);
   assert.deepEqual(sources(model.types), ['boards/types.elo:2']);
 });
 
 test('read as plain data, each citizen is in its file, and no line is made up', () => {
-  const { model } = modelOf({ ...SAID, words: [{ module: 'boards', state: [state('me', 'GET /api/me')], predicates: [word('signedIn', 'me != null')], conditions: [{ 'it is signed in': 'signedIn' }] }] });
+  const { model } = modelOf({ ...SAID, words: [{ module: 'boards', state: [state('me', 'GET /api/me')], predicates: [word('signedIn', 'me != null')], conditions: [{ description: 'it is signed in', formaldef: 'signedIn' }] }] });
   assert.deepEqual([model.agents[0]?.source, model.backgrounds[0]?.source, model.actors[0]?.source, model.state[0]?.source, model.definitions[0]?.source, model.conditions[0]?.source], ['agents.yml', 'backgrounds.yml', 'world.yml', 'boards/state.yml', 'boards/predicates.yml', 'boards/conditions.yml']);
 });
 
@@ -163,7 +163,7 @@ test('what is said of the state, of the world and in the words is told where it 
       module: 'boards',
       state: [state('me', 'POST /api/me'), state('db', 'GET /api/db'), { name: 'boards', web: 'GET /api/boards' }, { name: 'users', description: 'x', item: 'user(email)', db: { table: 'users; DROP' } }],
       predicates: [{ signedIn: 'me != null' }, { name: 'Sees(id)', description: 'x', formaldef: 'true' }],
-      conditions: [{ description: 'x', formaldef: 'true', violated: 'as ghost -> 401' }, { description: 'no formaldef' }, { '(x) marked': 'true' }, { description: 'X', formaldef: 'false' }],
+      conditions: [{ description: 'x', formaldef: 'true', violated: 'as ghost -> 401' }, { description: 'no formaldef' }, 'a sentence alone', { description: '(x) marked', formaldef: 'true' }, { 'said as it was': 'true' }, { description: 'X', formaldef: 'false' }],
     }],
   }).problems.join('\n');
   const expected = [
@@ -172,7 +172,7 @@ test('what is said of the state, of the world and in the words is told where it 
     /world\.yml: actor "a" is a "Ghost", which is not an agent of agents\.yml/, /world\.yml: actor "b" says the agent they are: "is"/, /world\.yml: actor "c": "with" is what they sign in with/, /world\.yml: "requester" is who calls/,
     /boards\/state\.yml: state "me": "web": observed by a GET route/, /state "db": the name is taken/, /boards\/state\.yml: state "boards" says its "description"/, /boards\/state\.yml: state "users": "db": a table, its key and its attributes/,
     /boards\/predicates\.yml: a predicate says its "name", its "description" and its "formaldef", got \{"signedIn":"me != null"\}/, /boards\/predicates\.yml: predicate "Sees\(id\)": expected a name, and what it is given/,
-    /condition "x": nobody is called "ghost" in the world/, /boards\/conditions\.yml: condition "x": "violated": what is answered is a refusal: a status of 400 or more, and its code/, /boards\/conditions\.yml: condition "no formaldef" says its "formaldef"/, /boards\/conditions\.yml: condition "marked" says no mark/, /condition "X" is said twice: its formaldef is given once/,
+    /condition "x": nobody is called "ghost" in the world/, /boards\/conditions\.yml: condition "x": "violated": what is answered is a refusal: a status of 400 or more, and its code/, /boards\/conditions\.yml: condition "no formaldef" says its "formaldef"/, /boards\/conditions\.yml: condition "a sentence alone" says its "formaldef"/, /boards\/conditions\.yml: a condition: its long form says no mark, and "\(x\) marked" starts with one/, /boards\/conditions\.yml: a condition: "said as it was" says its formaldef in its long form, as "description" and "formaldef", no longer as "sentence: formaldef": the form of opspicy 0\.7, which `opspicy upgrade` rewrites/, /condition "X" is said twice: its formaldef is given once/,
   ];
   for (const one of expected) assert.match(told, one);
 });

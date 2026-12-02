@@ -39,12 +39,12 @@ const operations = [
     input: 'Board',
     output: 'Board',
     ReqPre: ['(x) the requester is signed in'],
-    ReqPost: [{ '(x) it is listed': 'seesBoard(output.id)' }, { '(x) the members stay': 'members == old.members' }],
+    ReqPost: [{ description: 'it is listed', formaldef: 'seesBoard(output.id)' }, { description: 'the members stay', formaldef: 'members == old.members' }],
     // What its example alone also shows, and the input it computes, name a function of `members`: they are of the test, and make nothing depend.
-    examples: [{ when: 'a member makes one', given: 'test/base, as member', input: '{ id: count(membersTold) }', then: 201, and: [{ 'the members are told': 'membersTold != null' }, { 'no email comes': 'emails == null' }] }],
+    examples: [{ when: 'a member makes one', given: 'test/base, as member', input: '{ id: count(membersTold) }', then: 201, and: [{ description: 'the members are told', formaldef: 'membersTold != null' }, { description: 'no email comes', formaldef: 'emails == null' }] }],
   }),
-  specified('members/observations/ListMembers.yml', { name: 'ListMembers', entry: 'GET /api/members', output: 'Member', ReqPost: [{ '(x) they see their board': 'seesBoard(1)' }] }),
-  specified('members/observations/CountMembers.yml', { name: 'CountMembers', entry: 'GET /api/members/count', input: 'Board', ReqPre: ['(x) the board is seen'], ReqPost: [{ '(x) there are boards': 'count(boards) > 0' }] }),
+  specified('members/observations/ListMembers.yml', { name: 'ListMembers', entry: 'GET /api/members', output: 'Member', ReqPost: [{ description: 'they see their board', formaldef: 'seesBoard(1)' }] }),
+  specified('members/observations/CountMembers.yml', { name: 'CountMembers', entry: 'GET /api/members/count', input: 'Board', ReqPre: ['(x) the board is seen'], ReqPost: [{ description: 'there are boards', formaldef: 'count(boards) > 0' }] }),
 ];
 
 const dependencies = (): Dependencies => dependenciesOf(model, operations, refsOf(model));

@@ -60,12 +60,11 @@ export function definitionsOf(modules: ModuleSaid[], states: string[], problems:
   return all;
 }
 
-/** A condition: a sentence with its formaldef, and for some how it is violated. Named after where it stands when it gives itself no name. */
+/** A condition: a sentence with its formaldef, in its long form, and for some how it is violated. Named after where it stands when it gives itself no name. */
 function conditionOf(item: unknown, module: string, at: number, problems: Problems, source: string): Condition | null {
   try {
-    const { name, description, formaldef, mark, raw } = sentenceOf('a condition', item, ['violated']);
+    const { name, description, formaldef, raw } = sentenceOf('a condition', item, ['violated']);
     if (!formaldef) throw new Error(`condition "${description}" says its "formaldef": what several operations say in the same words is decided once`);
-    if (mark) problems.push(`condition "${description}" says no mark: the clause that says it does`);
     const violated = raw.violated === undefined ? undefined : violatedOf(raw.violated);
     if (violated && !refuses(violated.then)) problems.push(`condition "${description}": "violated": ${NO_REFUSAL}`);
     return { name: name ?? `${module}/conditions/${at + 1}`, description, formaldef, module, source, ...(violated ? { violated } : {}) };

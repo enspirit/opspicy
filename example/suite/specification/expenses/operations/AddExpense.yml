@@ -7,14 +7,19 @@ output: Expense
 DomPre:
   - ( ) the expense is not kept yet
 DomPost:
-  - (x) the expense is kept: kept(output.id)
+  - description: the expense is kept
+    formaldef: kept(output.id)
 ReqPre:
   - (x) the requester is signed in
-  - (x) it is shared among the group: count(input.sharedBy) > 0 && all(input.sharedBy, w ~> inTheGroup(w))
+  - description: it is shared among the group
+    formaldef: count(input.sharedBy) > 0 && all(input.sharedBy, w ~> inTheGroup(w))
 ReqPost:
-  - (x) it is as given, paid by the requester: expense(output.id).amount == input.amount && expense(output.id).paidBy == me
-  - (x) the balances still sum to zero: balanced
-  - (x) each who shares it, the payer aside, owes their share more, to the cent: >-
+  - description: it is as given, paid by the requester
+    formaldef: expense(output.id).amount == input.amount && expense(output.id).paidBy == me
+  - description: the balances still sum to zero
+    formaldef: balanced
+  - description: each who shares it, the payer aside, owes their share more, to the cent
+    formaldef: >-
       let n = count(input.sharedBy) in
       all(input.sharedBy, w ~> w == me || abs((owed(w) - old.owed(w)) * n + input.amount) < n)
 examples:
@@ -23,7 +28,8 @@ examples:
     input: { label: Lunch, amount: 4500, sharedBy: [ann, bob, cy] }
     then: 201
     and:
-      - Cy sees it too: seenBy.cy.expense(output.id).paidBy == 'bob'
+      - description: Cy sees it too
+        formaldef: seenBy.cy.expense(output.id).paidBy == 'bob'
 
   - when: Ann pays a dinner for the three, which leaves a cent over
     given: test/base, as ann
@@ -35,7 +41,8 @@ examples:
     input: { label: Tickets, amount: 3000, sharedBy: [ann, bob, cy] }
     then: 201
     and:
-      - Cy is owed 20.00, by Ann and Bob, 10.00 each: owed('cy') == 2000 && owed('ann') == -1000 && owed('bob') == -1000
+      - description: Cy is owed 20.00, by Ann and Bob, 10.00 each
+        formaldef: owed('cy') == 2000 && owed('ann') == -1000 && owed('bob') == -1000
 
 counterexamples:
   # What is not an ExpenseGiven is refused, as every operation refuses what is not of its type:

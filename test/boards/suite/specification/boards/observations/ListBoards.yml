@@ -6,10 +6,12 @@ output: Boards
 ReqPre:
   - (x) the requester is signed in
 ReqPost:
-  - (x) every board is told: count(output) == count(boards)
+  - description: every board is told
+    formaldef: count(output) == count(boards)
 examples:
   - when: a member reads the boards of the seed
     given: test/base, as member
     then: 200
     and:
-      - it is the one board of the seed: count(output) == 1 && first(output).name == 'Invoices'
+      - description: it is the one board of the seed
+        formaldef: count(output) == 1 && first(output).name == 'Invoices'

@@ -74,7 +74,7 @@ What about 300 characters?
 - kind: case (counterexample 1)
 - operation: \`CreateBoard\`
 - module: \`boards\`
-- source: \`boards/operations/CreateBoard.yml:20\`
+- source: \`boards/operations/CreateBoard.yml:23\`
 - quote: "the name is empty"
 
 Is 400 right here?

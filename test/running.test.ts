@@ -35,11 +35,11 @@ test('the world a formaldef reads names who calls by the name the world gives th
 });
 
 test('who calls and whoever looks on are somebody of the world: a name it does not have is nobody, whatever every record has under it', async () => {
-  const looking = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'others see it': 'seenBy.admin.boards != null && seenBy.visitor.boards == null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
+  const looking = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ description: 'others see it', formaldef: 'seenBy.admin.boards != null && seenBy.visitor.boards == null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
   const as = (actor: string, of = looking) => ({ ...of.cases[0]!, given: { seed: 'test/base', actor } });
   assert.deepEqual(callersOf(model, looking, as('member')), { requester: ['member', { email: 'member@x.example', password: 'p' }], witnesses: [['admin', { email: 'admin@x.example', password: 'p' }], ['visitor', null]] });
   for (const nobody of ['ghost', 'constructor', 'toString', '__proto__']) assert.throws(() => callersOf(model, looking, as(nobody)), new RegExp(`nobody is called "${nobody}" in the world`), nobody);
-  const eyes = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ 'others see it': 'seenBy.constructor.boards != null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
+  const eyes = operationOf('f.yml', { name: 'X', description: 'x', agent: 'Member', entry: 'POST /x', ReqPost: [{ description: 'others see it', formaldef: 'seenBy.constructor.boards != null' }], examples: [{ when: 'made', given: 'test/base, as member', then: 201 }] }, model).operation;
   assert.throws(() => callersOf(model, eyes, as('member', eyes)), /nobody is called "constructor" in the world/);
   const { config, asked } = counting(true);
   const outcome = await runCase({ config, database: null, complete: false }, model, meaningOf(''), operation, as('constructor', operation), { run: 1, n: 1 });

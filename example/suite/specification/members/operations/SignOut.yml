@@ -11,4 +11,5 @@ examples:
     given: test/base, as bob
     then: 204
     and:
-      - Bob is told the balances no more: "old.seesBalances && !seesBalances"
+      - description: Bob is told the balances no more
+        formaldef: "old.seesBalances && !seesBalances"

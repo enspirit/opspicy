@@ -50,14 +50,39 @@ A citizen also knows where it is written: its file, from the specification, and 
 
 A description is required of every citizen: a file that leaves one out is not read.
 
-**A sentence is its own description.** A clause, a condition and a case are known by what they say, so their long form needs no name: one is named after where it stands, `CreateBoard/ReqPre/2`, `boards/conditions/1`, `CreateBoard/examples/1`. One that says a name says one that gives it an address no other case, or no other clause, of the suite has: `a b` and `a-b` are one address. A case says its sentence as `when`. A clause and a condition also have shorter forms, which say the same and nothing more:
+**A sentence is its own description.** A clause, a condition and a case are known by what they say, so their long form needs no name: one is named after where it stands, `CreateBoard/ReqPre/2`, `boards/conditions/1`, `CreateBoard/examples/1`. One that says a name says one that gives it an address no other case, or no other clause, of the suite has: `a b` and `a-b` are one address. A case says its sentence as `when`. A clause that says no formaldef of its own also has a short form, the sentence alone, which may say a [mark](#the-forms-of-a-sentence):
 
 ```yaml
-- the filter is kept reduced to the attributes we know     # the sentence alone
-- it has a name: "!isBlank(input.name | '')"               # sentence: formaldef
-- description: it has a name                               # the long form
-  formaldef: "!isBlank(input.name | '')"
+- the filter is kept reduced to the attributes we know     # the short form: the sentence alone
+- (x) the requester is signed in                           # with a mark: a condition decides it
+- description: it has a name                               # the long form: a formaldef is said here,
+  formaldef: "!isBlank(input.name | '')"                   # and nowhere else
 ```
+
+### The forms of a sentence
+
+A sentence is written in one of two forms, wherever one is written: under `DomPre`, `DomPost`, `ReqPre`, `ReqPost` and `ReqTrig`, and under the `and` of a case. **A formaldef of its own is said in the long form, and nowhere else.** The short form is for a sentence that has none: one a [condition](#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo) decides, said in the same words, or one that is told and that nothing decides.
+
+| Written | Its formaldef | It is |
+| --- | --- | --- |
+| `- <sentence>` | A condition's, when one says the same sentence. | Checked when a condition says it, told when none does. Not read when the condition reads the database: it then says `(+)`. |
+| `- (x) <sentence>` | A condition's. | Checked, in both runs. Not read when no condition says the sentence, or when the condition reads the database. |
+| `- (+) <sentence>` | A condition's. | Checked in the complete run only, whether the condition reads the database or not. Not read when no condition says the sentence. |
+| `- ( ) <sentence>` | None. | Told, and not checked. Not read when a condition says the sentence. |
+| `- description: <sentence>` | A condition's, when one says the same sentence. | As its formaldef makes it: checked, in the complete run only when the condition reads the database, and told when no condition says it. |
+| `- description: <sentence>`<br>`  formaldef: <Elo>` | Its own. | Checked, and in the complete run only when its formaldef reads the database. Not read when a condition says the sentence too: one of the two is kept. |
+
+**Only the short form says a mark**, and what it says must be true, so that a formaldef that went missing or a condition that was reworded is told, and not silently left unchecked. **The long form says none**: it is what its formaldef makes of it, and a description that starts with a mark, `description: (x) it has a name`, keeps the file from being read. The long form may also say a `name`, which gives the sentence its address.
+
+Three things follow, of what a mark alone can say:
+
+- A sentence of one operation that is to be kept for the complete run, and whose formaldef reads no database, is said as a condition, and by `(+)` before the sentence alone: a long form with such a formaldef is checked in the fast run too.
+- In the long form nothing says that a sentence is meant to be checked: one whose `formaldef` is left out, and that no condition says, is told. `(x)` before a sentence alone says it.
+- What triggers an operation, `ReqTrig`, is told in every form, with a formaldef or without, and says neither `(x)` nor `(+)`.
+
+A `conditions.yml` lists its sentences in the long form, each with its formaldef, and none says a mark: the clause that says the sentence does. The `for` of a counterexample says the precondition it violates in its words, with its mark or without.
+
+A sentence that says its formaldef after it, `- (x) it has a name: "!isBlank(input.name | '')"`, is not read: that was a form of opspicy 0.7, which [`opspicy upgrade`](../CHANGELOG.md) rewrites.
 
 **A type is written in Elo**, where the same three are: the comment right above a declaration is its description, what it declares its name, and what follows `=` its formaldef.
 
@@ -81,15 +106,19 @@ output: Board
 DomPre:
   - ( ) the board is not made yet                       # told: nothing names it before the call
 DomPost:
-  - (x) the board is made: board(output.id) != null
+  - description: the board is made
+    formaldef: board(output.id) != null
 ReqPre:
   - (x) the requester is signed in                      # a condition: its formaldef is in a conditions.yml
-  - (x) it has a name: "!isBlank(input.name | '')"      # its formaldef is its own
+  - description: it has a name                          # its formaldef is its own: the long form
+    formaldef: "!isBlank(input.name | '')"
 ReqPost:
-  - (x) the member has one more board, with this name: >-
+  - description: the member has one more board, with this name
+    formaldef: >-
       count(boards) == count(old.boards) + 1 && board(output.id).name == input.name
   - ( ) the filter is kept reduced to the attributes we know   # told, not checked
-  - (+) no other board is made, for anybody: count(db.boards) == count(old.db.boards) + 1   # in the complete run only
+  - description: no other board is made, for anybody    # in the complete run only: it reads the database
+    formaldef: count(db.boards) == count(old.db.boards) + 1
 
 examples:
   - when: a member makes a personal board
@@ -97,7 +126,8 @@ examples:
     input: { name: Invoices, shared: false, filter: {} }
     then: 201
     and:
-      - it is theirs alone: "!output.shared && !seenBy.admin.seesBoard(output.id)"
+      - description: it is theirs alone
+        formaldef: "!output.shared && !seenBy.admin.seesBoard(output.id)"
 
 counterexamples:
   - when: the name is blank
@@ -114,9 +144,9 @@ counterexamples:
 | `input`, `output` | The names of their types. An operation cannot choose who calls it, so it may be sent anything, and refuses what is not of its input's type, with a refusal a human or a program understands: a precondition every operation has, and none says, since the type says it whole. The input of every example and of every counterexample for a precondition, and the answer to an example, are checked against them; an operation that names no `output` has its answer checked for its status alone. A type is not dressed into: where it says a number or true or false, a text that reads as one (`"12"`) is not one. A text is a date, a moment or a duration where the type says so, since JSON has no other way to say them. |
 | `DomPre`, `DomPost` | The transition the operation makes, every rule aside: what was not there is, or what was there is no more. One of each, nearly always. An operation that says none is told as a gap; an observation makes none. [Dom and Req](#dom-and-req-the-transition-and-the-rules) says what goes where. |
 | `ReqPre`, `ReqPost` | What the rules demand of it: every constraint on what it is given and the state it starts from, every constraint on what it answers and the state it makes. |
-| `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-metamodel-citizens). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of a module. A sentence that is a [condition](#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
-| `ReqTrig` | When it is performed without being asked: sentences, told, since one call shows nothing of a trigger. One may say its formaldef, of the state before the operation is performed, as a precondition does: it is read, so that a name it misspells is told; nothing checks it. It is how a trigger is said in the state variables another operation's postcondition leaves it in, `mailbox(input.id).lastSyncAt == null`: that the one implies the other is then there to read. It says no `(x)` nor `(+)`. |
-| `(x)`, `(+)`, `( )` | Before a sentence, in its short forms: `(x)` says its formaldef decides it, `(+)` that it does in the complete run only, `( )` that it is told and has none. Said, it must be true: `(x)` or `(+)` on a sentence nothing gives a formaldef, or `( )` on one that has one, here or as a condition, and the file is not read. Neither is it where a sentence starts with what looks like a mark and is none: `(X)`, `[x]`, `()`, or `(x)` with no space after it. A sentence with no mark may be checked or told, never `(+)`: a clause that reads the database, itself or through a predicate or a function, and however it comes to it (`db.boards`, `fetch(db, 'boards')`, a `let`), says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
+| `DomPre`, `DomPost`, `ReqPre`, `ReqPost` | Its clauses, shown in that order whatever the order of the file: a list of sentences, each in one of [its forms](#the-forms-of-a-sentence). A key that holds something else than a list (a dash forgotten) keeps the file from being read, here as for `examples`, `counterexamples`, `and`, and the files of a module. A sentence that is a [condition](#what-a-module-says-stateyml-predicatesyml-functionsyml-conditionsyml-typeselo) takes its formaldef there. One with none is told and not checked, and the report says so. |
+| `ReqTrig` | When it is performed without being asked: sentences, told, since one call shows nothing of a trigger. One may say its formaldef, in its long form, of the state before the operation is performed, as a precondition does: it is read, so that a name it misspells is told; nothing checks it. It is how a trigger is said in the state variables another operation's postcondition leaves it in, `mailbox(input.id).lastSyncAt == null`: that the one implies the other is then there to read. It says no `(x)` nor `(+)`. |
+| `(x)`, `(+)`, `( )` | Before a sentence alone, [its short form](#the-forms-of-a-sentence): `(x)` says a condition decides it, `(+)` that one does in the complete run only, `( )` that it is told and that nothing decides it. Said, it must be true: `(x)` or `(+)` on a sentence no condition gives a formaldef, or `( )` on one a condition does, and the file is not read. Neither is it where a sentence starts with what looks like a mark and is none: `(X)`, `[x]`, `()`, or `(x)` with no space after it. A sentence alone with no mark may be checked or told, never `(+)`: one whose condition reads the database, itself or through a predicate or a function, and however it comes to it (`db.boards`, `fetch(db, 'boards')`, a `let`), says `(+)`, on a clause as on the `and` of an example. The long form says no mark: what the sentence is, is its mark. |
 | `examples`, `counterexamples` | A case starts with `when`, and an empty line sets it apart from the one before: a file with none is not read. `when`, in a sentence that no other case of its kind says · `given: <Background>, as <actor>`, each named in its file · `input`: data, or a text holding an Elo expression that gives it, from the state the call starts from · `then: <status>`, and of a counterexample `then: <status> <code>`: a status of 400 or more, and the code of the refusal, both said. |
 | `for` | Of a counterexample: the precondition it violates, in the operation's own words. A `ReqPre` that no counterexample violates is a gap; the `DomPre` may be shown refused (the expense removed is unknown), and need not. Or the type of the input, by its name, `for: ExpenseGiven`: its input is then not one, on purpose, and that is checked; every precondition the operation says holds of it. No type needs one, and one is written to show that the system refuses well what it is not to take, or to point at a case that matters: an amount of nothing. |
 | `and` | Of an example: what it alone also shows, as clauses. |
@@ -301,7 +331,7 @@ A state says one of the two at least. One the database alone shows is read as `d
 | `state.yml` | The [state variables](#state-variables) the module keeps. A list of citizens. |
 | `predicates.yml` | A **predicate** is a name for something true or false of the state at one moment, said once and read by name in every formaldef: `seesBoard(id)`, whose formaldef is `any(boards, b ~> b.id == id)`, or with nothing to give it `administrator`, `me.role == 'admin'`. A list of citizens. |
 | `functions.yml` | A **function** is a name for something read of the state, or of what it is given: `board(id)`, `find(boards, b ~> b.id == id)`; `ids(things)`, `map(things, thing ~> thing.id)`; or with nothing to give it `administrators`. A list of citizens. |
-| `conditions.yml` | A **condition** is a sentence several operations say in the same words, with its formaldef, and for some `violated: as <actor> -> <status> <code>`, the status 400 or more and the code both said. Every operation that says the sentence then gets a counterexample: its first example, called by that actor. A list of sentences, each said once in the suite. |
+| `conditions.yml` | A **condition** is a sentence several operations say in the same words, with its formaldef, and for some `violated: as <actor> -> <status> <code>`, the status 400 or more and the code both said. Every operation that says the sentence then gets a counterexample: its first example, called by that actor. A list of sentences in [their long form](#the-forms-of-a-sentence), each said once in the suite. |
 | `types.elo` | The data exchanged, in the client's own types, each with its description in a comment right above it. A schema is closed: an attribute it does not name is a finding. A type is declared before it is used: the `types.elo` of the modules are read in the order `system.yml` lists the modules. |
 
 A predicate or a function reads the state, `db`, `world`, and other predicates and functions: never the input, the answer or `old`, which the formaldef that names it gives it. So one definition serves `board(id)`, `old.board(id)` and `seenBy.admin.board(id)`. Each has a name of its own, whichever of the two it is.

@@ -48,22 +48,22 @@ test('the state of the test reads', () => assert.deepEqual(problems, []));
 
 test('a case looks at what it reads, through the eyes it reads it with, by the narrowest that says it: an item by its key, a variable whole', () => {
   const { read } = kase({
-    ReqPre: [{ 'it is theirs': 'board(input.id).owner == me.name' }],
-    ReqPost: [{ 'it is renamed': 'board(input.id).name == input.name && seenBy.admin.board(input.id).name == input.name' }, { 'no card is touched': 'cards == old.cards' }, { 'the row says so': 'db.board(input.id).name == input.name' }],
+    ReqPre: [{ description: 'it is theirs', formaldef: 'board(input.id).owner == me.name' }],
+    ReqPost: [{ description: 'it is renamed', formaldef: 'board(input.id).name == input.name && seenBy.admin.board(input.id).name == input.name' }, { description: 'no card is touched', formaldef: 'cards == old.cards' }, { description: 'the row says so', formaldef: 'db.board(input.id).name == input.name' }],
   });
   const plan = planOf(read, model, ['admin'], given({ input: { id: 7 } }), complete);
   assert.deepEqual(plan, { requester: { me: 'whole', boards: [[7]], cards: 'whole' }, witnesses: { admin: { boards: [[7]] } }, db: { boards: [[7]] } });
 });
 
 test('a key that gives a list has each of them looked at; a variable is asked once, by every key that names an item of it', () => {
-  const { read } = kase({ ReqPost: [{ 'each is shared': 'all(input.ids, id ~> db.share(id, input.member) != null)' }, { 'the other is as it was': 'board(input.other) == old.board(input.other)' }] });
+  const { read } = kase({ ReqPost: [{ description: 'each is shared', formaldef: 'all(input.ids, id ~> db.share(id, input.member) != null)' }, { description: 'the other is as it was', formaldef: 'board(input.other) == old.board(input.other)' }] });
   const plan = planOf(read, model, [], given({ input: { ids: [7, 8, 7], member: 'ann', other: 8 } }), complete);
   assert.deepEqual(plan.requester, { boards: [[8]] });
   assert.deepEqual(plan.db, { shares: [[7, 'ann'], [8, 'ann']] });
 });
 
 test('an item whose key gives nothing now is not looked at; one that cannot be decided has its variable looked at whole', () => {
-  const { read } = kase({ DomPost: [{ 'it is made': 'board(output.id) != null' }, { 'it is shared': "db.share(output.id, 'ann') != null" }] });
+  const { read } = kase({ DomPost: [{ description: 'it is made', formaldef: 'board(output.id) != null' }, { description: 'it is shared', formaldef: "db.share(output.id, 'ann') != null" }] });
   const before = planOf(read, model, [], given({ input: {} }), complete);
   assert.deepEqual(before, { requester: {}, witnesses: {}, db: {} });
   const after = planOf(read, model, [], (source) => (source === 'output.id' ? 9 : 'ann'), complete);
@@ -73,14 +73,14 @@ test('an item whose key gives nothing now is not looked at; one that cannot be d
 });
 
 test('a (+) clause is read by the complete run only: the fast run is given the operation without it, and looks neither at what it reads nor behind the front door', () => {
-  const { read, fast: fastRead } = kase({ ReqPost: [{ '(x) it is renamed': 'board(input.id).name == input.name' }, { '(+) the row says so': 'db.board(input.id).name == input.name' }] });
+  const { read, fast: fastRead } = kase({ ReqPost: [{ description: 'it is renamed', formaldef: 'board(input.id).name == input.name' }, { description: 'the row says so', formaldef: 'db.board(input.id).name == input.name' }] });
   assert.deepEqual(planOf(read, model, [], given({ input: { id: 7 } }), complete), { requester: { boards: [[7]] }, witnesses: {}, db: { boards: [[7]] } });
   assert.deepEqual(planOf(fastRead, model, [], given({ input: { id: 7 } }), fast), { requester: { boards: [[7]] }, witnesses: {}, db: {} });
 });
 
 test('a case that reads what was observed whole looks at every state, whole, through every mechanism that shows it, the database only in the complete run', () => {
   const all = { requester: { me: 'whole', boards: 'whole', cards: 'whole' }, witnesses: { admin: { me: 'whole', boards: 'whole', cards: 'whole' } }, db: { boards: 'whole', shares: 'whole' } };
-  const whole = kase({ ReqPost: [{ 'nothing moved': 'nothingChanged' }] });
+  const whole = kase({ ReqPost: [{ description: 'nothing moved', formaldef: 'nothingChanged' }] });
   assert.deepEqual(planOf(whole.read, model, ['admin'], given({}), complete), all);
   assert.deepEqual(planOf(whole.fast, model, ['admin'], given({}), fast), { ...all, db: {} });
 });

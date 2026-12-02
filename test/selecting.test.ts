@@ -15,7 +15,7 @@ const written = (file: string, name: string, entry: string) =>
     agent: 'Member',
     entry,
     input: 'Any',
-    ReqPre: ['the requester is signed in', { 'it has a name': 'true' }],
+    ReqPre: ['the requester is signed in', { description: 'it has a name', formaldef: 'true' }],
     examples: [{ when: 'a member makes one', given: 'test/base, as member', input: { id: 1 }, then: 200 }],
     counterexamples: [{ when: 'the name is blank', for: 'it has a name', given: 'test/base, as member', input: { id: 1 }, then: '400 boards.nameRequired' }],
   }, model).operation;

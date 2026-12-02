@@ -4,16 +4,21 @@ agent: Member
 entry: DELETE /api/expenses/:id
 input: ExpenseId
 DomPre:
-  - (x) the expense is kept: kept(input.id)
+  - description: the expense is kept
+    formaldef: kept(input.id)
 DomPost:
-  - (x) the expense is kept no more: "!kept(input.id)"
+  - description: the expense is kept no more
+    formaldef: "!kept(input.id)"
 ReqPre:
   - (x) the requester is signed in
   # Of an expense that is kept: of one that is not, the DomPre says it.
-  - (x) the requester paid it: "!kept(input.id) || expense(input.id).paidBy == me"
+  - description: the requester paid it
+    formaldef: "!kept(input.id) || expense(input.id).paidBy == me"
 ReqPost:
-  - (x) the balances still sum to zero: balanced
-  - (x) each who shared it, the payer aside, owes their share less, to the cent: >-
+  - description: the balances still sum to zero
+    formaldef: balanced
+  - description: each who shared it, the payer aside, owes their share less, to the cent
+    formaldef: >-
       let e = old.expense(input.id), n = count(e.sharedBy) in
       all(e.sharedBy, w ~> w == me || abs((owed(w) - old.owed(w)) * n - e.amount) < n)
 examples:
@@ -22,7 +27,8 @@ examples:
     input: { id: 1 }
     then: 204
     and:
-      - nobody owes Ann any more, and Ann owes Bob for the taxi: owed('ann') == -600 && owed('bob') == 600 && owed('cy') == 0
+      - description: nobody owes Ann any more, and Ann owes Bob for the taxi
+        formaldef: owed('ann') == -600 && owed('bob') == 600 && owed('cy') == 0
 
 counterexamples:
   - when: Ann takes back an expense nobody paid

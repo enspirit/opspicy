@@ -19,6 +19,8 @@ const { model, problems } = modelOf({
     state: [state('expenses', 'GET /api/expenses', { item: 'expense(id)' }), { ...state('balances', 'GET /api/balances', { item: 'balance(who)' }), db: { table: 'balances', attributes: ['balance'] } }, state('me', 'GET /api/me')],
     functions: [word('owed(who)', 'balance(who).balance'), word('caller', 'world.requester.name'), word('ids(things)', 'map(things, thing ~> thing.id)'), word('withId(things, id)', 'find(things, thing ~> thing.id == id)'), word('twice(n)', 'n * 2')],
     predicates: [word('balanced', 'sum(map(balances, b ~> b.balance)) == 0'), word('inTheGroup(who)', 'balance(who) != null')],
+    // What reads no database, and is kept for the complete run all the same: a condition, which a clause says with (+).
+    conditions: [{ description: 'the balances sum to zero, still', formaldef: 'balanced' }],
   }],
 });
 
@@ -129,43 +131,43 @@ const names = (refs: { variable: string }[]): string[] => refs.map((ref) => show
 const readsOfCase = (one: Operation, kase: Case): string[] => readByCase(one, kase, model).reads.map((each) => `${each.when} ${shown(each.ref, model)}`);
 
 test('what a case reads is derived from its clauses alone: the operation says nothing of what it reads, and nothing of what it changes', () => {
-  const settle = { ReqPre: [{ 'it owes': 'owed(caller) < 0' }], DomPost: [{ 'it owes less': 'owed(caller) > old.owed(caller)' }], ReqPost: [{ 'it is no expense': 'expenses == old.expenses' }] };
+  const settle = { ReqPre: [{ description: 'it owes', formaldef: 'owed(caller) < 0' }], DomPost: [{ description: 'it owes less', formaldef: 'owed(caller) > old.owed(caller)' }], ReqPost: [{ description: 'it is no expense', formaldef: 'expenses == old.expenses' }] };
   const { operation: one, problems } = operation(settle);
   assert.deepEqual(problems, []);
   assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after balance(caller).balance', 'before balance(caller).balance', 'before balance(caller).balance', 'after expenses', 'after expenses(*)', 'before expenses', 'before expenses(*)']);
   // An observation reads what it tells, and says nothing it may change: there is nothing to say.
-  const { operation: looked } = operation({ ReqPost: [{ 'it tells them': 'output == balances' }] }, true);
+  const { operation: looked } = operation({ ReqPost: [{ description: 'it tells them', formaldef: 'output == balances' }] }, true);
   assert.deepEqual(readsOfCase(looked, looked.cases[0]!), ['after balances', 'after balances(*)']);
 });
 
 test('what an operation says of what it reads is not read: a file that says `monitors`, `controls`, or a list of them, is told as removed, and the rest of it is read', () => {
   for (const key of ['monitors', 'controls']) {
-    const { operation: one, problems } = operation({ ReqPost: [{ 'it is kept': 'expense(input.id).amount > 0' }], [key]: ['balances'] });
+    const { operation: one, problems } = operation({ ReqPost: [{ description: 'it is kept', formaldef: 'expense(input.id).amount > 0' }], [key]: ['balances'] });
     assert.deepEqual(problems, [`expenses/operations/X.yml: the operation: "${key}" is removed: what the clauses read is derived from them, and nothing says what the operation changes`]);
     assert.equal(one.name, 'X');
   }
 });
 
 test('a postcondition may read a state it does not change: it is read after the call, and nothing is said of it', () => {
-  const { operation: one } = operation({ ReqPost: [{ 'the balance moved': 'owed(caller) == 0' }, { 'they still sum to zero': 'balanced' }, { 'it is kept': 'expense(output.id).amount == input.amount && expense(output.id) != null' }] });
+  const { operation: one } = operation({ ReqPost: [{ description: 'the balance moved', formaldef: 'owed(caller) == 0' }, { description: 'they still sum to zero', formaldef: 'balanced' }, { description: 'it is kept', formaldef: 'expense(output.id).amount == input.amount && expense(output.id) != null' }] });
   assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after balance(caller).balance', 'after balances(*).balance', 'after expense(output.id).amount', 'after expense(output.id)']);
 });
 
 test('what a case alone says is its own: its input the state gives, and what it also shows, are read by that case and by no other', () => {
-  const written = { DomPost: [{ 'it is made': 'expense(output.id) != null' }], examples: [{ when: 'x', given: 'test/base, as member', input: '{ id: first(expenses).id }', then: 200, and: [{ 'Ann is square': "owed('ann') == 0" }] }] };
+  const written = { DomPost: [{ description: 'it is made', formaldef: 'expense(output.id) != null' }], examples: [{ when: 'x', given: 'test/base, as member', input: '{ id: first(expenses).id }', then: 200, and: [{ description: 'Ann is square', formaldef: "owed('ann') == 0" }] }] };
   const { operation: one } = operation(written);
   assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after expense(output.id)', "after balance('ann').balance", 'before expenses', 'before expenses(*)']);
 });
 
 test('what triggers an operation is not read by its cases: no case checks it, and what it reads is that of the rest', () => {
-  const written = { ReqTrig: [{ 'an expense has no amount': 'expense(input.id).amount == null' }, 'on the clock'], DomPost: [{ 'it has one': 'expense(input.id).amount != null' }] };
+  const written = { ReqTrig: [{ description: 'an expense has no amount', formaldef: 'expense(input.id).amount == null' }, 'on the clock'], DomPost: [{ description: 'it has one', formaldef: 'expense(input.id).amount != null' }] };
   const { operation: one, problems } = operation(written);
   assert.deepEqual(problems, []);
   assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after expense(input.id).amount']);
 });
 
 test('a (+) clause is read by a complete run only: a fast run is given the operation without it, and what it reads is not observed', () => {
-  const { operation: one } = operation({ ReqPost: [{ '(x) it is kept': 'expense(input.id).amount > 0' }, { '(+) they still sum to zero': 'balanced' }] });
+  const { operation: one } = operation({ ReqPost: [{ description: 'it is kept', formaldef: 'expense(input.id).amount > 0' }, '(+) the balances sum to zero, still'] });
   assert.deepEqual(readsOfCase(one, one.cases[0]!), ['after expense(input.id).amount', 'after balances(*).balance']);
   assert.deepEqual(readsOfCase(mustOnly(one), one.cases[0]!), ['after expense(input.id).amount']);
 });
