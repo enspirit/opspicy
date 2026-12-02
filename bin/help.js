@@ -17,7 +17,8 @@ A suite is a directory holding a config.ts and a specification/. Given options o
 the suite is the current directory: \`opspicy --check\` reads the one you are in.
 
 Options:
-  --check            read the suite and say what cannot be read; call nothing
+  --check            read the suite and say what cannot be read, a case whose input
+                     is not of its type among it; call nothing
   --fast             the fast run: every clause but those marked (+), through the front
                      door alone, of what each case reads
   --report=<file>    also write what the run decided, as JSON, for the explorer

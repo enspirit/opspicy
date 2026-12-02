@@ -120,6 +120,22 @@ test('what cannot be read is told with where it is', () => {
   assert.match(readSuite(suiteOf({ 'backgrounds/base.ts': '' })).problems.join('\n'), /holds no specification\/: nothing is specified/);
 });
 
+test('the input of a case is held to the type of its operation when the suite is read, with no system: an example and a counterexample for a precondition are of it, a counterexample for the type is not', () => {
+  const kase = (kind: string, more: string): string => `${kind}:\n  - when: it is read\n    given: test/base, as member\n${more}`;
+  const read = (cases: string): string => readSuite(suiteOf({ ...SUITE, 'boards/operations/ReadBoard.yml': `${SUITE['boards/operations/ReadBoard.yml']}${cases}` })).problems.join('\n');
+  // What a run would find at its first call is a problem of the suite: a number that is a text, an attribute the type does not name, none where one is required.
+  assert.equal(read(kase('examples', '    input: { id: first }\n    then: 200\n')), 'boards/operations/ReadBoard.yml: example "it is read": the input is not a BoardNamed: .id: expected Int, got "first"');
+  assert.match(read(kase('examples', '    input: { id: 1, name: x }\n    then: 200\n')), /^boards\/operations\/ReadBoard\.yml: example "it is read": the input is not a BoardNamed: \.name: unexpected attribute$/);
+  assert.match(read(kase('examples', '    then: 200\n')), /^boards\/operations\/ReadBoard\.yml: example "it is read": the input is not a BoardNamed: /);
+  assert.equal(read(kase('counterexamples', '    for: the requester is signed in\n    input: { id: first }\n    then: 401 auth.signedOut\n')), 'boards/operations/ReadBoard.yml: counterexample "it is read": the input is not a BoardNamed: the case violates more than what it is for, unless it says "for: BoardNamed": .id: expected Int, got "first"');
+  // For the type, it is not of it, on purpose: and one that is, is told.
+  assert.equal(read(kase('counterexamples', '    for: BoardNamed\n    input: { id: first }\n    then: 400 request.invalid\n')), '');
+  assert.equal(read(kase('counterexamples', '    for: BoardNamed\n    input: { id: 1 }\n    then: 400 request.invalid\n')), 'boards/operations/ReadBoard.yml: counterexample "it is read": the input is a BoardNamed: the case does not violate what it is for');
+  // An input the state gives is known when the case runs, and one that is of its type says nothing.
+  assert.equal(read(kase('examples', '    input: "{ id: first(boards).id }"\n    then: 200\n')), '');
+  assert.equal(read(kase('examples', '    input: { id: 1 }\n    then: 200\n')), '');
+});
+
 test('what is filed with the operations of a module and is not one is there and not read: it is told', () => {
   const cases: [Record<string, string>, RegExp][] = [
     [{ 'boards/operations/DeleteBoard.yaml': 'name: DeleteBoard\n' }, /^boards\/operations\/DeleteBoard\.yaml is not read: what is filed in operations\/ is a file each, <Name>\.yml$/m],

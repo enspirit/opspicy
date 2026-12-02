@@ -16,6 +16,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { sharedAddresses } from './addresses.ts';
+import { whole } from './finding.ts';
+import { inputMisfit } from './judging.ts';
 import { linesOf } from './lines.ts';
 import type { Lines } from './lines.ts';
 import { meaningOf, typesDeclared } from './meaning.ts';
@@ -143,8 +145,17 @@ function unreadable(operation: Operation, meaning: Meaning, types: string[]): st
   const said = clauses.map((clause) => [clause.description, meaning.unreadable(clause.formaldef ?? '', isBefore(clause) ? 'pre' : 'post', exchanged)] as const);
   const given = operation.cases.filter((kase) => typeof kase.input === 'string').map((kase) => [`the input of "${kase.description}"`, meaning.unreadable(kase.input as string, 'given')] as const);
   const unknown = [operation.input, operation.output].filter((type) => type && !types.includes(type)).map((type) => `"${type}" is not a type of the suite`);
-  return [...unknown, ...[...said, ...given].flatMap(([says, problem]) => (problem ? [`"${says}": ${problem}`] : []))].map((problem) => `${operation.file}: ${problem}`);
+  return [...[...unknown, ...[...said, ...given].flatMap(([says, problem]) => (problem ? [`"${says}": ${problem}`] : []))].map((problem) => `${operation.file}: ${problem}`), ...(exchanged.input ? misgiven(operation, meaning) : [])];
 }
+
+/**
+ * The cases whose input is not what their operation takes, as a run would find it: that of an
+ * example, and of a counterexample for a precondition, is of the type of the input; that of a
+ * counterexample for the type is not. Known with no system where the case says its input as data:
+ * one the state gives, an expression in Elo, is known when the case runs.
+ */
+export const misgiven = (operation: Operation, meaning: Meaning): string[] =>
+  operation.cases.filter((kase) => typeof kase.input !== 'string').flatMap((kase) => inputMisfit(operation, kase, kase.input, meaning).map((found) => `${operation.file}: ${kase.kind} "${kase.description}": ${whole(found)}`));
 
 /** A predicate is true or false, and a function gives something else: told where Elo knows better. */
 function misfiled(one: Definition, meaning: Meaning): string | null {

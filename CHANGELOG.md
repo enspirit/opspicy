@@ -2,6 +2,21 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
+## Unreleased: the input of a case is held to its type when the suite is read
+
+An operation refuses what is not of the type of its input, so an example whose input is not of it can only fail, and was found by a run alone, at its first call. **It is now a problem of the suite**, told when the suite is read: by `--check`, which needs no system, and before a run calls anything.
+
+A suite whose cases pass has nothing to change. One that holds a case which could not pass is no longer read, and says which: who runs `--check` where no stack is at hand finds there what only a run on the stack found.
+
+### Changed, and breaking: the suite
+
+- **An input said as data is held to the type of its operation's `input`**, as a run holds it, and in the same words: that of an example is of it, `example "a board is removed": the input is not a BoardId: .id: expected Int, got "first"`; so is that of a counterexample for a precondition, which otherwise violates more than what it is for; and that of a counterexample `for` the type is not of it, on purpose. A file with a case that says otherwise is not read. [`doc/suite.md`](doc/suite.md#an-operation-specificationmoduleoperationsoperationyml-and-an-observation-beside-it).
+- **An input the state gives is known when the case runs**, as before: an expression in Elo is read for what it names, and what it gives is held to the type once the Background is set.
+
+### Changed, and breaking nothing
+
+- **`opspicy upgrade` still tells such a case in its own words**, with what to do of it, where the suite it rewrote holds one: it is not told as a suite that cannot be read.
+
 ## 0.8.0, 2026-12-02: a formaldef is said in the long form
 
 A sentence said its formaldef in two forms, after it as `- (x) it has a name: "!isBlank(input.name)"`, or in its long form. **The first is no longer read**: a formaldef of its own is said in the long form, as `description` and `formaldef`, and nowhere else. A sentence that has none, which a condition decides or that is told, is still said alone, with its mark.

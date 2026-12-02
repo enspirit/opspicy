@@ -161,7 +161,7 @@ A command, a notation, and an image.
 ```sh
 opspicy                              # says how it is used; so do --help, -h, and `help [explorer|serve]`
 opspicy <suite>                      # runs the suite of that directory: `opspicy .` runs this one
-opspicy [<suite>] --check            # reads it, and says what cannot be read: no system needed
+opspicy [<suite>] --check            # reads it, and says what cannot be read, a case whose input is not of its type among it: no system needed
 opspicy [<suite>] --fast             # the fast run
 opspicy [<suite>] --report=<file>    # also writes what the run decided, as JSON, for the explorer
 opspicy explorer [<suite>] [--report=<file>] [--out=explorer.html] [--name=<name>] [--version=<version>] [--runner=<command>]
