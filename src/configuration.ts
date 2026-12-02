@@ -60,7 +60,8 @@ export interface Configuration {
   /**
    * What a refusal is: the type of what is answered, and the code it carries. And, for a run that
    * makes counterexamples from the type of each input (`--fuzzed`), how what is not of its type is
-   * refused: a status and a code, as a counterexample says them, `'400 request.invalid'`.
+   * refused: a status, and a code if it is to be checked, as a counterexample says them, `'400'` or
+   * `'400 request.invalid'`. A counterexample whose constraint says a label is checked by that code.
    */
   refusal: { type: string; code(body: unknown): unknown; notOfItsType?: string };
   /** The database, for the relations of the state and to know the server is at rest. */

@@ -23,7 +23,8 @@ const configure: Configure = ({ env }) => ({
     if (answer.status !== 200) throw new Error(`${who} cannot sign in`);
   },
 
-  refusal: { type: 'Refusal', code: (body) => (body as { code?: unknown } | null)?.code },
+  // What is not of the type of an input is refused with a 400, whatever its code: the splitter's own refusals of it are held to the type's.
+  refusal: { type: 'Refusal', code: (body) => (body as { code?: unknown } | null)?.code, notOfItsType: '400' },
 });
 
 export default configure;

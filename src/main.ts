@@ -13,7 +13,7 @@ import type { Configuration } from './configuration.ts';
 import { namesOf, readSuite } from './files.ts';
 import { fuzzedOf } from './fuzzing.ts';
 import { meaningOf } from './meaning.ts';
-import { refuses, thenOf } from './notation.ts';
+import { thenOf } from './notation.ts';
 import { casesOf, gapsOf, mustOnly, mustOnlySteps } from './planning.ts';
 import { reportOf } from './report-file.ts';
 import type { Report } from './report-file.ts';
@@ -55,11 +55,11 @@ function typeRefusalOrStop(config: Configuration): Then | undefined {
   if (!said) stop([`The counterexamples made from the types are asked for, and ${NO_TYPE_REFUSAL}.`], 2);
   try {
     const then = thenOf(said);
-    if (refuses(then)) return then;
+    if (then.status >= 400) return then;
   } catch {
     // Told as what is not a refusal is, below.
   }
-  stop([`The configuration says that what is not of its type is refused as "${said}", which is no refusal: a status of 400 or more, and its code, as in "400 request.invalid".`], 2);
+  stop([`The configuration says that what is not of its type is refused as "${said}", which is no refusal: a status of 400 or more, and, if it says one, its code, as in "400" or "400 request.invalid".`], 2);
 }
 
 /** An operation that was asked for: the cases it has, and those of them that are run. */

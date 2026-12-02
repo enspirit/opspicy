@@ -103,8 +103,8 @@ test('the counterexamples of the types are asked for where the configuration doe
   const seeded = keeper.seeded();
   const was = ", notOfItsType: '400 request.invalid'";
   const cases: [string, RegExp][] = [
-    ['', /^The counterexamples made from the types are asked for, and the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status and a code, as in "400 request\.invalid"\.\n$/],
-    [", notOfItsType: '400'", /^The configuration says that what is not of its type is refused as "400", which is no refusal: a status of 400 or more, and its code, as in "400 request\.invalid"\.\n$/],
+    ['', /^The counterexamples made from the types are asked for, and the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status, and optionally a code, as in "400" or "400 request\.invalid"\.\n$/],
+    [", notOfItsType: '200'", /^The configuration says that what is not of its type is refused as "200", which is no refusal: a status of 400 or more, and, if it says one, its code, as in "400" or "400 request\.invalid"\.\n$/],
     [", notOfItsType: 'refused'", /^The configuration says that what is not of its type is refused as "refused", which is no refusal: /],
   ];
   for (const [says, told] of cases) {

@@ -145,4 +145,4 @@ export const scenariosAsked = (scenarios: Scenario[], asked: Asked): Scenario[] 
 };
 
 /** How a configuration says what is not of its type is refused, and what a run that makes cases from the types cannot do without. */
-export const NO_TYPE_REFUSAL = 'the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status and a code, as in "400 request.invalid"';
+export const NO_TYPE_REFUSAL = 'the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status, and optionally a code, as in "400" or "400 request.invalid"';
