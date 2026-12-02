@@ -2,7 +2,7 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased: scenarios, the journeys of a user; and what is not of its type, refused in every way the type gives, and told before a run
+## 0.9.0, 2026-12-02: scenarios, the journeys of a user; and what is not of its type, refused in every way the type gives, and told before a run
 
 **A suite says scenarios**: user journeys, what somebody does with the system, call after call, and what they find. A chain of operations from one Background, each called from the state the one before left, a file each in `specification/scenarios/`. A case is one call, and what takes several had no place: that what is made is there to be read, that what was refused once is taken the second time, that what was asked is done a moment later. A scenario is written for somebody to say whether the journey is the right one: it says it first, in words alone, a line each, `When …` then `Then …`, and after it what each line is, formally.
 
