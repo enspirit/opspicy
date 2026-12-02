@@ -21,6 +21,8 @@ Options:
                      is not of its type among it; call nothing
   --fast             the fast run: every clause but those marked (+), through the front
                      door alone, of what each case reads
+  --fuzzed           also run the counterexamples made from the type of each input:
+                     an attribute left out, a value of another kind, a constraint broken
   --report=<file>    also write what the run decided, as JSON, for the explorer
   -h, --help         show this help
   -v, --version      show the version
@@ -30,7 +32,9 @@ Environment, to narrow a run or tell more of it:
   METHOD=<method>    only those entered by that method: GET, POST, PUT or DELETE
   CASE=<text>        only the cases whose \`when\` holds it
   ROBUST=<which>     no: the examples only · only: the counterexamples only ·
-                     generated: only the counterexamples the conditions give
+                     generated: only the counterexamples the conditions give ·
+                     fuzzed: only those made from the types, as --fuzzed makes them
+  FUZZED=yes         also the counterexamples made from the types, as --fuzzed
   FAILFAST=yes       stop at the first case that fails
   FAST=yes           the fast run, as --fast
   LOG_LEVEL=<level>  WARN: only what fails · INFO (default) · DEBUG: what each case

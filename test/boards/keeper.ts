@@ -19,11 +19,17 @@ interface Board {
 const PASSWORDS: Record<string, string> = { member: 's3cret-of-member' };
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
-async function sentTo(request: IncomingMessage): Promise<Record<string, unknown>> {
+async function sentTo(request: IncomingMessage): Promise<unknown> {
   let text = '';
   for await (const chunk of request) text += chunk;
-  return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  return text ? (JSON.parse(text) as unknown) : {};
 }
+
+/** Whether what is sent is what a route takes: a record of texts, under these names and no other, each of the first there. What is not is refused before anything else is asked of it. */
+const isOf = (sent: unknown, required: string[], optional: string[] = []): sent is Record<string, string> =>
+  typeof sent === 'object' && sent !== null && !Array.isArray(sent) && required.every((name) => name in sent) && Object.entries(sent).every(([name, value]) => [...required, ...optional].includes(name) && typeof value === 'string');
+
+const NOT_OF_ITS_TYPE: [number, unknown] = [400, { code: 'request.invalid' }];
 
 /** The keeper of boards: started on the port given, or on one of its own, it tells its origin and how many times it was put back in a seed. */
 export async function boardKeeper(port = 0): Promise<{ origin: string; seeded(): number; close(): Promise<void> }> {
@@ -34,14 +40,23 @@ export async function boardKeeper(port = 0): Promise<{ origin: string; seeded():
     if (request.method === 'OPTIONS') return [204, null];
     const who = /who=(\w+)/.exec(request.headers.cookie ?? '')?.[1];
     const sent = request.method === 'GET' ? {} : await sentTo(request);
-    const id = Number(/^\/api\/boards\/(\d+)$/.exec(pathname)?.[1]);
+    const named = /^\/api\/boards\/([^/]+)$/.exec(pathname)?.[1];
     if (pathname === '/seed') return [200, { installed: ((boards = [{ id: 1, name: 'Invoices' }]), ++seeds) }];
-    if (pathname === '/login') return (sent.pass ?? sent.password) === PASSWORDS[String(sent.name)] ? [200, { name: sent.name }, { 'set-cookie': `who=${String(sent.name)}; Path=/` }] : [401, { code: 'auth.wrong' }];
+    if (pathname === '/login') {
+      // It takes a name and a password, which a suite's configuration may call `pass`.
+      if (!isOf(sent, ['name'], ['pass', 'password']) || (sent.pass ?? sent.password) === undefined) return NOT_OF_ITS_TYPE;
+      return (sent.pass ?? sent.password) === PASSWORDS[sent.name!] ? [200, { name: sent.name }, { 'set-cookie': `who=${sent.name}; Path=/` }] : [401, { code: 'auth.wrong' }];
+    }
     if (!who) return [401, { code: 'auth.signedOut' }];
     if (pathname === '/api/boards' && request.method === 'GET') return [200, boards];
-    if (pathname === '/api/boards' && String(sent.name ?? '').trim() === '') return [400, { code: 'boards.nameRequired' }];
-    if (pathname === '/api/boards') return [201, boards[boards.push({ id: boards.length + 1, name: String(sent.name) }) - 1]];
-    const board = boards.find((one) => one.id === id);
+    if (pathname === '/api/boards') {
+      if (!isOf(sent, [], ['name'])) return NOT_OF_ITS_TYPE;
+      if ((sent.name ?? '').trim() === '') return [400, { code: 'boards.nameRequired' }];
+      return [201, boards[boards.push({ id: boards.length + 1, name: sent.name! }) - 1]];
+    }
+    // A board is renamed by its number, to a name: what says another thing is refused, whether the board is known or not.
+    if (named !== undefined && request.method === 'PUT' && (!/^\d+$/.test(named) || !isOf(sent, ['name']))) return NOT_OF_ITS_TYPE;
+    const board = boards.find((one) => one.id === Number(named));
     return board ? [200, board] : [404, { code: 'boards.unknown' }];
   };
   const server: Server = createServer((request, response) => {

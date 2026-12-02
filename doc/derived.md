@@ -7,7 +7,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 | | Derived | Shown |
 | --- | --- | --- |
 | [Reading the suite](#reading-the-suite) | [operation or observation](#operation-or-observation), [the address of a sentence](#the-address-of-a-sentence), [predicate or function](#predicate-or-function), [what reads the database](#what-reads-the-database), [what an agent performs](#what-an-agent-performs), [what a formaldef reads](#what-a-formaldef-reads), [what a case reads](#what-a-case-reads), [the name of the specification](#the-name-of-the-specification) | the explorer, and the problems a suite is told |
-| [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [who looks on](#who-looks-on), [what a case observes](#what-a-case-observes), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
+| [Planning a run](#planning-a-run) | [counterexamples a condition gives](#counterexamples-a-condition-gives), [counterexamples a type gives](#counterexamples-a-type-gives), [who looks on](#who-looks-on), [what a case observes](#what-a-case-observes), [the fast run](#the-fast-run), [gaps](#gaps) | the run, its report, the explorer |
 | [Judging a case](#judging-a-case) | [which preconditions are asked](#which-preconditions-are-asked), [a counterexample for the type of the input](#a-counterexample-for-the-type-of-the-input) | the findings of a case |
 | [The explorer](#the-explorer) | [the kind of a type](#the-kind-of-a-type), [what a module depends on](#what-a-module-depends-on), [the order of the modules](#the-order-of-the-modules), [the result of a case and of an operation](#the-result-of-a-case-and-of-an-operation), [the lead of a section](#the-lead-of-a-section), [what is masked](#what-is-masked), [the order of what the search finds](#the-order-of-what-the-search-finds) | the explorer |
 
@@ -95,6 +95,24 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 - **Shown:** "[from a condition]" in the run and the explorer.
 - **Code:** `generated` and `casesOf` in [`src/planning.ts`](../src/planning.ts).
 
+### Counterexamples a type gives
+
+- **From:** the type of an operation's `input`, as its `types.elo` declares it; an example of the operation; its entry; and how the configuration says what is not of its type is refused, `refusal.notOfItsType`. Only when the run asks for them: `--fuzzed`, `FUZZED=yes` or `ROBUST=fuzzed`.
+- **Rule:** the example is the first that says its input as data, or else the first. Its input is changed in one way, so that it misses the type by that and by nothing else, once for each way the type gives:
+
+  | The change | Where | Told as |
+  | --- | --- | --- |
+  | An attribute that is required is left out. | Each one a record's type requires, but one that fills a part of the route. | `.amount: left out` |
+  | An attribute is added that the type does not name. | The input itself, when it is a record that is closed. | `.extra: an attribute the type does not name` |
+  | A value of another kind is given: the first of those tried that the type refuses, a text for a number or for true or false, a list for a text, a text for a list or a record. | Every place the type speaks of. | `.shared: a text for a Bool` |
+  | A constraint is broken, and no other: the first value tried, around the numbers the constraint names, that the type refuses and that it takes without that constraint. An empty or a blank text, a text of a length, a number, an empty list, and the list given twice over. | Every place whose type says a constraint. One that none of the values tried breaks alone gives no case. | `.amount: 0`, `.name: an empty text (boards.nameRequired)`, `.sharedBy: a list that repeats itself` |
+
+  A place is one where the input has something, an attribute that may be absent and the first item of a list among them, when the input is said as data: each change is then checked to make it one the type refuses, and is left out otherwise. Of an input the state gives, known when the case runs, it is one where the type says something must be: no item of a list, and no list given twice. What the entry takes in its route, or as the query of a `GET`, is a text there: it is given a text and nothing of another kind, is not left out of a route, and nothing is changed inside it.
+
+  Each is a counterexample `for` the type, with the Background and the actor of its example, expected to be refused with the status and the code the configuration says, or with the label of the constraint it breaks as its code, where the type gives it one. It holds the operation to that and to nothing else: no clause is decided of an input that is not of its type, so none is read, nobody looks on, and the state is observed only for an input it gives.
+- **Shown:** "[from the type]" in the run, with the change as the sentence of the case. They are no part of what the explorer shows of an operation, nor of its gaps.
+- **Code:** `mutationsOf` and `fuzzedOf` in [`src/fuzzing.ts`](../src/fuzzing.ts); `heldBy` in [`src/running.ts`](../src/running.ts).
+
 ### Who looks on
 
 - **From:** the formaldefs of an operation's clauses and of the `and` of a case, and an input that is an Elo expression.
@@ -139,7 +157,7 @@ Nothing here is guessed: each rule reads only what a file says, and where what i
 ### A counterexample for the type of the input
 
 - **From:** `for` of a counterexample, and the `input` of its operation.
-- **Rule:** a counterexample whose `for` is the name of the operation's input type is for the type: its input must *not* be of that type, and every precondition the operation says must hold. Any other case's input must be of the type: an example's, and a counterexample's for a precondition, which otherwise violates more than what it is for.
+- **Rule:** a counterexample whose `for` is the name of the operation's input type is for the type: its input must *not* be of that type, and every precondition the operation says must hold, of one the suite writes; of one [the type gives](#counterexamples-a-type-gives), none is asked. Any other case's input must be of the type: an example's, and a counterexample's for a precondition, which otherwise violates more than what it is for.
 - **Code:** `isForType` in [`src/suite.ts`](../src/suite.ts), `inputMisfit` in [`src/judging.ts`](../src/judging.ts).
 
 ## The explorer

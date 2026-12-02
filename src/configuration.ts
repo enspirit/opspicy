@@ -57,8 +57,12 @@ export interface Configuration {
   background(seed: string): Promise<void>;
   /** Signs an actor of the world in, on their browser; throws when they cannot. */
   signIn(browser: Browser, actor: Record<string, unknown>, name: string): Promise<void>;
-  /** What a refusal is: the type of what is answered, and the code it carries. */
-  refusal: { type: string; code(body: unknown): unknown };
+  /**
+   * What a refusal is: the type of what is answered, and the code it carries. And, for a run that
+   * makes counterexamples from the type of each input (`--fuzzed`), how what is not of its type is
+   * refused: a status and a code, as a counterexample says them, `'400 request.invalid'`.
+   */
+  refusal: { type: string; code(body: unknown): unknown; notOfItsType?: string };
   /** The database, for the relations of the state and to know the server is at rest. */
   database?: string;
   /** The header a proxy tells the origin of a call by. Given one, each case calls from an origin of its own. */

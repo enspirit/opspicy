@@ -2,6 +2,7 @@
 // was observed. It reads the names of its moment (naming.ts), over `_`: what was observed, whole.
 // It can do nothing else: Elo has no input or output of its own.
 import { compileToJavaScript, parse, typecheck, typecheckWithType } from '@enspirit/elo';
+import type { Expr } from '@enspirit/elo';
 import { DateTime, Duration, Interval } from 'luxon';
 import { NOTHING_NAMED, explained, misnamed, relationsType, sourceOf, typedSourceOf } from './naming.ts';
 import type { Exchanged, Moment, Names } from './naming.ts';
@@ -10,10 +11,13 @@ type Compiled = (context: unknown) => unknown;
 
 const firstLine = (error: unknown): string => String(error instanceof Error ? error.message : error).split('\n')[0] ?? '';
 
-function compiled(source: string): Compiled {
-  const javascript = compileToJavaScript(parse(source));
+/** What an expression Elo has read is applied as: a function of what it is given, as `_`. */
+export function applied(tree: Expr): Compiled {
+  const javascript = compileToJavaScript(tree);
   return new Function('DateTime', 'Duration', 'Interval', `return (${javascript})`)(DateTime, Duration, Interval) as Compiled;
 }
+
+const compiled = (source: string): Compiled => applied(parse(source));
 
 /** What the sentences of a suite are decided by. */
 export interface Meaning {
@@ -75,7 +79,7 @@ const isData = (value: unknown): value is Record<string, unknown> => Array.isArr
  * text to whoever gets the answer. Where a type says a number or a text, in that order, a text
  * that reads as a number is refused: `String|Int` says the same and takes both.
  */
-function readFor(given: unknown, dressed: unknown, at = ''): string | null {
+export function readFor(given: unknown, dressed: unknown, at = ''): string | null {
   if (typeof given === 'string') return typeof dressed === 'number' || typeof dressed === 'boolean' ? `${at || '.'}: expected ${typeof dressed === 'number' ? 'a number' : 'true or false'}, got the text ${JSON.stringify(given)}` : null;
   if (!isData(given) || !isData(dressed)) return null;
   for (const [member, value] of Object.entries(given)) {

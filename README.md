@@ -163,6 +163,7 @@ opspicy                              # says how it is used; so do --help, -h, an
 opspicy <suite>                      # runs the suite of that directory: `opspicy .` runs this one
 opspicy [<suite>] --check            # reads it, and says what cannot be read, a case whose input is not of its type among it: no system needed
 opspicy [<suite>] --fast             # the fast run
+opspicy [<suite>] --fuzzed           # also the counterexamples made from the type of each input
 opspicy [<suite>] --report=<file>    # also writes what the run decided, as JSON, for the explorer
 opspicy explorer [<suite>] [--report=<file>] [--out=explorer.html] [--name=<name>] [--version=<version>] [--runner=<command>]
                                      # the wiki of the suite, one standalone HTML file, offline
@@ -193,7 +194,8 @@ What of the suite is run, and how much of it is told, is asked through the envir
 | `O=expenses` | Only the operations whose name, file or route holds that text: `O=AddExpense`, `O=expenses/`, `O=/api/expenses`. |
 | `METHOD=DELETE` | Only those entered by that method. |
 | `CASE=blank` | Only the cases whose `when` holds that text. |
-| `ROBUST=no\|only\|generated` | Only the examples; only the counterexamples; only those the conditions give. |
+| `ROBUST=no\|only\|generated\|fuzzed` | Only the examples; only the counterexamples; only those the conditions give; only those [made from the type of each input](doc/suite.md#the-counterexamples-a-type-gives), which are then made. |
+| `FUZZED=yes` | Also the counterexamples made from the type of each input, with the cases the suite says: an attribute left out, a value of another kind, a constraint broken. They are many, and made when asked only; `--fuzzed` says the same. |
 | `FAILFAST=yes` | Stops at the first case that fails. |
 | `FAST=yes` | [The fast run](#two-runs); `--fast` says the same. |
 | `LOG_LEVEL=DEBUG` | Also shows, under each case, the Background it was set in, then what it sent and what it was answered. `TRACE` adds everything around, in a line each and in the order it happened: each wait for the server to be at rest, who signed in, and what each route of the state told whom, before and after: what a case asked of the system to be judged. Each of these lines begins with how long that step took: putting the database in the seed, a wait, a call. What the runner sends and is answered to sign an actor in is never shown; a case that is itself a sign-in is shown as any case is. `WARN` tells only the cases that fail. |

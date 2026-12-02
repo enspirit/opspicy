@@ -1,6 +1,7 @@
 // What of a suite is run, as asked through the environment: no server, no mock.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fuzzedOf } from '../src/fuzzing.ts';
 import { casesOf } from '../src/planning.ts';
 import { modelOf } from '../src/modelling.ts';
 import { operationOf } from '../src/reading.ts';
@@ -24,7 +25,7 @@ const asking = (env: Record<string, string>) => askedOf(env).asked;
 
 test('nothing asked is the whole suite, told as usual', () => {
   const { asked, problems } = askedOf({});
-  assert.deepEqual([problems, asked], [[], { operation: '', method: '', kase: '', robust: 'all', failfast: false, fast: false, log: 'info' }]);
+  assert.deepEqual([problems, asked], [[], { operation: '', method: '', kase: '', robust: 'all', failfast: false, fast: false, fuzzed: false, log: 'info' }]);
   assert.deepEqual(narrowed(asked), []);
   assert.deepEqual(operations.filter((operation) => operationAsked(operation, asked)).length, 3);
 });
@@ -52,8 +53,26 @@ test('the cases asked for are the examples, the counterexamples, those the condi
     [{ ROBUST: 'generated' }, ['called as visitor']],
     [{ CASE: 'Blank' }, ['the name is blank']],
     [{ CASE: 'a', ROBUST: 'only' }, ['the name is blank', 'called as visitor']],
+    // None is made from a type unless asked: there is none to be asked for.
+    [{ ROBUST: 'fuzzed' }, []],
   ];
   for (const [env, expected] of cases) assert.deepEqual(whens(env), expected, JSON.stringify(env));
+});
+
+test('the counterexamples made from the types are made when asked, by FUZZED, --fuzzed or ROBUST=fuzzed, and are then cases as the others: the counterexamples among them, and not those the conditions give', () => {
+  assert.deepEqual(([{}, { FUZZED: 'no' }, { FUZZED: 'yes' }, { ROBUST: 'fuzzed' }, { ROBUST: 'generated' }] as Record<string, string>[]).map((env) => asking(env).fuzzed), [false, false, true, true, false]);
+  assert.equal(askedOf({}, ['--fuzzed']).asked.fuzzed, true);
+  const typed = operationOf('boards/operations/NameBoard.yml', { name: 'NameBoard', description: 'Names one.', agent: 'Member', entry: 'POST /api/boards', input: 'Named', ReqPre: ['the requester is signed in'], examples: [{ when: 'a member names one', given: 'test/base, as member', input: { name: 'x' }, then: 200 }] }, model).operation;
+  const all = [...casesOf(typed, model), ...fuzzedOf(typed, 'Named = { name: String }', { status: 400, code: 'request.invalid' })];
+  const whens = (env: Record<string, string>): string[] => casesAsked(all, asking(env)).map((kase) => kase.description);
+  const made = ['.: a text for a Named', '.name: left out', '.name: a list for a String', '.extra: an attribute the type does not name'];
+  assert.deepEqual(whens({ FUZZED: 'yes' }), ['a member names one', 'called as visitor', ...made]);
+  assert.deepEqual(whens({ ROBUST: 'fuzzed' }), made);
+  assert.deepEqual(whens({ ROBUST: 'only', FUZZED: 'yes' }), ['called as visitor', ...made]);
+  assert.deepEqual(whens({ ROBUST: 'generated', FUZZED: 'yes' }), ['called as visitor']);
+  assert.deepEqual(whens({ ROBUST: 'no', FUZZED: 'yes' }), ['a member names one']);
+  assert.deepEqual(whens({ ROBUST: 'fuzzed', CASE: 'left out' }), ['.name: left out']);
+  assert.deepEqual(narrowed(asking({ FUZZED: 'yes' })), []);
 });
 
 test('what is asked is understood, or nothing is run', () => {
@@ -62,7 +81,8 @@ test('what is asked is understood, or nothing is run', () => {
   assert.deepEqual([askedOf({ FAST: 'no' }).asked.fast, askedOf({}, ['--fast']).asked.fast], [false, true]);
   assert.deepEqual(narrowed(asking({ O: 'boards', ROBUST: 'no', FAILFAST: 'yes', FAST: 'yes' })), ['O=boards', 'ROBUST=no']);
   const cases: [Record<string, string>, RegExp][] = [
-    [{ ROBUST: 'maybe' }, /ROBUST=maybe: one of no, only, generated/],
+    [{ ROBUST: 'maybe' }, /ROBUST=maybe: one of no, only, generated, fuzzed/],
+    [{ FUZZED: 'some' }, /FUZZED=some: yes or no/],
     [{ METHOD: 'PATCH' }, /METHOD=PATCH: one of GET, POST, PUT, DELETE/],
     [{ FAILFAST: 'soon' }, /FAILFAST=soon: yes or no/],
     [{ LOG_LEVEL: 'loud' }, /LOG_LEVEL=loud: one of warn, debug, trace/],
@@ -72,11 +92,11 @@ test('what is asked is understood, or nothing is run', () => {
 
 test('the command is given one suite, and the flags it knows: any other is told, and nothing is run on a guess', () => {
   assert.deepEqual(commandOf([]), { command: { suite: '.', check: false }, problems: [] });
-  assert.deepEqual(commandOf(['a/suite', '--check', '--fast', '--report=out/last.json']), { command: { suite: 'a/suite', check: true, report: 'out/last.json' }, problems: [] });
+  assert.deepEqual(commandOf(['a/suite', '--check', '--fast', '--fuzzed', '--report=out/last.json']), { command: { suite: 'a/suite', check: true, report: 'out/last.json' }, problems: [] });
   assert.deepEqual(commandOf(['--report=one.json', 'a/suite']).command, { suite: 'a/suite', check: false, report: 'one.json' });
   const cases: [string[], RegExp][] = [
-    [['a/suite', '--chek'], /^--chek: one of --check, --fast, --report=<file>$/],
-    [['--report', 'out.json', 'a/suite'], /^--report: one of --check, --fast, --report=<file>\nout\.json a\/suite: one suite, a directory$/],
+    [['a/suite', '--chek'], /^--chek: one of --check, --fast, --fuzzed, --report=<file>$/],
+    [['--report', 'out.json', 'a/suite'], /^--report: one of --check, --fast, --fuzzed, --report=<file>\nout\.json a\/suite: one suite, a directory$/],
     [['a/suite', '--report='], /^--report=: the file the report is written to$/],
     [['a/suite', '-h'], /^-h: one of/],
     [['a/suite', 'another'], /^a\/suite another: one suite, a directory$/],

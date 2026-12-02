@@ -59,16 +59,62 @@ test('a case that does not pass: 1, with what did not hold', async () => {
 test('what is asked and not understood, or names no case, stops before anything is called: 2', async () => {
   const seeded = keeper.seeded();
   const cases: [Record<string, string>, string[], RegExp][] = [
-    [{ ROBUST: 'maybe' }, [], /What is asked of the run is not understood:\n {2}ROBUST=maybe: one of no, only, generated/],
+    [{ ROBUST: 'maybe' }, [], /What is asked of the run is not understood:\n {2}ROBUST=maybe: one of no, only, generated, fuzzed/],
     [{ O: 'Nothing' }, [], /Nothing of the suite is what was asked for: no case was run\./],
-    [{}, ['--chek'], /What is asked of the run is not understood:\n {2}--chek: one of --check, --fast, --report=<file>/],
-    [{}, ['--report', 'last.json'], /--report: one of --check, --fast, --report=<file>/],
+    [{}, ['--chek'], /What is asked of the run is not understood:\n {2}--chek: one of --check, --fast, --fuzzed, --report=<file>/],
+    [{}, ['--report', 'last.json'], /--report: one of --check, --fast, --fuzzed, --report=<file>/],
   ];
   for (const [asked, flags, told] of cases) {
     const { code, err } = await opspicy([...flags, root], { ...env, ...asked });
     assert.deepEqual([code, told.test(err)], [2, true], err);
   }
   assert.equal(keeper.seeded(), seeded);
+});
+
+test('asked for, the counterexamples the types give are made and run, each told by what it changes, and the others are run as they were', async () => {
+  const fuzzed = await opspicy([root], { ...env, ROBUST: 'fuzzed' });
+  assert.equal(fuzzed.code, 0, fuzzed.out);
+  assert.match(fuzzed.out, /3 operations, 0 observations, 13 cases: 13 pass, in \d+ s/);
+  // Of an input said as data, of one the state gives, and of one that fills the route.
+  assert.match(fuzzed.out, /✓ counterexample: \.name: a list for a String {2}— for its type, BoardGiven {2}\[from the type\]\n/);
+  assert.match(fuzzed.out, /✓ counterexample: \.password: left out {2}— for its type, Entering {2}\[from the type\]\n/);
+  assert.match(fuzzed.out, /✓ counterexample: \.id: a text for an Int {2}— for its type, BoardRenamed {2}\[from the type\]\n/);
+  assert.match(fuzzed.out, /\nAsked: the counterexamples made from the type of each input, 13 of the cases, told \[from the type\]\.\nAsked: ROBUST=fuzzed\. The rest of the suite was not run\.\n$/);
+  // With the others, by the flag: the suite is as long as it says, and thirteen more.
+  const all = await opspicy([root, '--fuzzed'], env);
+  assert.equal(all.code, 1, all.out);
+  assert.match(all.out, /3 operations, 1 observations, 23 cases: 22 pass, 1 fail/);
+  assert.deepEqual(all.out.match(/^ {2}✗ .*$/gm), ['  ✗ example: a member renames a board']);
+  // What was sent is the input of the example, changed: asked to see it, it is told.
+  const sent = await opspicy([root], { ...env, ROBUST: 'fuzzed', CASE: '.id', LOG_LEVEL: 'DEBUG' });
+  assert.match(sent.out, /→ PUT \/api\/boards\/x {2}as member\n\s+\{\n\s+"name": "Bills"\n\s+\}\n\s+← 400\n/);
+});
+
+test('a type the system does not hold an input to is found by the counterexample that breaks it, and by no other', async () => {
+  const types = join('specification', 'boards', 'types.elo');
+  const short = boardsSuite({ [types]: readFileSync(join(root, types), 'utf8').replace('BoardGiven = { name :? String }', "BoardGiven = { name :? String(s | 'boards.nameTooLong': length(s) <= 20) }") });
+  const { code, out } = await opspicy([short], { ...env, ROBUST: 'fuzzed', O: 'CreateBoard' });
+  assert.equal(code, 1, out);
+  assert.deepEqual(out.match(/^ {2}[✓✗] .*$/gm)?.map((line) => line.replace(/ {2}— .*$/, '')), ['  ✓ counterexample: .: a text for a BoardGiven', '  ✓ counterexample: .name: a list for a String', '  ✗ counterexample: .name: a text of 21 characters (boards.nameTooLong)', '  ✓ counterexample: .extra: an attribute the type does not name']);
+  assert.match(out, /✗ counterexample: \.name: a text of 21 characters .*\n +answered 201 where 400 is said: /);
+});
+
+test('the counterexamples of the types are asked for where the configuration does not say how what is not of its type is refused, or says no refusal: 2, and nothing is called', async () => {
+  const seeded = keeper.seeded();
+  const was = ", notOfItsType: '400 request.invalid'";
+  const cases: [string, RegExp][] = [
+    ['', /^The counterexamples made from the types are asked for, and the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status and a code, as in "400 request\.invalid"\.\n$/],
+    [", notOfItsType: '400'", /^The configuration says that what is not of its type is refused as "400", which is no refusal: a status of 400 or more, and its code, as in "400 request\.invalid"\.\n$/],
+    [", notOfItsType: 'refused'", /^The configuration says that what is not of its type is refused as "refused", which is no refusal: /],
+  ];
+  for (const [says, told] of cases) {
+    const suite = boardsSuite({ 'config.ts': CONFIG.replace(was, says) });
+    const { code, err } = await opspicy([suite, '--fuzzed'], env);
+    assert.deepEqual([code, told.test(err)], [2, true], err);
+  }
+  assert.equal(keeper.seeded(), seeded);
+  // Not asked for, a suite that does not say it runs as it did: what it does not say is not missed.
+  assert.equal((await opspicy([boardsSuite({ 'config.ts': CONFIG.replace(was, '') })], { ...env, O: 'CreateBoard' })).code, 0);
 });
 
 test('where the configuration does not say the database may be emptied, nothing is run: 2', async () => {
