@@ -2,14 +2,16 @@
 // node src/main.ts <suite> --check    reads it and says what cannot be read: needs no stack
 //
 // What of it is run, and how much is told, is asked through the environment (selecting.ts):
-// O, METHOD, CASE, ROBUST, FAILFAST, FAST (or --fast), LOG_LEVEL.
+// O, METHOD, CASE, ROBUST, FAILFAST, FAST (or --fast), FUZZED (or --fuzzed), LOG_LEVEL.
 // --report=<file>: also writes what the run decided, as JSON, for the explorer (report-file.ts).
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NotConfigured, configurationOf } from './configuration.ts';
 import type { Configuration } from './configuration.ts';
 import { namesOf, readSuite } from './files.ts';
+import { fuzzedOf } from './fuzzing.ts';
 import { meaningOf } from './meaning.ts';
+import { refuses, thenOf } from './notation.ts';
 import { casesOf, gapsOf, mustOnly } from './planning.ts';
 import { reportOf } from './report-file.ts';
 import type { Report } from './report-file.ts';
@@ -17,9 +19,9 @@ import { failed, operationLines, summaryLines } from './report.ts';
 import type { Ran } from './report.ts';
 import { runCase } from './running.ts';
 import type { Outcome } from './running.ts';
-import { askedOf, casesAsked, commandOf, narrowed, operationAsked, problemsAsked, toldWithNoCase } from './selecting.ts';
+import { NO_TYPE_REFUSAL, askedOf, casesAsked, commandOf, narrowed, operationAsked, problemsAsked, toldWithNoCase } from './selecting.ts';
 import { NotStarted, answering, reachOf, why, writable } from './starting.ts';
-import type { Case, Operation, Suite } from './suite.ts';
+import type { Case, Operation, Suite, Then } from './suite.ts';
 import type { Reach } from './world.ts';
 
 const { command, problems: misgiven } = commandOf(process.argv.slice(2));
@@ -39,6 +41,24 @@ function mayEmptyOrStop(config: Configuration): void {
   stop(['This stack does not say that its database may be emptied, and every case sets a Background, which empties it.', 'Run the suite on a stack whose database is the suites\' own.'], 2);
 }
 
+/**
+ * How what is not of its type is refused, as the configuration says it, for a run that makes
+ * counterexamples from the types; nothing for a run that makes none. Asked for and not said, or
+ * said as no refusal, nothing is run: such a case would have nothing to be held to.
+ */
+function typeRefusalOrStop(config: Configuration): Then | undefined {
+  if (!asked.fuzzed) return undefined;
+  const said = config.refusal.notOfItsType;
+  if (!said) stop([`The counterexamples made from the types are asked for, and ${NO_TYPE_REFUSAL}.`], 2);
+  try {
+    const then = thenOf(said);
+    if (refuses(then)) return then;
+  } catch {
+    // Told as what is not a refusal is, below.
+  }
+  stop([`The configuration says that what is not of its type is refused as "${said}", which is no refusal: a status of 400 or more, and its code, as in "400 request.invalid".`], 2);
+}
+
 /** An operation that was asked for: the cases it has, and those of them that are run. */
 interface Planned {
   operation: Operation;
@@ -46,12 +66,12 @@ interface Planned {
   cases: Case[];
 }
 
-/** What is run, decided before anything is called. */
-const planOf = (suite: Suite): Planned[] =>
+/** What is run, decided before anything is called. The cases the type of an input gives are made when asked, and are no part of what the operation is told to have: no gap is said of them. */
+const planOf = (suite: Suite, refused?: Then): Planned[] =>
   suite.operations.filter((operation) => operationAsked(operation, asked)).map((written) => {
     const operation = asked.fast ? mustOnly(written) : written;
     const all = casesOf(operation, suite.model);
-    return { operation, all, cases: casesAsked(all, asked) };
+    return { operation, all, cases: casesAsked([...all, ...(refused ? fuzzedOf(operation, suite.types, refused) : [])], asked) };
   });
 
 /** Runs what was asked of the suite, telling each operation as it is done; stops at the first case that fails when asked to. */
@@ -93,7 +113,7 @@ function read(): Suite {
 async function start(suite: Suite): Promise<{ where: Reach; plan: Planned[] }> {
   const config = await configurationOf(root);
   mayEmptyOrStop(config);
-  const plan = planOf(suite);
+  const plan = planOf(suite, typeRefusalOrStop(config));
   if (!plan.some((one) => one.cases.length)) stop(['Nothing of the suite is what was asked for: no case was run.'], 2);
   if (command.report) writable(command.report);
   const where = await reachOf(suite, config, asked.fast);
@@ -114,6 +134,7 @@ function written(file: string, report: Report): void {
 function tell(ran: Ran[], stopped: boolean): never {
   for (const line of summaryLines(ran)) console.log(line);
   if (asked.fast) console.log('The fast run: nothing was read behind the front door, and each case observed what its clauses read.');
+  if (asked.fuzzed) console.log(`Asked: the counterexamples made from the type of each input, ${ran.flatMap((one) => one.outcomes).filter((outcome) => outcome.kase.mutation).length} of the cases, told [from the type].`);
   if (narrowed(asked).length) console.log(`Asked: ${narrowed(asked).join(' ')}. The rest of the suite was not run.`);
   if (stopped) console.log('Stopped at the first case that fails.');
   if (command.report) written(command.report, reportOf(ran, { when: new Date().toISOString(), narrowed: narrowed(asked), fast: asked.fast, stopped }));

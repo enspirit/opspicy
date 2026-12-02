@@ -2,11 +2,21 @@
 
 What changed from one version of opspicy to the next, and what a suite written for the one before has to do. Each version is tagged `v<version>`, and is the package `@enspirit/opspicy` and the image `enspirit/opspicy` of that number.
 
-## Unreleased: the input of a case is held to its type when the suite is read
+## Unreleased: what is not of its type, refused in every way the type gives, and told before a run
 
-An operation refuses what is not of the type of its input, so an example whose input is not of it can only fail, and was found by a run alone, at its first call. **It is now a problem of the suite**, told when the suite is read: by `--check`, which needs no system, and before a run calls anything.
+That what is given is of the type of its `input` is a precondition of every operation, which the type says whole and no clause says. Two things follow from it that a suite had to do by hand.
 
-A suite whose cases pass has nothing to change. One that holds a case which could not pass is no longer read, and says which: who runs `--check` where no stack is at hand finds there what only a run on the stack found.
+**The counterexamples a type gives are made by opspicy, when a run asks**: `--fuzzed`. An example of the operation, its input changed in one way so that it misses the type by that alone, once for each way the type can be missed, and held to be refused as the system refuses what is not of its type.
+
+**A case whose input is not what its operation takes is a problem of the suite**, told when the suite is read: by `--check`, which needs no system, and before a run calls anything. It was found by a run alone, at its first call.
+
+A suite whose cases pass has nothing to change, and a run that does not ask for them makes no case more than it did. A suite that holds a case which could not pass is no longer read, and says which.
+
+### Added
+
+- **`--fuzzed`, `FUZZED=yes`: the counterexamples made from the type of each input**, run with the cases the suite says; `ROBUST=fuzzed` runs those alone. For each operation that says its `input` and has an example: an attribute that is required left out, one the type does not name added, a value of another kind (a text for an `Int`, a list for a text), each constraint broken alone (a blank text, a number past its bound, a list that repeats itself), a part of the route among them, `DELETE /api/boards/x`. Each is told `[from the type]`, by what it changes: `.shared: a text for a Bool`. Never made by default: they are many, and a run stays the size the suite says. [`doc/suite.md`](doc/suite.md#the-counterexamples-a-type-gives), and [the rule](doc/derived.md#counterexamples-a-type-gives).
+- **`refusal.notOfItsType`, in `config.ts`**: how the system refuses what is not of the type of an input, a status and a code, `'400 request.invalid'`. Such a case is held to it, and to the label of the constraint it breaks as its code where the type gives it one: `String(s | 'boards.nameRequired': !isBlank(s))` is refused as `400 boards.nameRequired`. Optional: a run that asks for these cases where it is not said is not started, and no other run misses it.
+- **An input the state gives is changed too**, once the case knows it: where the type says something must be, since what a list holds is not known before.
 
 ### Changed, and breaking: the suite
 

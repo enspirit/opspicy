@@ -5,16 +5,18 @@
 //   METHOD=DELETE       those entered by that method
 //   CASE=blank          the cases whose "when" holds that text
 //   ROBUST=no           the examples only · only: the counterexamples · generated: those the conditions give
+//                       · fuzzed: those made from the type of each input, which are made when asked only
+//   FUZZED=yes          also the counterexamples made from the type of each input (or --fuzzed)
 //   FAILFAST=yes        stops at the first case that fails
 //   FAST=yes            the fast run: (+) clauses are told, nothing is read behind the front door,
 //                       and each case observes what its clauses read
 //   LOG_LEVEL=DEBUG     also tells what each case sent and was answered · TRACE: every call, the
 //                       sign-ins and the observations too · WARN: only what fails
 //
-// And what the command is given: one suite, --check, --fast, --report=<file>.
+// And what the command is given: one suite, --check, --fast, --fuzzed, --report=<file>.
 import type { Case, Operation } from './suite.ts';
 
-export const ROBUST = ['all', 'no', 'only', 'generated'] as const;
+export const ROBUST = ['all', 'no', 'only', 'generated', 'fuzzed'] as const;
 export const LEVELS = ['warn', 'info', 'debug', 'trace'] as const;
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE'];
 
@@ -25,6 +27,8 @@ export interface Asked {
   robust: (typeof ROBUST)[number];
   failfast: boolean;
   fast: boolean;
+  /** Whether the counterexamples the type of each input gives are made, and run: asked for, never by default, since they are many. */
+  fuzzed: boolean;
   log: (typeof LEVELS)[number];
 }
 
@@ -48,7 +52,9 @@ export function askedOf(env: Environment, flags: string[] = []): { asked: Asked;
   };
   const method = said('METHOD').toUpperCase();
   if (method && !METHODS.includes(method)) problems.push(`METHOD=${said('METHOD')}: one of ${METHODS.join(', ')}`);
-  const asked: Asked = { operation: said('O'), method, kase: said('CASE'), robust: among('ROBUST', ROBUST, 'all'), failfast: yes('FAILFAST'), fast: yes('FAST') || flags.includes('--fast'), log: among('LOG_LEVEL', LEVELS, 'info') };
+  const robust = among('ROBUST', ROBUST, 'all');
+  const fuzzed = yes('FUZZED') || flags.includes('--fuzzed') || robust === 'fuzzed';
+  const asked: Asked = { operation: said('O'), method, kase: said('CASE'), robust, failfast: yes('FAILFAST'), fast: yes('FAST') || flags.includes('--fast'), fuzzed, log: among('LOG_LEVEL', LEVELS, 'info') };
   return { asked, problems };
 }
 
@@ -61,7 +67,7 @@ export interface Command {
   report?: string;
 }
 
-const FLAGS = ['--check', '--fast'];
+const FLAGS = ['--check', '--fast', '--fuzzed'];
 const REPORT = '--report=';
 
 /**
@@ -100,7 +106,8 @@ const KINDS: Record<Asked['robust'], (kase: Case) => boolean> = {
   all: () => true,
   no: (kase) => kase.kind === 'example',
   only: (kase) => kase.kind === 'counterexample',
-  generated: (kase) => kase.generated,
+  generated: (kase) => kase.generated && !kase.mutation,
+  fuzzed: (kase) => Boolean(kase.mutation),
 };
 
 /** The cases asked for, of those an operation has. */
@@ -116,3 +123,6 @@ export const toldWithNoCase = (all: Case[], asked: Asked): boolean => all.length
 /** Whether a run is of the whole suite: one that is not says so, since it passes less. */
 export const narrowed = (asked: Asked): string[] =>
   [asked.operation && `O=${asked.operation}`, asked.method && `METHOD=${asked.method}`, asked.kase && `CASE=${asked.kase}`, asked.robust !== 'all' && `ROBUST=${asked.robust}`].filter((one): one is string => Boolean(one));
+
+/** How a configuration says what is not of its type is refused, and what a run that makes cases from the types cannot do without. */
+export const NO_TYPE_REFUSAL = 'the configuration does not say how what is not of its type is refused: its refusal says "notOfItsType", a status and a code, as in "400 request.invalid"';

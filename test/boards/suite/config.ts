@@ -22,7 +22,8 @@ const configure: Configure = ({ env }) => ({
     if (answer.status !== 200) throw new Error(`${who} cannot sign in`);
   },
 
-  refusal: { type: 'Refusal', code: (body) => (body as { code?: unknown } | null)?.code },
+  // What is refused says why by its code; what is not of the type the keeper takes is refused in one way, whatever is wrong with it.
+  refusal: { type: 'Refusal', code: (body) => (body as { code?: unknown } | null)?.code, notOfItsType: '400 request.invalid' },
 });
 
 export default configure;

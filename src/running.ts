@@ -10,6 +10,7 @@
 //   Then   judging.ts says what does not hold
 import { Unrunnable, unrun, whole } from './finding.ts';
 import type { Finding } from './finding.ts';
+import { mutated } from './fuzzing.ts';
 import { inputMisfit, judge } from './judging.ts';
 import { readByCase } from './reach.ts';
 import type { Meaning } from './meaning.ts';
@@ -133,8 +134,17 @@ const NOTHING = { seenBy: {}, db: {} };
 /** What a key gives for a case: an expression of what the operation is given, answers and knows of the world. Nothing while what it reads is not there. */
 const deciding = (meaning: Meaning, said: { input: unknown; world: unknown; output?: unknown }): Decides => (source) => meaning.value(source, { ...said, before: NOTHING, after: NOTHING }, 'post');
 
-async function run(reach: Reach, model: Model, meaning: Meaning, operation: Operation, kase: Case, origin: string, heard: Ears): Promise<Finding[]> {
+/**
+ * The operation as a case holds it. A counterexample made from the type of the input shows that
+ * what is not of the type is refused, and nothing else: no clause of the operation is decided of an
+ * input that is not one, so none is read, nobody looks on, and the state is observed for the input
+ * alone, where the state gives it.
+ */
+const heldBy = (operation: Operation, kase: Case): Operation => (kase.mutation ? { ...operation, clauses: [] } : operation);
+
+async function run(reach: Reach, model: Model, meaning: Meaning, said: Operation, kase: Case, origin: string, heard: Ears): Promise<Finding[]> {
   mayEmpty(reach.config);
+  const operation = heldBy(said, kase);
   const callers = callersOf(model, operation, kase);
   await rested(reach, heard);
   await heard.step({ doing: 'sets the Background', seed: kase.given.seed }, () => reach.config.background(kase.given.seed));
@@ -148,7 +158,9 @@ async function run(reach: Reach, model: Model, meaning: Meaning, operation: Oper
   heard.doing('observes, before');
   // An input the state gives is known once the state is: what it reads is looked at first, then what the case reads of what it is given.
   const given = typeof kase.input === 'string' ? await looking({ input: null }) : null;
-  const input = given ? meaning.value(kase.input as string, { before: given, world }, 'given') : kase.input;
+  const example = given ? meaning.value(kase.input as string, { before: given, world }, 'given') : kase.input;
+  // Made from the type, the case sends the input of its example, changed to miss the type in one way.
+  const input = kase.mutation ? mutated(example, kase.mutation) : example;
   const before = await looking({ input });
   heard.doing('calls');
   const answer = await call(requester, operation, input);

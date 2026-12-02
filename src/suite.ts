@@ -115,6 +115,23 @@ export interface Given {
   actor: string;
 }
 
+/**
+ * A change to an input that makes it miss its type, in one way: what is given at a place, or what
+ * is left out of it. A counterexample made from the type says one (fuzzing.ts).
+ */
+export interface Mutation {
+  /** Where in the input, by the names and the positions that lead there: none for the input whole. */
+  path: (string | number)[];
+  /** What is put there, in place of what there was or where there was nothing. */
+  gives?: { value: unknown };
+  /** Or: what is there is left out. */
+  leaves?: 'out';
+  /** The change in a few words: `.shared: a text for a Bool`. */
+  says: string;
+  /** The label of the constraint it breaks, when the type gives it one: the code it is refused with. */
+  label?: string;
+}
+
 /** An example or a counterexample. Its description is its `when`. */
 export interface Case extends Citizen {
   kind: 'example' | 'counterexample';
@@ -126,8 +143,10 @@ export interface Case extends Citizen {
   then: Then;
   /** What this example alone also shows. */
   and: Clause[];
-  /** Made by the suite, from a condition that says how it is violated. */
+  /** Made by the suite: from a condition that says how it is violated, or from the type of the input. */
   generated: boolean;
+  /** Of a counterexample made from the type of the input: how the input of its example is changed, once it is known, to miss the type. */
+  mutation?: Mutation;
 }
 
 export interface Entry {

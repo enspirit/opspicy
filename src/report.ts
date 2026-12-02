@@ -55,7 +55,7 @@ export function wireLines(wire: Heard[], log: Level): string[] {
 }
 
 function caseLines({ kase, findings, ms, wire }: Outcome, log: Level, operation: Pick<Operation, 'input'>): string[] {
-  const what = `${kase.description}${kase.for ? dim(isForType(operation, kase) ? `  — for its type, ${kase.for}` : `  — for "${kase.for}"`) : ''}${kase.generated ? dim('  [from a condition]') : ''}${slow(ms)}`;
+  const what = `${kase.description}${kase.for ? dim(isForType(operation, kase) ? `  — for its type, ${kase.for}` : `  — for "${kase.for}"`) : ''}${kase.generated ? dim(kase.mutation ? '  [from the type]' : '  [from a condition]') : ''}${slow(ms)}`;
   const told = findings.length ? [`  ${red('✗')} ${kase.kind}: ${what}`, ...findings.map((finding) => `      ${red(finding)}`)] : [`  ${green('✓')} ${kase.kind}: ${what}`];
   return [...told, ...wireLines(wire, log)];
 }
